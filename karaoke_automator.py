@@ -34,8 +34,8 @@ from packages.utils.track_files import is_usable_track, set_aside
 CHROME_GONE = (InvalidSessionIdException, NoSuchWindowException)
 # Errors that end the batch instead of just the current song.
 RUN_STOPPERS = (*CHROME_GONE, BotChallengeError)
-# Why a browser download was not attempted: a page reload reset the key or
-# the intro count and setting them again didn't take (finding F9).
+# Why a browser download was not attempted: the page's key or intro count
+# was wrong and setting them again didn't take (finding F9).
 MIXER_STATE_REASON = "key or intro count not set on the page"
 
 
@@ -369,9 +369,11 @@ class KaraokeVersionAutomator:
     def _ensure_mixer_state(self, song):
         """Before a browser download: are the song's key and intro count set
         on the page? A reload (Fastly challenge, browser swap, a retry of an
-        earlier song) resets them (finding F9). On a mismatch, reload the page
-        (key back to 0, so adjust_key counts from 0), set them again and read
-        again. False means don't download: the render would be wrong.
+        earlier song) or the site remembering an earlier key can leave them
+        wrong (finding F9; docs/site-flow/2026-05-09-mixer-state-capture.md,
+        "Live check, fix 4"). On a mismatch, reload the page, set them again
+        (adjust_key reads the current key and clicks the difference) and
+        read again. False means don't download: the render would be wrong.
         """
         key = song.get('key', 0)
 
@@ -387,14 +389,15 @@ class KaraokeVersionAutomator:
                     f"⚠️ '{song['name']}': no intro-count checkbox on the page and "
                     f"intro count={state.precount}; downloading without a count-in"
                 )
-            key_ok = state.pitch == key if key != 0 else state.pitch in (None, 0)
+            # Key 0 must read as 0 too: the site remembers a song's key.
+            key_ok = state.pitch == key
             return state, precount_ok and key_ok
 
         state, ok = read()
         if ok:
             return True
         logging.warning(
-            f"🎛️ mixer state reset (intro count={state.precount}, key={state.pitch}; "
+            f"🎛️ mixer state wrong (intro count={state.precount}, key={state.pitch}; "
             f"want 1, {key:+d}) — reloading and setting it again"
         )
         try:

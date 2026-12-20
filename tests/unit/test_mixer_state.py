@@ -1,8 +1,9 @@
 """Key and intro count must be right on the page before a browser download.
 
-A page reload (mid-song Fastly challenge, headless CAPTCHA swap, Tier 2
-retry of an earlier song) resets the key to 0 and the intro count to the
-page default; before fix 4, later browser downloads were saved that way as
+The page can hold the wrong ones: a reload (mid-song Fastly challenge,
+headless CAPTCHA swap, Tier 2 retry of an earlier song) or the site
+remembering a song's earlier key (docs/site-flow/2026-05-09-mixer-state-capture.md,
+"Live check, fix 4"); before fix 4, browser downloads were saved that way as
 success (findings F9, F19: docs/investigations/2026-12-19-codebase-review-findings.md).
 """
 
@@ -130,10 +131,11 @@ class TestEnsureMixerState:
         _reads(automator, ("1", 0, True), ("1", 0, True))
         assert automator._ensure_mixer_state(SONG2) is False
 
-    def test_key_zero_tolerates_unreadable_pitch(self, automator):
-        _reads(automator, ("1", None, True))
-        assert automator._ensure_mixer_state(SONG0) is True
-        automator._setup_mixer_controls.assert_not_called()
+    def test_key_zero_needs_a_readable_pitch(self, automator):
+        # The site remembers a song's key across page loads, so an unreadable
+        # pitch on a key-0 song may be an earlier +2: not accepted.
+        _reads(automator, ("1", None, True), ("1", None, True))
+        assert automator._ensure_mixer_state(SONG0) is False
 
     def test_key_zero_stale_pitch_is_reset(self, automator):
         _reads(automator, ("1", 2, True), ("1", 0, True))

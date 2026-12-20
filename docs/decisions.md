@@ -202,9 +202,11 @@ Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
    download only through the browser** until a direct-API render at a
    changed key is verified live. Why: the render follows basket.php's
    params, and a reload can leave the page's intro count off (F19); no
-   live evidence shows that basket.php renders `pitch` ≠ 0, or how the
-   server names such a file, while the browser path checks the key on the
-   page. Costs keyed songs the direct path's speed; no song sets a key
+   live evidence shows that basket.php renders `pitch` ≠ 0, and the
+   server's name for a keyed render (`…Custom_Backing_Track+2).mp3`, seen on
+   the browser path) defeats the direct path's track-label check
+   (`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Live check,
+   fix 4"), while the browser path checks the key on the page. Costs keyed songs the direct path's speed; no song sets a key
    today.
 3. **A song at a non-zero key downloads into `<name> (+N)/`** (e.g.
    `Tush (+2)`; user's choice, 2026-12-20); key 0 keeps `<name>/`. Stats and

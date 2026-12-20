@@ -112,9 +112,10 @@ strings in the navigate-if-needed helpers; probe one song without a click
 track if one turns up.
 
 - A song URL that never equals `driver.current_url` (a redirect or URL
-  normalisation; never seen) makes every helper reload the page, so a song
-  with a key, or a page whose intro count defaults to off, fails each
-  browser track loudly. The `❌ key or intro count still wrong` line logs
+  normalisation; never seen) makes every helper reload the page. The key
+  survives a reload (`docs/site-flow/2026-05-09-mixer-state-capture.md`
+  § "Live check, fix 4"); if the intro count doesn't, a page whose intro
+  count defaults to off fails each browser track loudly. The `❌ key or intro count still wrong` line logs
   both URLs.
 - A page without the intro-count checkbox: the browser check skips the
   intro count, and the direct path still sends `precount=1`; what the
