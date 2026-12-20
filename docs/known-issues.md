@@ -27,6 +27,8 @@ its `.mp3` is retried, and named in the failure summary if still missing
 **Gaps in the detection:**
 - A rename reverted after the end-of-run check (seen up to ~40 s after the
   download) is still missed.
+- If a song raises mid-run, that song is never checked, and tracks still
+  queued (attempt 1–2) aren't named: the summary lists attempt 3 only.
 - The stats report still counts such a track as completed, so it can say
   N/N while the failure summary lists the track.
 - The leftover `.part`/`.crdownload` stays in the folder after a successful
