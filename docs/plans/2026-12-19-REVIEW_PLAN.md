@@ -1,10 +1,13 @@
 # Plan: full codebase review (correctness first, then dead code, then speed)
 
-> **STATUS (2026-12-19): Phases 0 and 1 done** (PRs #20–#24). The leftover
-> ruff codes from Phase 1 step 5 are still to be recorded in Phase 6. **Next:
-> Phase 2**, starting by asking the user which CLI modes they still use. This
-> line is the single home of progress: update it at the end of every phase
-> (done, next, any open ⏸). `HANDOFF.md` only points here.
+> **STATUS (2026-12-19): Phases 0–2 done** (PRs #20–#27). Phase 2 left
+> `final_cleanup_pass` to Phase 3 concern 3 (default: delete if that review
+> agrees), `packages/di/` to Phase 4, and knock-on dead code in
+> `docs/known-issues.md` ("Leftovers from the Phase 2 deletions"). The
+> remaining ruff codes are still to be recorded in Phase 6. **Next: Phase 3**
+> (four read-only reviewers on `main`). No open ⏸. This line is the single
+> home of progress: update it at the end of every phase (done, next, any
+> open ⏸). `HANDOFF.md` only points here.
 
 ## Why
 
