@@ -4,9 +4,7 @@ Modular Karaoke-Version.com Automation Library
 Centralizes all automation logic into reusable components
 """
 
-import glob
 import logging
-import os
 import signal
 import sys
 import time
@@ -285,13 +283,6 @@ class KaraokeVersionAutomator:
             logging.error(f"Could not check for missing track files: {e}")
             self._flag_error = str(e)
         summary_result = self._display_failure_summary()
-
-        # Run final cleanup pass to catch any files that weren't cleaned up
-        try:
-            logging.info("🧹 Running final cleanup pass...")
-            self.file_manager.final_cleanup_pass()
-        except Exception as e:
-            logging.error(f"Error during final cleanup pass: {e}")
 
         self._generate_final_reports(failed=failed)
         return (summary_result is True) and not failed
@@ -1162,23 +1153,7 @@ if __name__ == "__main__":
                     except Exception as e:
                         if "connection refused" not in str(e).lower():
                             logging.debug(f"Driver cleanup error: {e}")
-                
-                # Clean up any temporary files in download directory
-                if hasattr(automator, 'file_manager') and automator.file_manager:
-                    try:
-                        logging.info("🧹 Cleaning up temporary download files...")
-                        # Clean up .crdownload files that may be left behind
-                        from packages.configuration import DOWNLOAD_FOLDER
-                        temp_files = glob.glob(os.path.join(DOWNLOAD_FOLDER, "*.crdownload"))
-                        for temp_file in temp_files:
-                            try:
-                                os.remove(temp_file)
-                                logging.debug(f"Removed temporary file: {temp_file}")
-                            except Exception:
-                                pass  # Don't log failed temp file cleanup
-                    except Exception:
-                        pass  # Don't fail cleanup for temporary file issues
-                    
+
                 logging.info("✅ Resource cleanup completed successfully")
                 
             except Exception as cleanup_error:

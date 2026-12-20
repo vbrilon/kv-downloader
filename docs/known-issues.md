@@ -32,7 +32,7 @@ check names every expected track still without its `.mp3`
   retry, set aside as `.leftover` (never deleted; the `.crdownload` at the
   next song start since fix 3).
 - The legacy path names files `track_name.replace('_', ' ')` with spaces
-  collapsed (`file_manager.py` ~572), while the check (like the re-run skip)
+  collapsed (`FileManager.clean_downloaded_filename`), while the check (like the re-run skip)
   expects the sanitized name verbatim. A track whose name has `_`, `<>:"/\|?*`
   or double spaces would be flagged missing after every legacy download. No
   current track names do.
