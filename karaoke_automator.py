@@ -360,10 +360,11 @@ class KaraokeVersionAutomator:
         if not intro_success:
             logging.warning("⚠️ Could not enable intro count - continuing anyway")
         
-        if song_key != 0:
-            key_success = self.track_manager.adjust_key(song['url'], song_key)
-            if not key_success:
-                logging.warning(f"⚠️ Could not adjust key to {song_key:+d} - continuing with default key")
+        # Key 0 too: the site keeps a song's key across page loads, so a page
+        # can open at the key of an earlier download (smoke 2026-12-20).
+        key_success = self.track_manager.adjust_key(song['url'], song_key)
+        if not key_success:
+            logging.warning(f"⚠️ Could not adjust key to {song_key:+d} - continuing with default key")
     
     def _ensure_mixer_state(self, song):
         """Before a browser download: are the song's key and intro count set

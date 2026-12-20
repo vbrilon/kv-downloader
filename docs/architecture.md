@@ -199,9 +199,11 @@ song after a basket.php 503 or another request that may still render
 Fastly blocks the HTTP calls (see CLAUDE.md § Core facts).
 
 Before every browser download `_ensure_mixer_state` reads the page's
-intro count and key live (`TrackManager.read_mixer_state`); a page reload
-resets both, so on a mismatch it reloads and sets them again, and fails
-the track if they are still wrong. Why: `docs/decisions.md`,
+intro count and key live (`TrackManager.read_mixer_state`): a reload or
+the site's memory of an earlier key can leave either wrong
+(`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Live check, fix 4").
+On a mismatch it reloads and sets them again, and fails the track if they
+are still wrong. Why: `docs/decisions.md`,
 "2026-12-20: mixer state after reload".
 
 `download_current_mix()` orchestrates four focused methods:

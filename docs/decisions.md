@@ -191,9 +191,12 @@ Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
 
 1. **Before every browser download the page's key and intro count are read
    live; on a mismatch the page is reloaded and both set again; if they
-   are still wrong the track fails** (user's choice, 2026-12-20). Why: a
-   reload resets both, and before this the browser path saved such tracks
-   at key 0 or without the count-in as success (F9). A page without the
+   are still wrong the track fails** (user's choice, 2026-12-20). Why: the
+   page's state can differ from the song's (a reload, or the site
+   remembering an earlier key: `docs/site-flow/2026-05-09-mixer-state-capture.md`
+   § "Live check, fix 4"), and before this the browser path saved such
+   tracks at the wrong key or without the count-in as success (F9). Key 0
+   is set like any other key, not assumed. A page without the
    intro-count checkbox skips the intro-count part.
 2. **The direct path sends `precount=1` itself, and songs with a key ≠ 0
    download only through the browser** until a direct-API render at a

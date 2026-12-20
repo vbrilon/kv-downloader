@@ -734,7 +734,8 @@ class TrackManager:
     def read_mixer_state(self, song_url):
         """Read the live intro count and key from the song page's mixer.
 
-        A reload resets both (docs/site-flow/2026-05-09-mixer-state-capture.md),
+        The page can hold another song's or an earlier run's values
+        (docs/site-flow/2026-05-09-mixer-state-capture.md, "Live check, fix 4"),
         so the browser path reads them right before each download. Waits up
         to 10 s for the mixer to be built. Returns UNKNOWN_MIXER_STATE when
         the state can't be read; re-raises only when Chrome is gone.
@@ -756,13 +757,9 @@ class TrackManager:
             return UNKNOWN_MIXER_STATE
 
     def adjust_key(self, song_url, target_key):
-        """Adjust the mixer key to the target value"""
+        """Adjust the mixer key to the target value. Key 0 is set too: the
+        site keeps a song's key across page loads (smoke 2026-12-20)."""
         try:
-            # Skip if target key is 0 (no adjustment needed)
-            if target_key == 0:
-                logging.info("🎵 Key adjustment: 0 (no change needed)")
-                return True
-            
             # Navigate to song page if needed
             if self.driver.current_url != song_url:
                 self.driver.get(song_url)

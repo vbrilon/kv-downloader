@@ -87,7 +87,7 @@ Concrete examples seen in the wild:
 | Param | UI control | Static value | Live value |
 |---|---|---|---|
 | `precount` | "Intro count" checkbox | the page's default (often `"0"`) | `"1"` after `ensure_intro_count_enabled` clicks the checkbox |
-| `pitch` | key adjustment widget | always `"0"` initially | reflects user's current key choice |
+| `pitch` | key adjustment widget | `"0"` in the script | reflects user's current key choice; the site can remember it across page loads (below) |
 | `pannings` | per-track pan slider | initial pan distribution | post-user-adjustment if anyone moves a slider |
 
 The orchestrator calls `ensure_intro_count_enabled` before
@@ -107,6 +107,23 @@ sends `pitch`, and logs a warning when the captured value differed. The
 browser path reads `parameters.precount` and `mixer.pitch` live before
 every download (`TrackManager.read_mixer_state`; `docs/decisions.md`,
 "2026-12-20: mixer state after reload").
+
+### Live check, fix 4 (2026-12-20)
+
+Smoke run, *Fortunate Son* at key +2, browser path, scratch folder:
+
+- `window.mixer.pitch` is the key in semitones: it read `2` right after
+  `adjust_key` clicked up twice from `0`.
+- **The key survived a page reload**: after `driver.refresh()` it still
+  read `2`, and that track rendered at +2. So a reload does not reset the
+  key; the site remembers it (where — cookie, local storage or account —
+  is not known). A song can therefore open at the key of an earlier
+  download, which is why key 0 is set explicitly. Whether a reload resets
+  the intro count was not observed (it was on throughout).
+- The server's filename carries the key: `…(Bass_Custom_Backing_Track+2).mp3`
+  for every render at +2. `direct_downloader.extract_track_label` anchors on
+  `_Custom_Backing_Track)`, so it would not find a label in such a name;
+  one more reason keyed songs stay on the browser path.
 
 **Rule of thumb:** if a value can be changed without reloading the
 page, read it live. Add a `_read_live_<param>` helper that prefers the

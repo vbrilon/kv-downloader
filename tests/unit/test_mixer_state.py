@@ -191,3 +191,33 @@ class TestEnsureMixerStateGate2:
             r.levelname == "WARNING" and "no intro-count checkbox" in r.getMessage()
             for r in caplog.records
         )
+
+
+class TestAdjustKeyToZero:
+    """The site keeps a song's key across page loads (smoke 2026-12-20:
+    +2 survived a refresh), so key 0 must be set, not assumed."""
+
+    def _page_at(self, key):
+        up, down = Mock(), Mock()
+        up.get_attribute.return_value = "mixer.changePitch(mixer.pitch + 1)"
+        down.get_attribute.return_value = "mixer.changePitch(mixer.pitch - 1)"
+        value = Mock()
+        value.text = str(key)
+        container = Mock()
+        container.find_element.return_value = value
+        driver = Mock(current_url=URL)
+        driver.find_element.return_value = container
+        driver.find_elements.return_value = [up, down]
+        return driver, up, down, value
+
+    def test_page_at_plus_two_is_brought_down_to_zero(self):
+        driver, up, down, value = self._page_at(2)
+
+        def click():
+            value.text = str(int(value.text) - 1)
+
+        down.click.side_effect = click
+        with patch("packages.track_management.track_manager.time.sleep"):
+            assert TrackManager(driver, Mock()).adjust_key(URL, 0) is True
+        assert down.click.call_count == 2
+        up.click.assert_not_called()
