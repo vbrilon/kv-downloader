@@ -152,3 +152,33 @@ plus fix 1's deferred minors. The user approved the design; how it works:
    said "read timeout → 503, anything else fails the track"), item 2, item
    3's unreadable-file rule, the floor on a fresh fetch (item 4), and item 5.
    All were raised by the gate 1 review and lean to the safe side.
+
+## 2026-12-20: file safety (Phase 3 fix 3)
+
+Context: findings F10, F17, F21, F22, F23 in
+[`docs/investigations/2026-12-19-codebase-review-findings.md`](investigations/2026-12-19-codebase-review-findings.md).
+The user delegated the design calls for this fix (2026-12-20); each one
+follows the findings' own proposal or a gate 1 review finding.
+
+1. **`.crdownload` at song start is set aside as `.leftover`, never
+   deleted** (F10). A finished track can revert to that name, and a
+   deletion syncs to Dropbox; left in place it would fool the browser
+   path's download detection.
+2. **`quit()` waits only on a `.crdownload` written in the last 30 s, directly
+   in the last browser download's folder** (F17). A reverted track anywhere
+   in the library used to hold every exit (and each headless CAPTCHA swap)
+   for 60 s; a rename keeps the old mtime, so a revert no longer looks
+   live. A download that stalls 30 s at exit is abandoned: by then its
+   track is already reported failed or missing, and the partial becomes a
+   `.leftover` at the next song start.
+3. **A song folder that can't be created raises** (F21) instead of using
+   the library root, where tracks would overwrite other songs' tracks.
+4. **`final_cleanup_pass`, its helpers and the `__main__` `*.crdownload`
+   glob are deleted** (F22, F23). This settles hand-on #5 of "2026-12-19: Phase 2
+   dead-code inventory outcome": the reviewers agreed it was dead and could only
+   rename finished files.
+5. **Accepted:** `.crdownload.leftover` files from interrupted browser
+   downloads now pile up like fix 2's `.leftover` files
+   (`docs/known-issues.md`, "Direct-API safety limits (fix 2)"); a
+   download that lands in the library root when Chrome's download path
+   can't be set is not watched at exit (legacy path, fix 6).

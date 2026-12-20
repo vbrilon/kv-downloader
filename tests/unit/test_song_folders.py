@@ -246,9 +246,10 @@ def test_apostrophe_titlecase_in_generated_names():
     assert "Don'T" not in artist_song, f"Got the title()-style miscapitalization: {artist_song!r}"
 
 
-def test_cleanup_partial_downloads_removes_only_crdownload(tmp_path, monkeypatch):
-    """cleanup_partial_downloads must wipe .crdownload files but leave .mp3
-    files intact (so re-runs can skip already-completed tracks)."""
+def test_crdownload_is_set_aside_not_deleted(tmp_path, monkeypatch):
+    """A .crdownload at song start can be a finished track reverted to its
+    temp name: it is set aside as .leftover with its bytes, never deleted,
+    and finished .mp3 files are left alone."""
     import packages.configuration.config as cfg
     from packages.file_operations.file_manager import FileManager
 
@@ -264,7 +265,13 @@ def test_cleanup_partial_downloads_removes_only_crdownload(tmp_path, monkeypatch
     FileManager().cleanup_partial_downloads("Test Song")
 
     remaining = sorted(p.name for p in song_dir.iterdir())
-    assert remaining == ["Bass.mp3", "Drum Kit.mp3"], f"Got {remaining}"
+    assert remaining == [
+        "Bass.mp3", "Drum Kit.mp3",
+        "Piano.mp3.crdownload.leftover", "Vocal.mp3.crdownload.leftover",
+    ], f"Got {remaining}"
+    assert (song_dir / "Piano.mp3.crdownload.leftover").read_bytes() == b"y" * 50
+    assert (song_dir / "Vocal.mp3.crdownload.leftover").read_bytes() == b"y" * 50
+    assert (song_dir / "Bass.mp3").read_bytes() == b"x" * 100
 
 
 def test_cleanup_partial_downloads_handles_missing_folder(tmp_path, monkeypatch):
@@ -327,6 +334,20 @@ def test_track_file_already_exists(tmp_path, monkeypatch):
     assert automator._track_file_already_exists(song, "Bass") is True
     assert automator._track_file_already_exists(song, "Drum Kit") is False
     assert automator._track_file_already_exists(song, "Click") is False
+
+def test_setup_song_folder_raises_when_it_cannot_create(tmp_path, monkeypatch):
+    """A song folder that can't be created fails; tracks must never fall
+    back to the library root, where they'd overwrite other songs' tracks."""
+    import packages.configuration.config as cfg
+    from packages.file_operations.file_manager import FileManager
+
+    monkeypatch.setattr(cfg, 'DOWNLOAD_FOLDER', str(tmp_path))
+    (tmp_path / "Test Song").write_bytes(b"not a folder")
+
+    with pytest.raises(OSError):
+        FileManager().setup_song_folder("Test Song")
+
+    assert [p.name for p in tmp_path.iterdir()] == ["Test Song"]
 
 
 if __name__ == "__main__":

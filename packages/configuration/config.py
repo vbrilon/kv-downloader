@@ -56,6 +56,10 @@ DOWNLOAD_COMPLETION_TIMEOUT = 60
 # at most ~1s of detection lag per track. Each poll is one cached directory
 # scan (2s TTL) so the cost is negligible.
 DOWNLOAD_CHECK_INTERVAL = 1
+# quit() waits only on a .crdownload modified within this many seconds: a
+# live Chrome download keeps writing, while a finished track reverted to its
+# temp name (a rename) keeps its old mtime (Phase 3 fix 3, F17).
+DOWNLOAD_ACTIVE_WINDOW_S = 30
 
 # UI Constants
 PROGRESS_BAR_WIDTH = 20

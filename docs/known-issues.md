@@ -29,9 +29,10 @@ check names every expected track still without its `.mp3`
 - A rename reverted after the end-of-run check (seen up to ~40 s after the
   download) is still missed.
 - The leftover `.part`/`.crdownload` stays in the folder after a successful
-  retry (`cleanup_partial_downloads` only removes `.crdownload`).
+  retry, set aside as `.leftover` (never deleted; the `.crdownload` at the
+  next song start since fix 3).
 - The legacy path names files `track_name.replace('_', ' ')` with spaces
-  collapsed (`file_manager.py` ~572), while the check (like the re-run skip)
+  collapsed (`FileManager.clean_downloaded_filename`), while the check (like the re-run skip)
   expects the sanitized name verbatim. A track whose name has `_`, `<>:"/\|?*`
   or double spaces would be flagged missing after every legacy download. No
   current track names do.
@@ -67,7 +68,9 @@ staging too.
   unclean.
 - Ctrl-C and SIGTERM are ignored from the first Ctrl-C until cleanup ends:
   while the summary prints and while `chrome_manager.quit()` runs (up to
-  60 s waiting on `.crdownload` files).
+  60 s waiting on a `.crdownload` written in the last 30 s in the last
+  browser download's folder; a track that reverted within 30 s of exit
+  holds it until 30 s old).
 - After Ctrl-C during a browser download, exit can lag up to
   `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
 
@@ -82,7 +85,8 @@ staging too.
 basket.php never-sent test to begin_download errors so a dead network fails
 the track instead.
 
-- `.leftover` files (set-aside junk `.mp3` or a kept `.part`) are only
+- `.leftover` files (set-aside junk `.mp3`, a kept `.part`, or a `.crdownload`
+  set aside at song start) are only
   logged, as a WARNING mid-run that the progress display can scroll away;
   the summary doesn't list them. They pile up one per run for a track that
   keeps downloading junk. Check with the `find` in
@@ -161,6 +165,15 @@ Worst case: N tracks × ~90s × 3 retry tiers = many minutes per song.
 **Why deferred:** capture rarely fails in practice. Documented because
 when it DOES fail, the user experience is bad (silent multi-minute
 hang). Pick this up the next time someone hits a slow run.
+
+**Also legacy-only (fix 6):** if Chrome's download path can't be set
+(`set_download_path` fails; the caller logs a warning and goes on), a
+download lands in the library root, which `quit()` doesn't watch since
+fix 3, so exit can close Chrome on it. The caller's log line "will be moved
+automatically" (`download_manager.py` `_setup_file_management`) is false:
+no code moves it. And a browser track that reverts to `.crdownload`
+mid-song (after the song-start set-aside) still trips "Found existing
+download file" in `FileManager.wait_for_download_to_start` on its retry.
 
 ---
 

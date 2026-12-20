@@ -11,6 +11,7 @@ from selenium.webdriver.support.ui import WebDriverWait
 from webdriver_manager.chrome import ChromeDriverManager
 
 from ..configuration.config import (
+    DOWNLOAD_ACTIVE_WINDOW_S,
     DOWNLOAD_CHECK_INTERVAL,
     DOWNLOAD_COMPLETION_TIMEOUT,
     WEBDRIVER_DEFAULT_TIMEOUT,
@@ -36,6 +37,8 @@ class ChromeManager:
         self.headless = headless
         self.driver = None
         self.wait = None
+        # The folder of the last browser download; quit() waits only there.
+        self._download_path = None
     
     def setup_driver(self):
         """Initialize Chrome driver with configuration options"""
@@ -176,42 +179,58 @@ class ChromeManager:
                 'behavior': 'allow',
                 'downloadPath': str(path)
             })
+            self._download_path = Path(path)
             logging.debug(f"Updated download path to: {path}")
     
     def wait_for_downloads_to_complete(self, download_path, timeout=DOWNLOAD_COMPLETION_TIMEOUT):
-        """Wait for any active downloads to complete before quitting"""
+        """Wait for live downloads in `download_path` (not its subfolders)
+        to complete before quitting. A .crdownload counts as live only when
+        modified within DOWNLOAD_ACTIVE_WINDOW_S: a finished track reverted
+        to its temp name keeps its old mtime and must not hold up exit."""
         if not self.driver:
             return
-            
+
         import time
-        from pathlib import Path
-        
+
         logging.info("🔍 Checking for active downloads before closing browser...")
-        
+
         start_time = time.time()
         while time.time() - start_time < timeout:
-            # Check for .crdownload files which indicate active downloads
-            download_folder = Path(download_path)
-            if download_folder.exists():
-                crdownload_files = list(download_folder.glob("**/*.crdownload"))
-                if crdownload_files:
-                    logging.info(f"⏳ Waiting for {len(crdownload_files)} active downloads to complete...")
-                    time.sleep(DOWNLOAD_CHECK_INTERVAL)
-                    continue
+            live = self._live_downloads(Path(download_path), time.time())
+            if live:
+                logging.info(f"⏳ Waiting for {len(live)} active downloads to complete...")
+                time.sleep(DOWNLOAD_CHECK_INTERVAL)
+                continue
             
             # No active downloads found
             logging.info("✅ No active downloads detected")
             break
         else:
             logging.warning(f"⚠️ Timeout waiting for downloads to complete after {timeout} seconds")
-    
+
+    @staticmethod
+    def _live_downloads(folder, now):
+        """The .crdownload files directly in `folder` modified within
+        DOWNLOAD_ACTIVE_WINDOW_S of `now`. A missing folder has none."""
+        live = []
+        if not folder.is_dir():
+            return live
+        for f in folder.glob("*.crdownload"):
+            try:
+                mtime = f.stat().st_mtime
+            except FileNotFoundError:
+                continue  # finished (renamed) between glob and stat
+            if now - mtime < DOWNLOAD_ACTIVE_WINDOW_S:
+                live.append(f)
+        return live
+
     def quit(self):
         """Safely quit the browser after waiting for downloads to complete"""
         if self.driver:
             try:
-                # Wait for any active downloads to complete
-                from packages.configuration import DOWNLOAD_FOLDER
-                self.wait_for_downloads_to_complete(DOWNLOAD_FOLDER)
+                # Wait for live downloads in the last browser download's folder
+                if self._download_path is not None:
+                    self.wait_for_downloads_to_complete(self._download_path)
                 
                 logging.info("🔚 Closing Chrome browser...")
                 self.driver.quit()
