@@ -1,62 +1,62 @@
 # HANDOFF
 
-Last session: 2026-12-19 → archive [`docs/handoff-2026-12-19-2127.md`](docs/handoff-2026-12-19-2127.md)
+Last session: 2026-12-19 → archive [`docs/handoff-2026-12-19-2214.md`](docs/handoff-2026-12-19-2214.md)
 
 ## Next session: start here
 
 Read first, in order:
-1. [`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`](docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md),
-   especially § "How to confirm the cause".
-2. `docs/known-issues.md`, entry "Finished tracks can revert to temp names"
-   (detection gaps and the prevention sketch).
+1. [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md):
+   the STATUS line, then Ground rules, Review gates and Phase 2.
+2. [`docs/decisions.md`](docs/decisions.md): the review ground rules the
+   user approved.
+3. Only if the user has new songs:
+   [`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`](docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md)
+   § "How to confirm the cause".
 
 Rules to keep in mind:
-- Work in a worktree on a `feature/*` branch; the repo-root venv is shared.
-  Run `/Users/victorbrilon/Code/kv-downloader/bin/python` from inside the worktree.
+- Work in a worktree on a `feature/*` branch; worktrees have no venv or
+  `.env`. Run `/Users/victorbrilon/Code/kv-downloader/bin/python` and
+  `.../bin/ruff` from inside the worktree.
 - Never run `venv .` without `--without-scm-ignore-files`, and never use
   `--clear` (CLAUDE.md § Core facts).
-- `sudo` can't go through the `!` prefix: the user runs `fs_usage` in iTerm
-  and tells you when it's done. Command lines for the user carry no `#`.
+- Honour the plan's ⏸ stop points. Nothing is deleted without the user's
+  approval of the Phase 2 evidence table.
+- `sudo` can't go through the `!` prefix: the user runs `fs_usage` in iTerm.
+  Command lines for the user carry no `#`.
 
 Next actions:
-1. **Before anything else, run the confirm-cause procedure with the user.**
-   (They asked for this to happen at the start of the next session.)
-   Ask whether they have **new** songs to download now. Finished songs are
-   skipped and won't show anything.
-   - **Yes:** confirm `songs.yaml` lists them. Give them steps 1–3 of
-     § "How to confirm the cause" (capture in window A, download in window B,
-     wait ~60 s, Ctrl-C). When they report back, do steps 4–5: list leftovers,
-     read the failure summary, and find the process that renamed each leftover
-     back in `~/kv_fs_usage.txt`.
-   - **No:** remind them to do it with their next batch, and keep this item
-     first in HANDOFF.md.
-2. **Act on the result:**
-   - `Dropbox` did the renames: plan the prevention fix (known-issues
-     "Prevention, still open"). It counts as a major change, so it goes
-     through both review gates in the review plan (action 4), then TDD, then
-     a live smoke test (`docs/validation/smoke-test-recipe.md`).
-   - Another process: record it in the investigation doc and rethink.
-   - No leftovers: note the clean run in the investigation doc and repeat
-     next batch.
-   - Either way, record the outcome in the investigation doc.
-3. If any track was named in the failure summary or left a temp file,
-   recover it as in that doc's § "Recovery used": compare its size with the
-   logged byte count or the sibling tracks, rename it, and run the
-   duplicate-audio scan.
-4. **Execute the codebase review plan:**
-   [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md).
-   Follow its STATUS line. It doesn't depend on action 1.
+1. **Ask the user whether they have new songs to download now.**
+   - **Yes:** run the confirm-cause procedure first (investigation doc above,
+     steps 1–5). Then act on the result:
+     - Dropbox did the renames: the prevention fix goes through Phase 3
+       concern 3's fix flow (both gates, TDD, smoke).
+     - Another process, or no leftovers: record it in the investigation doc.
+     - Recover any leftover track as in that doc's § "Recovery used".
+   - **No:** keep this item first here for their next batch, and go on.
+2. **Start Phase 2.** Ask the user which of `--profile`, `--baseline-test`,
+   `--ab-test` and `--list-baselines` they still use.
+3. Build the evidence table in
+   `docs/investigations/YYYY-MM-DD-dead-code-inventory.md`, with its
+   CLAUDE.md index line in the same commit. Its rows and columns are defined
+   in the plan's Phase 2 section.
+4. ⏸ Present the table and wait for the user's decisions. Record them in
+   `docs/decisions.md`. Approved deletions go through both gates as one plan
+   and one PR, with a live smoke run (Phase 2 says why).
+5. At the end of the phase, update the plan's STATUS line.
 
 ## Repo state
 
-- Branch `main`; HEAD is this handoff's merge commit, after `3fedb87`
-  (PR #17). The tree was clean at handoff.
-- Last verification: unit tests PASS (487 passed, on main after PR #17).
-  `bin/ruff check .` reports 373 errors, all pre-existing. Live: a 6-song
-  download on 2026-12-19, all songs complete after a manual recovery.
-- Venv: Python 3.14.11 (Homebrew `python@3.14`), latest dependency pins.
+- Branch `main`, HEAD is this handoff's merge commit (after `294ffbb`, PR
+  #24). The tree was clean at handoff.
+- Last verification: unit tests PASS (514 passed, 12 deselected, main @
+  `294ffbb`). `ruff check .` reports 93 errors, all deferred by the plan.
+  No live run this session.
+- Venv: Python 3.14.11 (Homebrew `python@3.14`).
 
 ## Blocked / waiting
 
-- Confirming the cause (and so the prevention fix) waits on the user
+- The rename-revert cause (and its prevention fix) waits on the user
   downloading new songs while running the `fs_usage` capture.
+- Calibrating `tools/audio_check.py`'s `LOW` floor waits on the first
+  scratch-folder smoke run (`docs/validation/smoke-test-recipe.md`
+  § "Audio check").

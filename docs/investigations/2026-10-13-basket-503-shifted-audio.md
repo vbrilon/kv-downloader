@@ -64,6 +64,16 @@ rendered.**
   shift never crossed songs (*Living Loving Maid*, right after *Rock And
   Roll*'s 503s, was clean).
 
+## How often it happens
+
+On 2026-12-19 **every song (5 of 5) hit a 503**, on its 2nd to 11th track,
+so 21 of 46 tracks went through the browser path. Each 503 cost ~15 s before
+the switch. Why the rate is this high is open (review plan Phase 3, concern 1).
+
+To count it in a run's log (the lines never say "legacy" or "fallback"):
+`grep -c "switching the rest"` (503 switches), `grep -c "Clicking download
+button"` (browser-path tracks), `grep -c "✅ direct-API:"` (direct tracks).
+
 ## Repair done
 
 The 24 direct-API files of the three songs were moved aside, the songs were
@@ -73,12 +83,13 @@ above is the only record of their content.
 
 ## Diagnostic recipe (when a user reports "track X has instrument Y")
 
-1. Duplicate scan per song folder: decode each MP3
-   (`ffmpeg -ac 1 -ar 4000 -f s16le`), 50 ms RMS envelope, pairwise Pearson
-   correlation; flag pairs > 0.95. A shift only shows up as a duplicate where
+1. Duplicate scan per song folder (`tools/audio_check.py dupes`): decode each
+   MP3 (`ffmpeg -ac 1 -ar 4000 -f s16le`), 50 ms RMS envelope, pairwise
+   Pearson correlation; flag pairs > 0.95. A shift only shows up as a duplicate where
    a neighbouring track came from a different path. A fully-shifted folder
    has no duplicates.
-2. For ground truth, re-download through the browser path into a separate
-   folder and match each suspect file against every fresh track.
+2. For ground truth, re-download into a separate folder and match each
+   suspect file against every fresh track (`tools/audio_check.py match`;
+   usage: `docs/validation/smoke-test-recipe.md` § "Audio check").
 3. Line the wrong files up against the run's 503s and slow renders. Note that
    `logs/automation.log` is overwritten by every run.
