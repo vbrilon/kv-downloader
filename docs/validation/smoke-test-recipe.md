@@ -97,22 +97,37 @@ bin/python tools/audio_check.py match <scratch song folder> ~/Dropbox/New_Song_T
 bin/python tools/audio_check.py dupes <song folder>
 ```
 
-- `match` PASSes when no track matches a differently named reference better
-  than its own name. `AMBIGUOUS` rows (another name within 0.01 of its own
-  score, e.g. left/right parts of one riff) don't fail the run: check them by
-  ear.
-- `dupes` FAILs on any pair whose loudness envelopes correlate above 0.95:
+- `match` PASSes only when every row is `OK` or `AMBIGUOUS`. Failing rows:
+  - `WRONG`: a differently named reference matches better;
+  - `LOW`: own score below 0.5 (provisional floor);
+  - `SILENT`: the track or its reference is silent;
+  - `LENGTH`: lengths differ by more than 1 s (truncated download);
+  - `NO_REFERENCE`: the track has no reference of its name;
+  - `MISSING`: a reference track has no counterpart in the new folder.
+
+  `AMBIGUOUS` rows (another name within 0.01 of its own score, e.g. left/right
+  parts of one riff) don't fail the run: check them by ear. Two files whose
+  names normalise the same, or the same folder given twice, are usage errors
+  (exit 2).
+- `dupes` needs at least 2 files (exit 2 otherwise), and FAILs on any pair
+  whose loudness envelopes correlate above 0.95:
   `IDENTICAL` means the same render was saved twice, and `SIMILAR` means two
   renders with the same shape, such as a shifted track or near-identical parts.
-- Controls run 2026-12-19 on a finished song (Tush, 10 tracks): an identical
-  copy PASSed with every own score at 1.000. With `Bass.mp3` replaced by the
-  drum audio, `match` FAILed (own score 0.401) and `dupes` flagged an
-  IDENTICAL pair. The closest pair of distinct tracks was rhythm guitar
-  left/right at 0.890.
+- Controls run 2026-12-19 on a finished song (Tush, 10 tracks):
+  - an identical copy PASSed with every own score at 1.000;
+  - `Bass.mp3` replaced by the drum audio: `match` WRONG (own 0.401), and
+    `dupes` flagged an IDENTICAL pair;
+  - a single reference holding the real bass against drum audio named
+    `Bass.mp3`: LOW 0.401;
+  - silent `Bass.mp3`: SILENT;
+  - `Drum Kit.mp3` cut to 1.5 MB: LENGTH;
+  - `Lead Vocal.mp3` removed: MISSING;
+  - the closest pair of distinct tracks was rhythm guitar left/right at 0.890.
 - Not yet measured: how closely a *fresh render* of a track matches its
   earlier download. Record it here after the first scratch-folder smoke run.
-  If own scores sit near the 0.95 threshold or the parts' cross-scores,
-  revisit the margin.
+  Then set the `LOW` floor (`MIN_OWN_SCORE`) from it. A timing offset between
+  renders lowers the score (a 30 ms shift took a drum track to ~0.65 in
+  review); if fresh renders show one, add a small lag search.
 
 ## Reading a page's mixer script
 

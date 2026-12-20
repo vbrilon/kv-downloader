@@ -68,7 +68,7 @@ class TestMatchTracks:
 
     def test_each_track_matching_its_own_name_passes(self):
         new = {"Bass.mp3": self.env(1), "Drum Kit.mp3": self.env(2)}
-        ref = {"Bass.mp3": self.env(1), "Drum_Kit.mp3": self.env(2), "Piano.mp3": self.env(3)}
+        ref = {"Bass.mp3": self.env(1), "Drum_Kit.mp3": self.env(2)}
         report = ac.match_tracks(new, ref)
         assert report.ok
         assert [r.status for r in report.rows] == ["OK", "OK"]
@@ -91,12 +91,59 @@ class TestMatchTracks:
         base = self.env(1)
         rng = random.Random(5)
         nearly = [v + rng.gauss(0, 50) for v in base]  # correlates ~0.9998
-        new = {"Riff L.mp3": base}
+        new = {"Riff L.mp3": base, "Riff R.mp3": nearly}
         ref = {"Riff L.mp3": base, "Riff R.mp3": nearly}
         report = ac.match_tracks(new, ref)
         assert report.rows[0].status == "AMBIGUOUS"
         assert report.ok  # reported, not failed: the envelope can't separate these
-        assert report.ambiguous == ["Riff L.mp3"]
+        assert report.ambiguous == ["Riff L.mp3", "Riff R.mp3"]
+
+
+class TestMatchTracksAbsoluteChecks:
+    """False passes found in review: relative ranking alone isn't enough."""
+
+    def env(self, seed, seconds=6.0):
+        return ac.envelope(burst_signal(seed, seconds=seconds))
+
+    def test_silent_track_fails(self):
+        report = ac.match_tracks({"Bass.mp3": [0.0] * 120}, {"Bass.mp3": self.env(1)})
+        assert report.rows[0].status == "SILENT"
+        assert not report.ok
+
+    def test_silent_reference_fails(self):
+        report = ac.match_tracks({"Bass.mp3": self.env(1)}, {"Bass.mp3": [0.0] * 120})
+        assert report.rows[0].status == "SILENT"
+        assert not report.ok
+
+    def test_low_own_score_fails_even_with_no_rivals(self):
+        report = ac.match_tracks({"Bass.mp3": self.env(2)}, {"Bass.mp3": self.env(1)})
+        assert report.rows[0].status == "LOW"
+        assert not report.ok
+
+    def test_truncated_track_fails(self):
+        full = self.env(1, seconds=6.0)
+        cut = full[: len(full) // 2]
+        report = ac.match_tracks({"Bass.mp3": cut}, {"Bass.mp3": full})
+        assert report.rows[0].status == "LENGTH"
+        assert not report.ok
+
+    def test_reference_track_missing_from_new_fails(self):
+        report = ac.match_tracks(
+            {"Bass.mp3": self.env(1)}, {"Bass.mp3": self.env(1), "Piano.mp3": self.env(3)}
+        )
+        missing = [r for r in report.rows if r.status == "MISSING"]
+        assert [r.name for r in missing] == ["Piano.mp3"]
+        assert not report.ok
+
+    def test_colliding_normalised_names_raise(self):
+        with pytest.raises(ac.NameCollision, match="bass_.mp3"):
+            ac.match_tracks(
+                {"Bass.mp3": self.env(1)}, {"Bass.mp3": self.env(1), "bass_.mp3": self.env(2)}
+            )
+        with pytest.raises(ac.NameCollision):
+            ac.match_tracks(
+                {"Bass.mp3": self.env(1), "Bass_.mp3": self.env(1)}, {"Bass.mp3": self.env(1)}
+            )
 
 
 class TestFindDuplicates:
@@ -119,6 +166,7 @@ class TestDecode:
     def test_ffmpeg_failure_raises(self, tmp_path, monkeypatch):
         def fake_run(*args, **kwargs):
             return subprocess.CompletedProcess(args, 1, stdout=b"", stderr=b"bad file")
+
         monkeypatch.setattr(ac.subprocess, "run", fake_run)
         with pytest.raises(ac.DecodeError, match="bad file"):
             ac.decode(tmp_path / "x.mp3")
@@ -127,8 +175,16 @@ class TestDecode:
     def test_decodes_a_real_file(self, tmp_path):
         path = tmp_path / "tone.wav"
         subprocess.run(
-            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=1",
-             str(path)],
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=1",
+                str(path),
+            ],
             check=True,
         )
         samples = ac.decode(path)
@@ -154,6 +210,43 @@ class TestCli:
         monkeypatch.setattr(ac, "decode", lambda p: signals[str(p)])
         assert ac.main(["match", str(new_dir), str(ref_dir)]) == 1
         assert "WRONG" in capsys.readouterr().out
+
+    def test_dupes_with_fewer_than_two_files_is_an_error(self, tmp_path, monkeypatch):
+        (tmp_path / "A.mp3").write_bytes(b"")
+        monkeypatch.setattr(ac, "decode", lambda p: burst_signal(1))
+        assert ac.main(["dupes", str(tmp_path)]) == 2
+
+    def test_hidden_files_are_ignored(self, tmp_path, monkeypatch):
+        for n in ("A.mp3", "B.mp3", "._A.mp3"):
+            (tmp_path / n).write_bytes(b"")
+        signals = {"A.mp3": burst_signal(1), "B.mp3": burst_signal(2)}
+        monkeypatch.setattr(ac, "decode", lambda p: signals[p.name])
+        assert ac.main(["dupes", str(tmp_path)]) == 0
+
+    def test_match_same_folder_twice_is_an_error(self, tmp_path):
+        (tmp_path / "A.mp3").write_bytes(b"")
+        assert ac.main(["match", str(tmp_path), str(tmp_path)]) == 2
+
+    def test_match_missing_reference_folder_is_an_error_before_decoding(
+        self, tmp_path, monkeypatch
+    ):
+        (tmp_path / "A.mp3").write_bytes(b"")
+
+        def no_decode(p):
+            raise AssertionError("decoded before checking folders")
+
+        monkeypatch.setattr(ac, "decode", no_decode)
+        assert ac.main(["match", str(tmp_path), str(tmp_path / "nope")]) == 2
+
+    def test_match_name_collision_is_an_error(self, tmp_path, monkeypatch):
+        new_dir, ref_dir = tmp_path / "new", tmp_path / "ref"
+        new_dir.mkdir()
+        ref_dir.mkdir()
+        (new_dir / "Bass.mp3").write_bytes(b"")
+        (ref_dir / "Bass.mp3").write_bytes(b"")
+        (ref_dir / "bass_.mp3").write_bytes(b"")
+        monkeypatch.setattr(ac, "decode", lambda p: burst_signal(1))
+        assert ac.main(["match", str(new_dir), str(ref_dir)]) == 2
 
     def test_dupes_exit_code_reflects_result(self, tmp_path, monkeypatch):
         (tmp_path / "A.mp3").write_bytes(b"")
