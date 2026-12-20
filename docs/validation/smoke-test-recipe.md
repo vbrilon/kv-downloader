@@ -70,8 +70,11 @@ background (a Fastly CAPTCHA pops up a Chrome window for the user to solve).
 Afterwards copy `logs/automation.log` to the scratchpad: the next run
 overwrites it.
 
-> The branch and scratch-folder modes were written 2026-12-19 from code
-> reading and not yet run live. Record the first live run here.
+> First live run of the branch and scratch-folder modes: 2026-12-19 (Phase 2
+> deletions branch, *Fortunate Son*, 7 tracks, twice). Both worked as
+> written: cwd = primary checkout, `PYTHONPATH` = worktree. Both times
+> Fastly challenged direct-API right after capture, so all tracks went
+> through the browser. Expect that when several runs come close together.
 
 **Pass:**
 - the song summary shows N/N;
@@ -123,11 +126,14 @@ bin/python tools/audio_check.py dupes <song folder>
   - `Drum Kit.mp3` cut to 1.5 MB: LENGTH;
   - `Lead Vocal.mp3` removed: MISSING;
   - the closest pair of distinct tracks was rhythm guitar left/right at 0.890.
-- Not yet measured: how closely a *fresh render* of a track matches its
-  earlier download. Record it here after the first scratch-folder smoke run.
-  Then set the `LOW` floor (`MIN_OWN_SCORE`) from it. A timing offset between
-  renders lowers the score (a 30 ms shift took a drum track to ~0.65 in
-  review); if fresh renders show one, add a small lag search.
+- Fresh renders, first measurement (2026-12-19, *Fortunate Son*, 7 tracks,
+  two browser-path re-downloads against the earlier download): every own
+  score was 1.000, so these renders showed no timing offset. That is one
+  song and only the browser path, so the `LOW` floor (`MIN_OWN_SCORE`)
+  stays at 0.5 until a direct-API re-download has been measured too. A
+  timing offset between renders lowers the score (a 30 ms shift took a
+  drum track to ~0.65 in review); if a fresh render shows one, add a small
+  lag search.
 
 ## Reading a page's mixer script
 
