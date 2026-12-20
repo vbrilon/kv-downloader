@@ -1,9 +1,9 @@
 # Plan: full codebase review (correctness first, then dead code, then speed)
 
-> **STATUS (2026-12-19): Phase 0 done** (comprehension check, three-way
-> adversarial review and re-review; no blocking findings left). **Next: Phase 1
-> step 1.** This line is the single home of progress: update it at the end of
-> every phase (done, next, any open ⏸). `HANDOFF.md` only points here.
+> **STATUS (2026-12-19): Phase 0 done; Phase 1 steps 1–3 done** (PRs #21,
+> #22, and the tests-only `E722`/`F841` PR). **Next: Phase 1 step 4** (audio
+> check tool). This line is the single home of progress: update it at the
+> end of every phase (done, next, any open ⏸). `HANDOFF.md` only points here.
 
 ## Why
 
