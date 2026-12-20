@@ -11,8 +11,9 @@
 > "Phase 3 review outcome"). Fix 1 (honest reporting) merged in
 > PR #32. Fix 2 (direct-API safety, plus fix 1's deferred minors) merged
 > in PR #34 (smoke: *Plush* 10/10 via the browser; direct-API NOT TESTED
-> live, Fastly challenged it). **Next:** fixes 3 and 4 in the findings
-> doc's order.
+> live, Fastly challenged it). Fix 3 (file safety) merged in PR #36 (smoke:
+> *Tush* 10/10 via the browser). **Next:** fix 4 in the findings doc's
+> order.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.
