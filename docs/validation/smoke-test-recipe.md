@@ -79,14 +79,40 @@ overwrites it.
   `.part`/`.crdownload` (reverts came up to 40 s late, see
   `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`);
 - in scratch-folder mode, the audio check against the user's finished folder
-  passes (`tools/audio_check.py`, once it exists; method and limits in
-  `docs/investigations/2026-10-13-basket-503-shifted-audio.md` § "Diagnostic recipe").
+  passes (§ "Audio check" below).
 
 Report how many tracks went direct-API (`✅ direct-API:` lines) and how many
 through the browser (`Clicking download button`), and the basket.php 503
 count (`switching the rest`). A 503 in a one-song run is normal (every song
 hit one on 2026-12-19); "direct-API exercised" means at least one
 `✅ direct-API:` line.
+
+## Audio check
+
+`tools/audio_check.py` (pure Python, needs `ffmpeg` on PATH; method and
+limits in its docstring):
+
+```
+bin/python tools/audio_check.py match <scratch song folder> ~/Dropbox/New_Song_Tracks/<song>
+bin/python tools/audio_check.py dupes <song folder>
+```
+
+- `match` PASSes when no track matches a differently named reference better
+  than its own name. `AMBIGUOUS` rows (another name within 0.01 of its own
+  score, e.g. left/right parts of one riff) don't fail the run: check them by
+  ear.
+- `dupes` FAILs on any pair whose loudness envelopes correlate above 0.95:
+  `IDENTICAL` means the same render was saved twice, and `SIMILAR` means two
+  renders with the same shape, such as a shifted track or near-identical parts.
+- Controls run 2026-12-19 on a finished song (Tush, 10 tracks): an identical
+  copy PASSed with every own score at 1.000. With `Bass.mp3` replaced by the
+  drum audio, `match` FAILed (own score 0.401) and `dupes` flagged an
+  IDENTICAL pair. The closest pair of distinct tracks was rhythm guitar
+  left/right at 0.890.
+- Not yet measured: how closely a *fresh render* of a track matches its
+  earlier download. Record it here after the first scratch-folder smoke run.
+  If own scores sit near the 0.95 threshold or the parts' cross-scores,
+  revisit the margin.
 
 ## Reading a page's mixer script
 

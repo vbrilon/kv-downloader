@@ -1,9 +1,10 @@
 # Plan: full codebase review (correctness first, then dead code, then speed)
 
-> **STATUS (2026-12-19): Phase 0 done; Phase 1 steps 1–3 done** (PRs #21,
-> #22, and the tests-only `E722`/`F841` PR). **Next: Phase 1 step 4** (audio
-> check tool). This line is the single home of progress: update it at the
-> end of every phase (done, next, any open ⏸). `HANDOFF.md` only points here.
+> **STATUS (2026-12-19): Phases 0 and 1 done** (PRs #20–#24; step 5's
+> leftover ruff codes are recorded in Phase 6). **Next: Phase 2**, starting by
+> asking the user which CLI modes they still use. This line is the single
+> home of progress: update it at the end of every phase (done, next, any open
+> ⏸). `HANDOFF.md` only points here.
 
 ## Why
 
