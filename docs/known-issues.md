@@ -125,7 +125,7 @@ track if one turns up.
   (`_downloaded`, failure reasons, Tier 1 retries) is keyed by URL and the
   stats by song name, so the two entries mix. Run them separately.
 - Songs with a `key` other than 0 download only through the browser
-  (~3x slower per track) until a direct-API render at a changed key is
+  (slower per track) until a direct-API render at a changed key is
   verified: run one keyed song with the key gate lifted in a scratch
   folder and check the pitch by ear.
 

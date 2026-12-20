@@ -162,3 +162,32 @@ class TestBrowserDownloadChecksMixerState:
         assert automator._attempt_track_download(SONG2, BASS, 2) is False
         automator.track_manager.read_mixer_state.assert_called_with(SONG2["url"])
         automator.download_manager.download_current_mix.assert_not_called()
+
+
+class TestEnsureMixerStateGate2:
+    def test_unreadable_state_with_key_zero_fails(self, automator):
+        _reads(automator, (None, None, True), (None, None, True))
+        assert automator._ensure_mixer_state(SONG0) is False
+
+    def test_reload_error_fails_the_track_not_the_song(self, automator):
+        from selenium.common.exceptions import WebDriverException
+
+        _reads(automator, ("0", 0, True))
+        automator.track_manager.verify_song_access.side_effect = WebDriverException("net down")
+        assert automator._ensure_mixer_state(SONG0) is False
+
+    def test_reload_bot_check_still_stops_the_run(self, automator):
+        from packages.utils.bot_challenge import BotChallengeError
+
+        _reads(automator, ("0", 0, True))
+        automator.track_manager.verify_song_access.side_effect = BotChallengeError("captcha")
+        with pytest.raises(BotChallengeError):
+            automator._ensure_mixer_state(SONG0)
+
+    def test_missing_checkbox_with_count_in_off_warns(self, automator, caplog):
+        _reads(automator, ("0", 0, False))
+        assert automator._ensure_mixer_state(SONG0) is True
+        assert any(
+            r.levelname == "WARNING" and "no intro-count checkbox" in r.getMessage()
+            for r in caplog.records
+        )

@@ -381,6 +381,11 @@ class KaraokeVersionAutomator:
                 f"key={state.pitch}, box={state.has_precount_box}"
             )
             precount_ok = state.precount == "1" or not state.has_precount_box
+            if not state.has_precount_box and state.precount != "1":
+                logging.warning(
+                    f"⚠️ '{song['name']}': no intro-count checkbox on the page and "
+                    f"intro count={state.precount}; downloading without a count-in"
+                )
             key_ok = state.pitch == key if key != 0 else state.pitch in (None, 0)
             return state, precount_ok and key_ok
 
@@ -391,8 +396,15 @@ class KaraokeVersionAutomator:
             f"🎛️ mixer state reset (intro count={state.precount}, key={state.pitch}; "
             f"want 1, {key:+d}) — reloading and setting it again"
         )
-        self.track_manager.verify_song_access(song['url'])
-        self._setup_mixer_controls(song, key)
+        try:
+            self.track_manager.verify_song_access(song['url'])
+            self._setup_mixer_controls(song, key)
+        except RUN_STOPPERS:
+            raise
+        except Exception as e:
+            # Fail this track only; the song's other tracks still get a try.
+            logging.error(f"❌ reloading '{song['name']}' to set key and intro count failed: {e}")
+            return False
         _, ok = read()
         if not ok:
             logging.error(
