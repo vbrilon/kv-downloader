@@ -46,3 +46,12 @@ Context: [`docs/investigations/2026-12-19-dead-code-inventory.md`](investigation
    if that review agrees); `packages/di/` removal to Phase 4.
 6. All approved deletions and archives ship as one plan and one PR through
    both review gates, with `--help` exiting 0 and a live smoke run.
+
+## 2026-12-19: Phase 2 archive count is 13, not 11
+
+Supersedes item 3 of "Phase 2 dead-code inventory outcome" above, which said
+"archive 11". The inventory § 2 table that item approves lists 13 files to
+archive (7 tier-2 probes, 3 mixer-state probes, `probe_script_source.py`,
+`inspect_selectors.py` and `verify_solo_button_detection.py`), and all 13
+went to `tools/archive/` (index: `tools/archive/README.md`). Why: the table
+is what the user approved; "11" was a miscount. Keep 3 and delete 3 stand.

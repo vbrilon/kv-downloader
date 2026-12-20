@@ -112,3 +112,27 @@ Worst case: N tracks × ~90s × 3 retry tiers = many minutes per song.
 **Why deferred:** capture rarely fails in practice. Documented because
 when it DOES fail, the user experience is bad (silent multi-minute
 hang). Pick this up the next time someone hits a slow run.
+
+---
+
+## Leftovers from the Phase 2 deletions
+
+**Severity:** Low. Dead or write-only code; no run-time effect.
+
+**Source:** `docs/plans/2026-12-19-REVIEW_PLAN.md` § Phase 2 (the deletion
+PR kept these because the inventory didn't approve them;
+`docs/investigations/2026-12-19-dead-code-inventory.md` § 3).
+
+- `SESSION_MAX_AGE_SECONDS` (`packages/configuration/config.py`) is
+  unreferenced since `load_session`/`is_session_valid` were deleted.
+- `LoginManager.save_session` (called from `login()` and
+  `login_with_session_persistence()`) writes `.cache/session_data.pkl`,
+  which nothing reads, and nothing read in production before either. Login
+  persists through `chrome_profile/`. `--clear-session` deletes the file.
+- `download_manager.py` has 3 bare `except:` left (was 5), all in
+  `_check_and_handle_inline_popups`. Note for the Phase 3 concern-4 brief.
+
+**Fix sketch:** delete the constant, `save_session` and its two calls
+(then decide whether `--clear-session` and `LoginManager.clear_session`
+still earn their place), at the next deletion ⏸ (Phase 3 or 6). Narrow the
+bare excepts in Phase 3.
