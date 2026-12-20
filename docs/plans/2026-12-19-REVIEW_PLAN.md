@@ -9,10 +9,10 @@
 > review done** (findings: `docs/investigations/2026-12-19-codebase-review-findings.md`,
 > 11 Critical); findings and fix order approved (`docs/decisions.md`,
 > "Phase 3 review outcome"). Fix 1 (honest reporting) merged in
-> PR #32. Fix 2 (direct-API safety, plus fix 1's deferred minors)
-> implemented and through both gates on **PR #34, which waits for a smoke
-> run** before merge; don't redo it. **Next:** smoke and merge PR #34, then
-> fixes 3 and 4 in the findings doc's order.
+> PR #32. Fix 2 (direct-API safety, plus fix 1's deferred minors) merged
+> in PR #34 (smoke: *Plush* 10/10 via the browser; direct-API NOT TESTED
+> live, Fastly challenged it). **Next:** fixes 3 and 4 in the findings
+> doc's order.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.
