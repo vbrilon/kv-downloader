@@ -14,6 +14,24 @@ or commit message before deleting.)
 
 ---
 
+## Finished tracks can revert to temp names
+
+**Severity:** Medium. No audio is lost, but the run reports success while a
+track has no `.mp3` (5 of 58 tracks on 2026-12-19), so it goes unnoticed.
+
+**Source:** `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
+(evidence, the recovery used, and why Dropbox is suspected but not proven).
+
+**Fix sketch:**
+1. **Detect** (worth doing whatever the cause): after each song, check that
+   every track counted as completed has its final `<Track>.mp3`. Count a
+   missing one as failed so the existing end-of-run retry picks it up, and
+   name it in the failure summary.
+2. **Prevent**, if `fs_usage` confirms Dropbox: write direct-API `.part` files
+   to a staging dir outside the synced folder, then move the finished file
+   in (a copy, since it crosses volumes, so Dropbox never sees a rename).
+   The browser path would need Chrome's download dir pointed at staging too.
+
 ## Slow direct-API MP3 transfers (5–8 min)
 
 **Severity:** Low–Medium. Costs time, not data: on 2026-10-13 three of
