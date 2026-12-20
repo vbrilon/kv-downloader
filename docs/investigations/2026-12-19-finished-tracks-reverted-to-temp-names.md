@@ -39,9 +39,31 @@ successful rename for every one of the five (`os.replace` returned, or
 - **Not proven.** A 20 s slow write of `X.mp3.part` plus a rename in an idle
   Dropbox folder was **not** reverted within 120 s. Renaming the five
   leftovers by hand some minutes later, with no uploads in progress, held for
-  180 s. The macOS unified log had nothing from Dropbox; `sudo fs_usage -f
-  filesys` during a run would name the process that does the rename.
+  180 s. The macOS unified log had nothing from Dropbox; `fs_usage` during a
+  run names the process that does the rename (next section).
 - New on 2026-12-19: no `.part`/`.crdownload` leftovers exist from earlier runs.
+
+## How to confirm the cause (open)
+
+Needs a download of **new** songs (existing tracks are skipped) and `sudo`,
+so the user runs steps 1–3 in iTerm (`sudo` can't go through `!`). Command
+lines carry no `#` comments (the user's zsh runs them).
+
+1. Window A, start the capture:
+   `sudo fs_usage -w -f pathname | grep --line-buffered New_Song_Tracks > ~/kv_fs_usage.txt`
+2. Window B, run the download as usual:
+   `cd ~/Code/kv-downloader && bin/python karaoke_automator.py`
+3. When the run ends, wait ~60 s (reverts came up to ~40 s late), then
+   Ctrl-C window A.
+4. List leftovers: `find ~/Dropbox/New_Song_Tracks -name '*.part' -o -name '*.crdownload'`.
+   Also check the run's failure summary: since PR #17 a reverted track is
+   retried and, if still missing, named there.
+5. Read `~/kv_fs_usage.txt` for each leftover's path: the `rename` line
+   that turns `<Track>.mp3` back into the temp name ends with the process
+   name. `Dropbox` → cause confirmed: build the prevention fix
+   (`docs/known-issues.md`, "Prevention, still open"). Another process →
+   record it here and rethink. No leftovers → it didn't happen this run;
+   repeat on the next batch of new songs.
 
 ## Recovery used
 
