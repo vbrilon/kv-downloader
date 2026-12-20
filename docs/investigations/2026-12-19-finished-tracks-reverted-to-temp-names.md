@@ -57,7 +57,8 @@ lines carry no `#` comments (the user's zsh runs them).
    Ctrl-C window A.
 4. List leftovers: `find ~/Dropbox/New_Song_Tracks -name '*.part' -o -name '*.crdownload' -o -name '*.leftover*'`.
    Since fix 2 a reverted `.part` is set aside as `.part.leftover` by the next
-   direct-API fetch of that track, so look for those too.
+   direct-API fetch of that track, and since fix 3 a `.crdownload` becomes
+   `.crdownload.leftover` at the next run's song start, so look for those too.
    Also check the run's failure summary: since PR #17 a reverted track is
    retried and, if still missing, named there.
 5. Read `~/kv_fs_usage.txt` for each leftover's path: the `rename` line

@@ -128,7 +128,7 @@ per attempt; a render that never arrives costs 90 s, a spurious "started"
 
 - `docs/known-issues.md`: naming code is `file_manager.py:425`, not ~572;
   ~~"nothing checks for a short read" is stale~~ (fixed in fix 2);
-  "No audio is lost" holds only until the next run (F10); legacy wait
+  ~~"No audio is lost" holds only until the next run (F10)~~ (fixed in fix 3); legacy wait
   arithmetic understated.
 - `README.md:120-130`: files in `downloads/`, key in filenames: both false.
 - `docs/architecture.md`: direct-API failures "recorded as failed"
@@ -143,7 +143,7 @@ per attempt; a render that never arrives costs 90 s, a spurious "started"
 - `docs/site-flow/selectors.md`: track row listed as `.track` only (F20).
 - Code comments: `download_manager.py:470-471` ("5 minutes", "every 2 s"
   vs 90 s, 1 s); `karaoke_automator.py:442-446` (headless raises: no,
-  it pops a visible browser); `file_manager.py:164`,
-  `karaoke_automator.py:291-296` (`.crdownload` = interrupted only);
+  it pops a visible browser); ~~`file_manager.py:164`,
+  `karaoke_automator.py:291-296` (`.crdownload` = interrupted only)~~ (fixed in fix 3);
   `file_manager.py:576` ("detect mismatched tracks"); ~~`direct_downloader.py:7`,
   `:56-59`, `:70`~~ (fixed in fix 2).

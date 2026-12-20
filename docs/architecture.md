@@ -161,7 +161,9 @@ and tracks found missing are counted failed there too.
 re-run skip. Before any download, a `<name>.mp3` that was read and isn't
 usable is set aside as `<name>.mp3.leftover` (then `.leftover.1`, …) so the
 new download can take the name; the direct-API fetch does the same to an
-existing `<name>.mp3.part`. Nothing is deleted or overwritten, and a file
+existing `<name>.mp3.part`, and song start does it to every `.crdownload`
+in the song folder (`FileManager.cleanup_partial_downloads`). Nothing is
+deleted or overwritten, and a file
 that can't be read is never moved (the song fails instead). Why and the
 measured floor: `docs/decisions.md`, "2026-12-20: direct-API safety".
 

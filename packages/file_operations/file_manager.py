@@ -12,6 +12,7 @@ from ..configuration.config import (
     FILE_OPERATION_MAX_WAIT,
     LOG_INTERVAL_SECONDS,
 )
+from ..utils.track_files import set_aside
 
 
 def _download_folder() -> Path:
@@ -161,25 +162,28 @@ class FileManager:
             return _download_folder()
 
     def cleanup_partial_downloads(self, song_folder_name):
-        """Remove leftover .crdownload files from a previous interrupted run.
+        """Set aside every .crdownload in the song folder as `.leftover`.
 
-        Does NOT touch completed .mp3 files — those are skipped per-track in
-        the orchestrator so re-runs don't redo finished work.
+        Never deleted: a finished track can revert to this name (see
+        docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md),
+        and left in place a live-looking .crdownload would fool the browser
+        path's download detection. Completed .mp3 files are not touched —
+        the orchestrator skips them per track.
         """
         try:
             song_path = _download_folder() / song_folder_name
             if not song_path.exists() or not song_path.is_dir():
                 return
-            removed = []
-            for child in song_path.iterdir():
+            set_aside_count = 0
+            for child in list(song_path.iterdir()):
                 if child.is_file() and child.suffix == '.crdownload':
                     try:
-                        child.unlink()
-                        removed.append(child.name)
+                        set_aside(child)
+                        set_aside_count += 1
                     except Exception as e:
-                        logging.warning(f"Could not remove partial download {child.name}: {e}")
-            if removed:
-                logging.info(f"🧹 Removed {len(removed)} stale .crdownload file(s) from {song_folder_name}")
+                        logging.warning(f"Could not set aside partial download {child.name}: {e}")
+            if set_aside_count:
+                logging.info(f"🧹 Set aside {set_aside_count} stale .crdownload file(s) in {song_folder_name}")
         except Exception as e:
             logging.warning(f"Error cleaning partial downloads in {song_folder_name}: {e}")
 

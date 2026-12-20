@@ -246,9 +246,10 @@ def test_apostrophe_titlecase_in_generated_names():
     assert "Don'T" not in artist_song, f"Got the title()-style miscapitalization: {artist_song!r}"
 
 
-def test_cleanup_partial_downloads_removes_only_crdownload(tmp_path, monkeypatch):
-    """cleanup_partial_downloads must wipe .crdownload files but leave .mp3
-    files intact (so re-runs can skip already-completed tracks)."""
+def test_crdownload_is_set_aside_not_deleted(tmp_path, monkeypatch):
+    """A .crdownload at song start can be a finished track reverted to its
+    temp name: it is set aside as .leftover with its bytes, never deleted,
+    and finished .mp3 files are left alone."""
     import packages.configuration.config as cfg
     from packages.file_operations.file_manager import FileManager
 
@@ -264,7 +265,13 @@ def test_cleanup_partial_downloads_removes_only_crdownload(tmp_path, monkeypatch
     FileManager().cleanup_partial_downloads("Test Song")
 
     remaining = sorted(p.name for p in song_dir.iterdir())
-    assert remaining == ["Bass.mp3", "Drum Kit.mp3"], f"Got {remaining}"
+    assert remaining == [
+        "Bass.mp3", "Drum Kit.mp3",
+        "Piano.mp3.crdownload.leftover", "Vocal.mp3.crdownload.leftover",
+    ], f"Got {remaining}"
+    assert (song_dir / "Piano.mp3.crdownload.leftover").read_bytes() == b"y" * 50
+    assert (song_dir / "Vocal.mp3.crdownload.leftover").read_bytes() == b"y" * 50
+    assert (song_dir / "Bass.mp3").read_bytes() == b"x" * 100
 
 
 def test_cleanup_partial_downloads_handles_missing_folder(tmp_path, monkeypatch):

@@ -372,12 +372,13 @@ class KaraokeVersionAutomator:
                 logging.warning(f"⚠️ Could not adjust key to {song_key:+d} - continuing with default key")
     
     def _prepare_song_folder(self, song):
-        """Ensure song folder exists; clean up only stale .crdownload files.
+        """Set aside the song folder's .crdownload files before downloading.
 
         Idempotent re-runs: if a track's final .mp3 already exists, the
-        per-track skip in _download_single_track will skip it. We only sweep
-        partial .crdownload files (from a previous interrupted run), since
-        keeping those around would either waste disk or fool our detection.
+        per-track skip in _download_single_track will skip it. A .crdownload
+        here is either an interrupted download or a finished track reverted
+        to its temp name, so it is renamed to `.leftover` (never deleted):
+        left in place it would fool the browser path's download detection.
         """
         song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
         self.file_manager.cleanup_partial_downloads(song_folder_name)

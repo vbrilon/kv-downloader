@@ -29,7 +29,8 @@ check names every expected track still without its `.mp3`
 - A rename reverted after the end-of-run check (seen up to ~40 s after the
   download) is still missed.
 - The leftover `.part`/`.crdownload` stays in the folder after a successful
-  retry (`cleanup_partial_downloads` only removes `.crdownload`).
+  retry, set aside as `.leftover` (never deleted; the `.crdownload` at the
+  next song start since fix 3).
 - The legacy path names files `track_name.replace('_', ' ')` with spaces
   collapsed (`file_manager.py` ~572), while the check (like the re-run skip)
   expects the sanitized name verbatim. A track whose name has `_`, `<>:"/\|?*`
@@ -82,7 +83,8 @@ staging too.
 basket.php never-sent test to begin_download errors so a dead network fails
 the track instead.
 
-- `.leftover` files (set-aside junk `.mp3` or a kept `.part`) are only
+- `.leftover` files (set-aside junk `.mp3`, a kept `.part`, or a `.crdownload`
+  set aside at song start) are only
   logged, as a WARNING mid-run that the progress display can scroll away;
   the summary doesn't list them. They pile up one per run for a track that
   keeps downloading junk. Check with the `find` in
