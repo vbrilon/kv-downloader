@@ -152,7 +152,6 @@ class TestRunner:
             lines = output.strip().split('\n')
             final_lines = '\n'.join(lines[-5:]).lower()  # Check last 5 lines
             has_final_success = any(pattern.lower() in final_lines for pattern in ["successful", "all.*tests.*passed", "passed"])
-            has_final_failure = any(pattern.lower() in final_lines for pattern in ["failed", "critical"])
             
             if result.returncode == 0 and (has_final_success or (success_count > failure_count and success_count > 0)):
                 print("   ✅ PASSED")
