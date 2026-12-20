@@ -415,3 +415,28 @@ def test_keyboard_interrupt_prints_summary_once_then_propagates(automator):
     automator._display_failure_summary.assert_called_once()
     automator._generate_final_reports.assert_called_once_with(failed=True)
     assert automator._abort_reason.startswith("interrupted")
+
+
+# --- Gate 2: the progress display must not wipe the summary -----------------
+
+
+@pytest.mark.parametrize("error", [RuntimeError("boom"), KeyboardInterrupt()])
+def test_progress_display_stops_before_the_summary(automator, error):
+    from packages.progress.progress_tracker import ProgressTracker
+
+    _stub_run(automator, [SONG])
+    automator.progress = ProgressTracker(show_display=False)
+
+    def process(song):
+        automator.progress.start_song(song["name"], [BASS])
+        raise error
+
+    automator._process_single_song = process
+
+    try:
+        automator.run_automation()
+    except KeyboardInterrupt:
+        pass
+
+    assert automator.progress._stop_display is True
+    assert not automator.progress._display_thread.is_alive()

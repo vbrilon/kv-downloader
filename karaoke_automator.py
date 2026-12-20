@@ -239,6 +239,7 @@ class KaraokeVersionAutomator:
             try:
                 self._process_single_song(song)
             except RUN_STOPPERS as e:
+                self._stop_progress_display()
                 if isinstance(e, BotChallengeError):
                     cause, rest = f"bot check not solved: {e}", "not attempted (bot check)"
                 else:
@@ -250,8 +251,15 @@ class KaraokeVersionAutomator:
                 self._run_stopped = True
                 return
             except Exception as e:
+                self._stop_progress_display()
                 logging.error(f"❌ {song['name']} failed, moving on to the next song: {e}")
                 self._record_song_failure(song, f"unexpected error: {e}")
+
+    def _stop_progress_display(self):
+        """A song that raised never reaches progress.finish_song(), so its
+        refresh thread would keep clearing the screen."""
+        if self.progress:
+            self.progress.stop_display()
 
     def _record_song_failure(self, song, reason):
         """A song that couldn't be (fully) processed. The summary reports it."""
@@ -262,6 +270,7 @@ class KaraokeVersionAutomator:
         """End-of-run check, summary and reports, on every way out of the run.
         Returns True only when the summary is clean and the run wasn't cut
         short."""
+        self._stop_progress_display()
         if abort_reason:
             self._abort_reason = abort_reason
         try:
