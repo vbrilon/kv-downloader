@@ -149,6 +149,16 @@ Ctrl-C/SIGTERM prints the summary of what was reached. Exit codes: 0 clean,
 `docs/decisions.md`, "honest end-of-run reporting"; limits:
 `docs/known-issues.md`, "Honest-reporting limits".
 
+**Trap: the progress display wipes later output.** `ProgressTracker.start_song`
+starts a thread that runs `clear` and redraws the track table every 0.5 s
+until `finish_song()` or `stop_display()`. A song that raises never reaches
+`finish_song()`, so anything printed after it (the summary, the stats
+report) is erased unless the thread is stopped first: `_finish_run` and
+the `_process_songs` error handlers call `_stop_progress_display()`.
+Anything new that prints after a song can fail must do the same. Unit tests
+built with `tests/automator_helpers.make_automator()` set `progress = None`
+and can't see this; use a real `ProgressTracker(show_display=False)`.
+
 `capture_session` failures (script structure changed, marker missing)
 short-circuit the entire song to legacy on the first track, since
 without `template_params` direct-API can't run at all.
