@@ -22,10 +22,14 @@ runner in the scratchpad.
   or the worktree path for a branch (worktrees have no `.env` or Chrome
   profile, and the branch must never be checked out in the
   primary).
-- **`.env` is not cwd-relative**: `config.py` calls `load_dotenv()` with no
-  path, which searches upward from `config.py`'s own folder, so a worktree's
-  code finds none. The runner loads the primary's `.env` by path first;
-  `load_dotenv` never overrides a variable that is already set.
+- **Which `.env` loads depends on how Python was started**: `config.py`
+  calls `load_dotenv()` with no path. Run as a script, it searches upward
+  from `config.py`'s folder, so a worktree's code finds none. Under
+  `python -c` and pytest it walks up from the cwd, and a cwd inside
+  `.claude/worktrees/` reaches the primary's `.env` (checked 2026-12-20:
+  `DOWNLOAD_FOLDER` was the real library). The runner loads the primary's
+  `.env` by path first; `load_dotenv` never overrides a variable that is
+  already set.
 - **`SMOKE_DOWNLOAD_FOLDER`** (optional, the default for review work): a
   scratch folder that replaces `DOWNLOAD_FOLDER` for this run, so a song the
   user already finished downloads again without touching `~/Dropbox`, and
