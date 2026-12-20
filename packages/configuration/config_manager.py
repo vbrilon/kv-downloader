@@ -12,8 +12,6 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-from ..utils.performance_profiler import profile_timing
-
 
 class ConfigurationManager:
     """Manages application configuration with validation and defaults"""
@@ -22,7 +20,6 @@ class ConfigurationManager:
         self.songs_config_file = songs_config_file
         self.logger = logging.getLogger(__name__)
     
-    @profile_timing("load_songs_config", "configuration", "method")
     def load_songs_config(self) -> List[Dict[str, Any]]:
         """Load and validate songs configuration from YAML file"""
         try:
@@ -323,59 +320,3 @@ class ConfigurationManager:
             return False
         
         return True
-    
-    def validate_configuration_file(self) -> bool:
-        """Validate the configuration file exists and is readable"""
-        try:
-            config_path = Path(self.songs_config_file)
-            
-            if not config_path.exists():
-                self.logger.error(f"Configuration file {self.songs_config_file} does not exist")
-                return False
-            
-            if not config_path.is_file():
-                self.logger.error(f"Configuration path {self.songs_config_file} is not a file")
-                return False
-            
-            # Try to read and parse
-            with open(config_path, 'r') as file:
-                yaml.safe_load(file)
-            
-            self.logger.debug(f"Configuration file {self.songs_config_file} is valid")
-            return True
-            
-        except yaml.YAMLError as e:
-            self.logger.error(f"YAML syntax error in {self.songs_config_file}: {e}")
-            return False
-        except Exception as e:
-            self.logger.error(f"Error validating configuration file: {e}")
-            return False
-    
-    def get_configuration_summary(self) -> Dict[str, Any]:
-        """Get summary of current configuration"""
-        songs = self.load_songs_config()
-        
-        summary = {
-            'config_file': self.songs_config_file,
-            'config_exists': Path(self.songs_config_file).exists(),
-            'total_songs': len(songs),
-            'songs_with_key_adjustment': len([s for s in songs if s['key'] != 0]),
-            'key_adjustments': {s['name']: s['key'] for s in songs if s['key'] != 0}
-        }
-        
-        return summary
-
-# Create a default instance for backward compatibility
-_default_config_manager = ConfigurationManager()
-
-def load_songs_config() -> List[Dict[str, Any]]:
-    """Backward compatibility function - use ConfigurationManager.load_songs_config() instead"""
-    return _default_config_manager.load_songs_config()
-
-def validate_configuration() -> bool:
-    """Validate the current configuration file"""
-    return _default_config_manager.validate_configuration_file()
-
-def get_configuration_summary() -> Dict[str, Any]:
-    """Get configuration summary"""
-    return _default_config_manager.get_configuration_summary()

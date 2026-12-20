@@ -4,7 +4,6 @@ Test song-specific folder creation and organization
 Validates that downloads are organized into song-specific folders
 """
 
-import os
 import sys
 import time
 from pathlib import Path
@@ -150,7 +149,6 @@ def test_song_folder_creation():
             auto_ok = automator.download_manager.download_current_mix(
                 song_url,
                 track_name=bass_track['name'],
-                cleanup_existing=True,
                 song_folder=None,  # auto-extract
                 track_index=bass_track['index'],
             )
@@ -186,7 +184,6 @@ def test_song_folder_creation():
             custom_ok = automator.download_manager.download_current_mix(
                 song_url,
                 track_name=bass_track['name'],
-                cleanup_existing=False,
                 song_folder="Custom Test Folder",
                 track_index=bass_track['index'],
             )
@@ -207,78 +204,6 @@ def test_song_folder_creation():
                 automator.driver.quit()
             except Exception:
                 pass
-
-@pytest.mark.live
-def test_folder_cleanup_integration():
-    """Test that cleanup works correctly within song folders.
-
-    cleanup_existing_downloads only removes files older than 30 seconds (a guard
-    against deleting in-progress downloads), so the test files are aged past
-    that threshold via os.utime before invoking cleanup.
-    """
-    print("\n🧹 TESTING FOLDER CLEANUP INTEGRATION")
-    print("Testing cleanup functionality within song-specific folders")
-    print("="*60)
-
-    base_download_folder = Path(DOWNLOAD_FOLDER)
-    base_download_folder.mkdir(exist_ok=True)
-    test_song_folder = base_download_folder / "Test Song Folder"
-    test_song_folder.mkdir(exist_ok=True)
-
-    # cleanup_existing_downloads matches files whose names contain ANY token of
-    # the track name (split on '_'). For track_name="bass_solo" the matching
-    # tokens are {"bass", "solo"}. We pick a preserved file whose name shares
-    # no token with the track name and lacks the backing-track suffix.
-    test_files = [
-        "bass_solo.mp3",                       # matches token "bass"/"solo" → cleaned
-        "piano.mp3",                           # no shared token, no suffix  → preserved
-        "old_custom_backing_track_file.mp3",   # has backing_track suffix    → cleaned
-    ]
-
-    created_files = []
-    aged_mtime = time.time() - 60  # 60s ago, past the 30s safety threshold
-    for filename in test_files:
-        file_path = test_song_folder / filename
-        file_path.write_text("test content")
-        os.utime(file_path, (aged_mtime, aged_mtime))
-        created_files.append(file_path)
-
-    print(f"📁 Created {len(test_files)} test files in: {test_song_folder.name}")
-
-    from packages.file_operations.file_manager import FileManager
-    file_manager = FileManager()
-
-    try:
-        file_manager.cleanup_existing_downloads("bass_solo", test_song_folder)
-
-        remaining = [f.name for f in created_files if f.exists()]
-        removed = [f.name for f in created_files if not f.exists()]
-
-        print("📊 Cleanup results in song folder:")
-        print(f"  Files before:    {len(created_files)}")
-        print(f"  Files removed:   {len(removed)} ({removed})")
-        print(f"  Files remaining: {len(remaining)} ({remaining})")
-
-        assert "bass_solo.mp3" not in remaining, (
-            "bass_solo.mp3 was not cleaned despite matching the bass_solo track name"
-        )
-        assert "old_custom_backing_track_file.mp3" not in remaining, (
-            "Backing-track-suffixed file was not cleaned"
-        )
-        assert "piano.mp3" in remaining, (
-            "piano.mp3 was incorrectly removed; cleanup should not affect files "
-            "that share no token with the track name"
-        )
-
-    finally:
-        try:
-            if test_song_folder.exists():
-                for file_path in test_song_folder.iterdir():
-                    file_path.unlink()
-                test_song_folder.rmdir()
-                print(f"🧹 Cleaned up test folder: {test_song_folder.name}")
-        except Exception:
-            pass
 
 def test_apostrophe_titlecase_in_generated_names():
     """Folder names from URLs must NOT capitalize letters after apostrophes.
@@ -351,6 +276,36 @@ def test_cleanup_partial_downloads_handles_missing_folder(tmp_path, monkeypatch)
     FileManager().cleanup_partial_downloads("Nonexistent Song")
 
 
+def test_setup_file_management_keeps_existing_tracks(tmp_path, monkeypatch):
+    """The legacy browser path's real folder-setup chain (DownloadManager ->
+    FileManagerAdapter -> FileManager) must return the song folder and never
+    wipe tracks already in it."""
+    from unittest.mock import Mock
+
+    import packages.configuration.config as cfg
+    from packages.di.adapters import FileManagerAdapter
+    from packages.download_management.download_manager import DownloadManager
+    from packages.file_operations.file_manager import FileManager
+
+    monkeypatch.setattr(cfg, 'DOWNLOAD_FOLDER', str(tmp_path))
+
+    song_dir = tmp_path / "Test Song"
+    song_dir.mkdir()
+    existing = song_dir / "Bass.mp3"
+    existing.write_bytes(b"x" * 100)
+
+    dm = DownloadManager(
+        driver=Mock(), wait=Mock(), progress_tracker=Mock(),
+        file_manager=FileManagerAdapter(FileManager()),
+        chrome_manager=Mock(), stats_reporter=Mock(),
+    )
+
+    song_path = dm._setup_file_management("Test Song")
+
+    assert song_path == song_dir
+    assert existing.exists(), "Existing track was removed by folder setup"
+
+
 def test_track_file_already_exists(tmp_path, monkeypatch):
     """_track_file_already_exists checks the right path: <DOWNLOAD_FOLDER>/<song name>/<track>.mp3."""
     import packages.configuration.config as cfg
@@ -379,7 +334,6 @@ if __name__ == "__main__":
     for name, fn in [
         ("URL Extraction", test_song_folder_extraction),
         ("Folder Creation", test_song_folder_creation),
-        ("Cleanup Integration", test_folder_cleanup_integration),
     ]:
         try:
             fn()

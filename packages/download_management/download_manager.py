@@ -32,7 +32,6 @@ from ..utils import (
     ACTIVE_SOLO_CLASS_TOKENS,
     is_solo_button_active,
     js_click_with_scroll,
-    profile_timing,
 )
 
 
@@ -96,18 +95,17 @@ class DownloadManager:
                 
         return song_folder, song_name, track_index
 
-    def _setup_file_management(self, song_folder, cleanup_existing):
+    def _setup_file_management(self, song_folder):
         """Setup file management and configure Chrome download path
-        
+
         Args:
             song_folder (str): Name of the song folder
-            cleanup_existing (bool): Whether to clear existing files
-            
+
         Returns:
             Path: Configured song path
         """
         # Create song-specific folder and update download path
-        song_path = self.file_manager.setup_song_folder(song_folder, clear_existing=cleanup_existing)
+        song_path = self.file_manager.setup_song_folder(song_folder)
         
         # Update Chrome download directory to song folder BEFORE clicking download
         try:
@@ -217,14 +215,12 @@ class DownloadManager:
         # the bug that made the previous code fall back to page_source polling.
         return True
 
-    @profile_timing("download_current_mix", "download_management", "method")
-    def download_current_mix(self, song_url, track_name="current_mix", cleanup_existing=True, song_folder=None, key_adjustment=0, track_index=None):
+    def download_current_mix(self, song_url, track_name="current_mix", song_folder=None, key_adjustment=0, track_index=None):
         """Download the current track mix (after soloing)
-        
+
         Args:
             song_url (str): URL of the song page
             track_name (str): Name for the downloaded file
-            cleanup_existing (bool): Remove existing files before download
             song_folder (str): Optional specific folder name for the song
             key_adjustment (int): Key adjustment applied to the track (-12 to +12)
             track_index (int): Optional track index for progress tracking
@@ -234,7 +230,7 @@ class DownloadManager:
             song_url, track_name, song_folder, track_index)
         
         # Setup file management and download paths
-        song_path = self._setup_file_management(song_folder, cleanup_existing)
+        song_path = self._setup_file_management(song_folder)
         
         try:
             # Navigate to song page and find download button
@@ -278,7 +274,6 @@ class DownloadManager:
 
             return False
     
-    @profile_timing("_navigate_and_find_download_button", "download_management", "method")
     def _navigate_and_find_download_button(self, song_url):
         """Navigate to song page and locate download button
         
@@ -315,7 +310,6 @@ class DownloadManager:
         
         return download_button
     
-    @profile_timing("_validate_pre_download_requirements", "download_management", "method")
     def _validate_pre_download_requirements(self, track_name, track_index, song_name):
         """Verify the solo state once before clicking download.
 
@@ -336,7 +330,6 @@ class DownloadManager:
         )
         return False
     
-    @profile_timing("_execute_download_action", "download_management", "method")
     def _execute_download_action(self, download_button, track_index):
         """Execute download click and update progress tracking
         
@@ -356,7 +349,6 @@ class DownloadManager:
         
         return True
     
-    @profile_timing("_monitor_download_completion", "download_management", "method")
     def _monitor_download_completion(self, song_path, track_name, track_index, song_name):
         """Wait for download start and monitor completion
         
@@ -503,7 +495,6 @@ class DownloadManager:
         
         return initial_files
     
-    @profile_timing("_wait_for_download_readiness", "download_management", "method")
     def _wait_for_download_readiness(self, track_name, max_wait=60):
         """Wait for the readiness text to appear inside the populated modal.
 
@@ -864,67 +855,6 @@ class DownloadManager:
             logging.debug(f"Error in track matching: {e}")
             # Fallback to basic string containment
             return track_name.lower() in filename.lower()
-    
-    def _handle_download_popup(self):
-        """Handle download popup windows that appear after clicking download"""
-        try:
-            original_window = self.driver.window_handles[0]
-            
-            # Get all windows and find the new one
-            all_windows = self.driver.window_handles
-            new_windows = [w for w in all_windows if w != original_window]
-            
-            for new_window in new_windows:
-                try:
-                    self.driver.switch_to.window(new_window)
-                    logging.info(f"📄 Popup window title: {self.driver.title}")
-                    logging.info(f"📄 Popup window URL: {self.driver.current_url}")
-                    
-                    # Look for download-related content
-                    page_text = self.driver.page_source.lower()
-                    has_download_content = any(phrase in page_text for phrase in [
-                        'download', 'generating', 'preparing', 'your file', 'custom backing track'
-                    ])
-                    
-                    if has_download_content:
-                        logging.info("🎵 Download generation page detected!")
-                        
-                        # Wait a bit for download to initialize, then close popup
-                        try:
-                            WebDriverWait(self.driver, WEBDRIVER_SHORT_TIMEOUT).until(
-                                lambda driver: True  # Brief wait for initialization
-                            )
-                        except TimeoutException:
-                            pass
-                        
-                        # Close the popup
-                        self.driver.close()
-                        logging.info("🗂️ Closed download popup window")
-                    else:
-                        logging.info("📄 Popup doesn't appear to be download-related")
-                        # Close it anyway to avoid interference
-                        self.driver.close()
-                        logging.info("🗂️ Closed non-download popup window")
-                
-                except Exception as e:
-                    logging.warning(f"Error handling popup window: {e}")
-                    try:
-                        self.driver.close()  # Try to close problematic popup
-                    except:
-                        pass
-            
-            # Ensure we're back on the main window
-            self.driver.switch_to.window(original_window)
-            return True
-            
-        except Exception as e:
-            logging.error(f"Error in popup handling: {e}")
-            try:
-                # Try to get back to main window
-                self.driver.switch_to.window(self.driver.window_handles[0])
-            except:
-                pass
-            return False
     
     def _check_and_handle_inline_popups(self):
         """Check for and handle inline popups that don't create new windows"""

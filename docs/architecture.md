@@ -25,7 +25,7 @@ packages/
 ├── file_operations/       # File cleanup, path rewriting, audio validation
 ├── progress/              # Live progress bar + stats reporter
 ├── track_management/      # Track discovery, solo isolation, mixer controls
-└── utils/                 # Logging, error handling, performance profiling
+└── utils/                 # Logging, error handling
 ```
 
 ---
@@ -34,9 +34,8 @@ packages/
 
 - **`config.py`**: centralized constants — WebDriver timeouts
   (`WEBDRIVER_DEFAULT_TIMEOUT`, …), sleep intervals
-  (`PROGRESS_UPDATE_INTERVAL`, `CLICK_HANDLER_DELAY`, …), retry limits
-  and polling intervals (`TRACK_SELECTION_MAX_RETRIES`,
-  `DOWNLOAD_MAX_WAIT`, …), file-match ratios, UI constants.
+  (`PROGRESS_UPDATE_INTERVAL`, …), retry limits and polling intervals
+  (`DOWNLOAD_MAX_WAIT`, …), file-match ratios, UI constants.
 - **`config_manager.py`**: `songs.yaml` parsing + validation.
 - **`selectors.py`**: site CSS/XPath selectors (single source of truth;
   see `docs/site-flow/selectors.md`).
@@ -60,27 +59,7 @@ packages/
 Decorators for consistent failure modes:
 - **`@selenium_safe`** — Selenium operations
 - **`@validation_safe`** — bool-returning validation methods
-- **`@file_operation_safe`** — file-system operations
-- **`@retry_on_failure`** — exponential-backoff retry
 - **`ErrorContext`** — context manager for compound operations
-
----
-
-## Performance profiling (`packages/utils/performance_profiler.py`)
-
-Multi-tier (System → Component → Method → Operation) timing collection.
-
-- **`@profile_timing(name, component, tier)`** — generic method timing.
-- **`@profile_selenium`** — adds timeout/retry tracking to Selenium ops.
-- **`PerformanceProfiler`** — thread-safe collector with optional
-  `psutil` memory tracking; produces hierarchical reports.
-- **A/B testing** (`baseline_tester.py`): `PerformanceBaselineTester`
-  switches between named configurations (`current`, `pre_optimization`,
-  `solo_only`, `download_only`) for regression analysis. Results land
-  in `logs/performance/baselines/`. CLI: `--baseline-test`,
-  `--ab-test`, `--list-baselines`.
-
-For the current perf budget and per-track timing, see `docs/baselines/`.
 
 ---
 
@@ -180,7 +159,6 @@ a 30 s server-generation buffer before active monitoring kicks in.
 ## Authentication & session (`packages/authentication/`)
 
 - **Chrome profile reuse** via `chrome_profile/` — persistent login.
-- **Session cache**: `.cache/session_data.pkl` with 24-hour expiry.
 - Subsequent runs skip the full login path and resume in 2-3 s
   (vs 4-14 s cold).
 
@@ -192,7 +170,6 @@ a 30 s server-generation buffer before active monitoring kicks in.
 |---|---|
 | `logs/automation.log` | Operational tracking (production); emoji-prefixed for fast visual scan. |
 | `logs/debug.log` | Verbose debug — only when `--debug` is passed. |
-| `logs/performance/*.log` | Method-level timing dumps from `@profile_timing`. |
 | `logs/automation_stats.json` | Structured per-track outcomes + success rates. |
 
 Known noise: `Could not find target button` warnings during multi-step
@@ -207,8 +184,6 @@ Filtering them out in tooling is fine.
   organized runner.
 - **Regression suite**: `python tests/run_tests.py --regression-only` —
   guards against the 2× regression that prompted the perf overhaul.
-- **A/B baseline tests** (`--baseline-test`, `--ab-test`) — verify
-  optimization claims with deterministic comparison.
 - **Smoke tests**: real-site runs are the only way to verify capture +
   full-flow behavior; do them after touching `direct_api/` or any
   Selenium glue.

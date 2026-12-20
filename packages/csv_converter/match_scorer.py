@@ -27,14 +27,6 @@ class MatchResult:
     result_artist: str
     result_url: str
 
-    @property
-    def is_high_confidence(self) -> bool:
-        return self.confidence == MatchConfidence.HIGH
-
-    @property
-    def is_acceptable(self) -> bool:
-        return self.confidence in (MatchConfidence.HIGH, MatchConfidence.MEDIUM)
-
 
 class MatchScorer:
     """Scores match quality between search terms and results"""

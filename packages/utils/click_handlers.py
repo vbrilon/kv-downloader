@@ -7,13 +7,8 @@ across the track management and download management modules.
 
 import logging
 
-from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.remote.webelement import WebElement
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
-
-from ..configuration.config import WEBDRIVER_BRIEF_TIMEOUT
 
 
 def safe_click(driver: WebDriver, element: WebElement, element_description: str = "element") -> bool:
@@ -51,46 +46,6 @@ def safe_click(driver: WebDriver, element: WebElement, element_description: str 
         else:
             # Re-raise non-interception exceptions
             raise e
-
-
-def safe_click_with_scroll(driver: WebDriver, element: WebElement, element_description: str = "element") -> bool:
-    """
-    Safely click an element with scroll-into-view and JavaScript fallback.
-    
-    This is useful for elements that might be outside the viewport or have 
-    overlapping elements that could cause click interception.
-    
-    Args:
-        driver: Selenium WebDriver instance
-        element: WebElement to click
-        element_description: Description of element for logging
-    
-    Returns:
-        bool: True if click succeeded, False otherwise
-        
-    Raises:
-        Exception: Re-raises non-click-interception exceptions
-    """
-    try:
-        # Scroll element into view first
-        driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
-        logging.debug(f"Scrolled {element_description} into view")
-        
-        # Wait for element to be clickable after scrolling
-        try:
-            WebDriverWait(driver, WEBDRIVER_BRIEF_TIMEOUT).until(
-                EC.element_to_be_clickable(element)
-            )
-            logging.debug(f"{element_description} is clickable after scroll")
-        except TimeoutException:
-            logging.debug(f"{element_description} clickable timeout - proceeding with click attempt")
-        
-        # Use safe_click for the actual clicking logic
-        return safe_click(driver, element, element_description)
-        
-    except Exception as e:
-        logging.error(f"Failed to scroll and click {element_description}: {e}")
-        raise e
 
 
 def js_click_with_scroll(driver: WebDriver, element: WebElement, element_description: str = "element") -> bool:

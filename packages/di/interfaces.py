@@ -20,7 +20,7 @@ class IFileManager(ABC):
     """Interface for file management operations"""
     
     @abstractmethod
-    def setup_song_folder(self, song_folder_name: str, clear_existing: bool = True) -> str:
+    def setup_song_folder(self, song_folder_name: str) -> str:
         pass
     
     @abstractmethod
@@ -35,11 +35,6 @@ class IFileManager(ABC):
     @abstractmethod
     def wait_for_download_to_start(self, track_name: str, song_path, track_index=None):
         """Block until a download is detected or timeout; returns bool."""
-        pass
-
-    @abstractmethod
-    def check_for_completed_downloads(self, song_path, track_name):
-        """Return a list of completed file paths for the song path."""
         pass
 
     @abstractmethod

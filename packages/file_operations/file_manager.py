@@ -1,7 +1,6 @@
 """File management for karaoke automation - folders, downloads, cleanup"""
 
 import logging
-import shutil
 import time
 from pathlib import Path
 from typing import Dict, List, Optional, Set
@@ -13,7 +12,6 @@ from ..configuration.config import (
     FILE_OPERATION_MAX_WAIT,
     LOG_INTERVAL_SECONDS,
 )
-from ..utils import profile_timing
 
 
 def _download_folder() -> Path:
@@ -142,57 +140,16 @@ class FileManager:
             logging.debug(f"Error scanning directory {directory}: {e}")
             return []
     
-    @profile_timing("clear_song_folder", "file_operations", "method")
-    def clear_song_folder(self, song_folder_name):
-        """Completely remove existing song folder and all its contents"""
-        try:
-            base_download_folder = _download_folder()
-            song_path = base_download_folder / song_folder_name
-            
-            # Use cached file info to reduce multiple exists/is_dir calls
-            song_info = self._get_file_info(song_path)
-            
-            if song_info['exists'] and song_info['is_dir']:
-                # Safety check: ensure we're only deleting song folders, not random directories
-                if song_path.parent == base_download_folder:
-                    logging.info(f"🗑️ Clearing existing song folder: {song_path}")
-                    
-                    # Count files before deletion for logging (optimized)
-                    file_count = len([f for f in song_path.rglob("*") if f.is_file()])
-                    if file_count > 0:
-                        logging.info(f"   Removing {file_count} existing files")
-                    
-                    # Remove the entire folder and its contents
-                    shutil.rmtree(song_path)
-                    # Invalidate cache for this path since it no longer exists
-                    self._path_cache.pop(str(song_path), None)
-                    logging.info("✅ Song folder cleared successfully")
-                else:
-                    logging.warning(f"⚠️ Safety check failed: {song_path} is not a direct child of downloads folder")
-            else:
-                logging.debug(f"No existing song folder to clear: {song_path}")
-                
-        except Exception as e:
-            logging.warning(f"⚠️ Could not clear song folder {song_folder_name}: {e}")
-            logging.info("Continuing with download - new files will be added to existing folder")
-
-    @profile_timing("setup_song_folder", "file_operations", "method")
-    def setup_song_folder(self, song_folder_name, clear_existing=True):
+    def setup_song_folder(self, song_folder_name):
         """Create song-specific folder in downloads directory
-        
+
         Args:
             song_folder_name (str): Name of the song folder to create
-            clear_existing (bool): Whether to clear existing folder contents first (default: True)
         """
         try:
             base_download_folder = _download_folder()
             song_path = base_download_folder / song_folder_name
 
-            # Clear existing folder if requested (default behavior)
-            if clear_existing:
-                self.clear_song_folder(song_folder_name)
-
-            # Create the folder (will recreate if it was cleared)
             song_path.mkdir(parents=True, exist_ok=True)
 
             logging.info(f"📁 Song folder ready: {song_path}")
@@ -226,53 +183,6 @@ class FileManager:
         except Exception as e:
             logging.warning(f"Error cleaning partial downloads in {song_folder_name}: {e}")
 
-    def cleanup_existing_downloads(self, track_name, download_folder=None):
-        """Remove existing files that might conflict with new download"""
-        try:
-            if download_folder is None:
-                download_folder = _download_folder()
-            else:
-                download_folder = Path(download_folder)
-                
-            if not download_folder.exists():
-                return
-            
-            # Only clean up files that are likely duplicates of what we're about to download
-            # Use correct file extensions (.aif is primary, .mp3 as backup)
-            removed_files = []
-            
-            # Look for files that match the track name specifically
-            for file_path in download_folder.iterdir():
-                if file_path.is_file():
-                    filename = file_path.name.lower()
-                    track_lower = track_name.lower()
-                    
-                    # Check if it's an audio file that matches this track
-                    is_audio = any(filename.endswith(ext) for ext in ['.aif', '.mp3', '.wav', '.m4a'])
-                    matches_track = track_lower in filename or any(word in filename for word in track_lower.split('_'))
-                    has_backing_track_suffix = 'custom_backing_track' in filename or 'backing_track' in filename
-                    
-                    if is_audio and (matches_track or has_backing_track_suffix):
-                        # Only remove if it's older than 30 seconds (avoid removing active downloads)
-                        file_age = time.time() - file_path.stat().st_mtime
-                        if file_age > 30:  # Only remove files older than 30 seconds
-                            try:
-                                file_path.unlink()
-                                removed_files.append(file_path.name)
-                                logging.info(f"Removed existing file: {file_path.name}")
-                            except Exception as e:
-                                logging.warning(f"Could not remove {file_path.name}: {e}")
-                        else:
-                            logging.debug(f"Skipping recent file (may be downloading): {file_path.name}")
-            
-            if removed_files:
-                logging.info(f"Cleaned up {len(removed_files)} existing files")
-            else:
-                logging.debug("No existing files to clean up")
-                
-        except Exception as e:
-            logging.warning(f"Error during download cleanup: {e}")
-    
     def wait_for_download_to_start(self, track_name, song_path, track_index=None):
         """Wait for download start via watchdog (if available) with polling fallback.
 
@@ -470,69 +380,6 @@ class FileManager:
         except Exception as e:
             logging.error(f"Error monitoring for download start: {e}")
             return False
-    
-    @profile_timing("check_for_completed_downloads", "file_operations", "method")
-    def check_for_completed_downloads(self, song_path, track_name):
-        """Check for files that have completed downloading (no more .crdownload) - optimized"""
-        try:
-            song_info = self._get_file_info(song_path)
-            if not song_info['exists']:
-                return []
-            
-            completed_files = []
-            
-            # Use optimized directory scan to get all files at once
-            all_files_info = self._scan_directory_cached(song_path)
-            
-            for file_info in all_files_info:
-                if not file_info['is_file']:
-                    continue
-                    
-                filename_lower = file_info['name_lower']
-                
-                # Check if it's an audio file (not .crdownload) using optimized patterns
-                is_audio = self._is_audio_file(filename_lower)
-                is_recent = file_info['age'] < 300  # Less than 5 minutes old (more generous)
-                
-                # Check if it looks like a karaoke file using optimized pattern matching
-                might_be_karaoke = (
-                    self._matches_karaoke_patterns(filename_lower) or
-                    len(file_info['name']) > 25 or
-                    True  # Accept any recent audio file in the song folder
-                )
-                
-                # Enhanced logging for filename detection (INFO level to show in production)
-                if is_audio and is_recent:
-                    file_path = file_info['path']
-                    logging.info(f"📁 Checking file: {file_info['name']}")
-                    logging.info(f"   Audio: {is_audio}, Recent: {is_recent}, Karaoke-like: {might_be_karaoke}")
-                    if might_be_karaoke:
-                        # Check which patterns matched using optimized pattern checking
-                        patterns_found = []
-                        for pattern in self._karaoke_patterns:
-                            if pattern in filename_lower:
-                                patterns_found.append(pattern)
-                        if len(file_info['name']) > 25:
-                            patterns_found.append('long_filename')
-                        if not patterns_found:
-                            patterns_found.append('recent_audio_in_song_folder')
-                        logging.info(f"   Patterns found: {patterns_found}")
-                
-                if is_audio and is_recent and might_be_karaoke:
-                    file_path = file_info['path']
-                    # Make sure there's no corresponding .crdownload file (use cached info)
-                    crdownload_path = file_path.with_suffix(file_path.suffix + '.crdownload')
-                    crdownload_info = self._get_file_info(crdownload_path)
-                    if not crdownload_info['exists']:
-                        completed_files.append(file_path)
-                        logging.info(f"✅ Found completed download: {file_info['name']}")
-            
-            return completed_files
-            
-        except Exception as e:
-            logging.debug(f"Error checking for completed downloads: {e}")
-            return []
-    
     def clean_downloaded_filename(self, file_path, track_name=None):
         """Remove '_Custom_Backing_Track' from downloaded filename and ensure single track identifier"""
         try:
@@ -614,7 +461,6 @@ class FileManager:
             logging.warning(f"Could not clean filename for {file_path.name}: {e}")
             return file_path
 
-    @profile_timing("final_cleanup_pass", "file_operations", "method")
     def final_cleanup_pass(self, downloads_dir="downloads"):
         """
         Final cleanup pass after all downloads complete

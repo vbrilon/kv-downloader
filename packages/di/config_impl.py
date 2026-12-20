@@ -37,14 +37,12 @@ class Config(IConfig):
             from packages.configuration import (
                 DOWNLOAD_FOLDER,
                 PASSWORD,
-                SOLO_ACTIVATION_DELAY,
                 USERNAME,
             )
             return cls(
                 download_folder=DOWNLOAD_FOLDER,
                 username=USERNAME,
                 password=PASSWORD,
-                solo_activation_delay=SOLO_ACTIVATION_DELAY
             )
         except ImportError:
             # Fallback values if configuration module is not available

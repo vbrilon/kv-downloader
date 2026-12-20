@@ -14,17 +14,11 @@ DOWNLOAD_BUTTON_SELECTORS = [
     "//a[contains(text(), 'MP3')]",       # Last-resort text
 ]
 
-# Login-related selectors (kept for future migrations)
-LOGIN_STATUS_SELECTORS = [
-    ("xpath", "//a[contains(text(), 'Log out')]"),
-    ("xpath", "//a[contains(text(), 'Log in')]")
-]
-
 # Track/mixer selectors
 #
 # karaoke-version.com renders the mixer in TWO different markup variants and
 # A/B-buckets each session into ONE of them (verified live 2026-05-08 — see
-# tools/inspection/inspect_selectors.py and docs/validation/). We must match
+# tools/archive/inspect_selectors.py and docs/validation/). We must match
 # either variant so production survives an A/B flip:
 #
 #   Legacy bucket:  <div class="track" data-index="N"> ... .track__caption ...

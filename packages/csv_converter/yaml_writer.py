@@ -107,23 +107,3 @@ class YAMLWriter:
             allow_unicode=True,
             sort_keys=False
         )
-
-    @classmethod
-    def from_match_results(cls, match_results: list, output_path: str = None) -> 'YAMLWriter':
-        """
-        Create a YAMLWriter and convert match results to songs
-
-        Args:
-            match_results: List of MatchResult objects
-            output_path: Output file path
-
-        Returns:
-            YAMLWriter instance with songs prepared
-        """
-        writer = cls(output_path)
-        writer.songs = [
-            SongConfig(url=result.result_url)
-            for result in match_results
-            if result.is_high_confidence
-        ]
-        return writer

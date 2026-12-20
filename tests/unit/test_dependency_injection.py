@@ -353,9 +353,9 @@ class TestAdapters(TestCase):
         adapter = FileManagerAdapter(mock_file_manager)
         
         # Test method forwarding
-        result = adapter.setup_song_folder("test_song", True)
+        result = adapter.setup_song_folder("test_song")
         self.assertEqual(result, "/test/path")
-        mock_file_manager.setup_song_folder.assert_called_once_with("test_song", True)
+        mock_file_manager.setup_song_folder.assert_called_once_with("test_song")
         
         adapter.cleanup_partial_downloads("test_folder")
         mock_file_manager.cleanup_partial_downloads.assert_called_once_with("test_folder")
@@ -470,7 +470,7 @@ class TestInterfaces(TestCase):
             IFileManager()
         
         class CompleteFileManager(IFileManager):
-            def setup_song_folder(self, song_folder_name: str, clear_existing: bool = True) -> str:
+            def setup_song_folder(self, song_folder_name: str) -> str:
                 return "/test"
 
             def cleanup_partial_downloads(self, song_folder: str) -> None:
@@ -481,9 +481,6 @@ class TestInterfaces(TestCase):
 
             def wait_for_download_to_start(self, track_name: str, song_path, track_index=None):
                 return True
-
-            def check_for_completed_downloads(self, song_path, track_name):
-                return []
 
             def clean_downloaded_filename(self, file_path, track_name=None):
                 return file_path
@@ -520,15 +517,14 @@ class TestConfigImplementation(TestCase):
     @patch('packages.configuration.DOWNLOAD_FOLDER', '/test/downloads')
     @patch('packages.configuration.USERNAME', 'test_user')
     @patch('packages.configuration.PASSWORD', 'test_pass')
-    @patch('packages.configuration.SOLO_ACTIVATION_DELAY', 5.0)
     def test_config_from_existing_config(self):
         """Test Config.from_existing_config() loads from configuration"""
         config = Config.from_existing_config()
-        
+
         self.assertEqual(config.get_download_folder(), '/test/downloads')
         self.assertEqual(config.get_username(), 'test_user')
         self.assertEqual(config.get_password(), 'test_pass')
-        self.assertEqual(config.get_solo_activation_delay(), 5.0)
+        self.assertEqual(config.get_solo_activation_delay(), 2.0)
     
     def test_config_direct_instantiation(self):
         """Test Config direct instantiation with parameters"""
@@ -731,8 +727,8 @@ class TestFileManagerAdapterMethodCoverage(TestCase):
         # Test setup_song_folder
         mock_method = Mock(return_value='/song/folder')
         self.mock_file_manager.setup_song_folder = mock_method
-        result = self.adapter.setup_song_folder('Song Folder', clear_existing=True)
-        mock_method.assert_called_once_with('Song Folder', True)
+        result = self.adapter.setup_song_folder('Song Folder')
+        mock_method.assert_called_once_with('Song Folder')
         
         # Test cleanup_partial_downloads
         mock_method = Mock()

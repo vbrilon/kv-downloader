@@ -1,5 +1,6 @@
 [tool.ruff]
 line-length = 100
+extend-exclude = ["tools/archive"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]

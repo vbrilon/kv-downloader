@@ -175,7 +175,6 @@ def test_end_to_end_automation():
         download_success = automator.download_manager.download_current_mix(
             song_url,
             track_name,
-            cleanup_existing=True,
             song_folder=song_folder_name
         )
         

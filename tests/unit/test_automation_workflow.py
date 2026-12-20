@@ -234,7 +234,6 @@ class TestKaraokeVersionAutomatorWorkflow:
 
         # Assert
         self.automator.file_manager.cleanup_partial_downloads.assert_called_once_with('Explicit_Song_Name')
-        self.automator.file_manager.clear_song_folder.assert_not_called()
         self.automator.download_manager.extract_song_folder_name.assert_not_called()
 
     def test_prepare_song_folder_without_name(self):
@@ -249,7 +248,6 @@ class TestKaraokeVersionAutomatorWorkflow:
         # Assert
         self.automator.download_manager.extract_song_folder_name.assert_called_once_with('http://example.com')
         self.automator.file_manager.cleanup_partial_downloads.assert_called_once_with('Extracted_Name')
-        self.automator.file_manager.clear_song_folder.assert_not_called()
     
     def test_download_all_tracks(self):
         """Test downloading all tracks for a song via the legacy
@@ -308,7 +306,6 @@ class TestKaraokeVersionAutomatorWorkflow:
         self.automator.download_manager.download_current_mix.assert_called_once_with(
             'http://example.com',
             'Lead_Guitar',
-            cleanup_existing=False,
             song_folder='Test Song',  # Uses song.get('name') which returns 'Test Song'
             key_adjustment=2,
             track_index=4

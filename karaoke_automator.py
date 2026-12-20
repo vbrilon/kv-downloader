@@ -20,7 +20,7 @@ from packages.di.factory import create_container_with_dependencies, create_downl
 from packages.file_operations import FileManager
 from packages.progress import ProgressTracker, StatsReporter
 from packages.track_management import TrackManager
-from packages.utils import get_profiler, initialize_profiler, profile_timing, setup_logging
+from packages.utils import setup_logging
 from packages.utils.bot_challenge import (
     CHALLENGE_SOLVE_TIMEOUT_S,
     BotChallengeError,
@@ -62,9 +62,6 @@ class KaraokeVersionAutomator:
         self._song_tracks = []  # (song, tracks) checked again at end of run
         self._downloaded = set()  # (song url, track index) counted as downloaded
 
-        # Get the global profiler (will be enabled if --profile flag was used)
-        self.profiler = get_profiler()
-        
         # Initialize browser manager
         self.chrome_manager = ChromeManager(headless=headless)
         self.chrome_manager.setup_driver()
@@ -98,7 +95,6 @@ class KaraokeVersionAutomator:
             self.track_manager.set_progress_tracker(self.progress)
     
     
-    @profile_timing("login", "system", "method")
     def login(self, force_relogin=False):
         """Login using centralized login handler with session persistence"""
         return self.login_handler.login_with_session_persistence(force_relogin=force_relogin)
@@ -144,7 +140,6 @@ class KaraokeVersionAutomator:
         """Check login status using centralized handler"""
         return self.login_handler.is_logged_in()
     
-    @profile_timing("get_available_tracks", "system", "method")
     def get_available_tracks(self, song_url):
         """Get tracks using centralized track handler"""
         return self.track_manager.discover_tracks(song_url)
@@ -164,20 +159,11 @@ class KaraokeVersionAutomator:
     def load_songs_config(self):
         """Load songs from configuration"""
         return self.config_manager.load_songs_config()
-    
-    def validate_configuration(self):
-        """Validate the configuration file"""
-        return self.config_manager.validate_configuration_file()
-    
-    def get_configuration_summary(self):
-        """Get configuration summary"""
-        return self.config_manager.get_configuration_summary()
-    
+
     def sanitize_filename(self, filename):
         """Clean filename for saving"""
         return self.download_manager.sanitize_filesystem_name(filename)
     
-    @profile_timing("run_automation", "system", "system")
     def run_automation(self):
         """Run complete automation workflow"""
         try:
@@ -235,7 +221,6 @@ class KaraokeVersionAutomator:
             return False
         return True
     
-    @profile_timing("_process_single_song", "system", "component")
     def _process_single_song(self, song):
         """Process a single song with all its tracks"""
         logging.info(f"Processing: {song['name']}")
@@ -317,7 +302,7 @@ class KaraokeVersionAutomator:
         """Download all tracks for the song (or limited by max_tracks_per_song)"""
         tracks_to_process = self._limit_tracks(tracks)
         if len(tracks_to_process) < len(tracks):
-            logging.info(f"📊 Limiting to {self.max_tracks_per_song} tracks (of {len(tracks)} available) for faster profiling")
+            logging.info(f"📊 Limiting to {self.max_tracks_per_song} tracks (of {len(tracks)} available) per --max-tracks")
 
         if self.direct_api:
             self._download_all_tracks_direct_api(song, tracks_to_process, song_key)
@@ -327,7 +312,6 @@ class KaraokeVersionAutomator:
             self._download_single_track(song, track, song_key)
             time.sleep(BETWEEN_TRACKS_PAUSE)  # Brief pause between tracks
 
-    @profile_timing("_download_all_tracks_direct_api", "system", "method")
     def _download_all_tracks_direct_api(self, song, tracks_to_process, song_key):
         """Direct-API path: capture the session once, then download every
         track via HTTP (basket.php → begin_download.html → CDN MP3) without
@@ -380,7 +364,7 @@ class KaraokeVersionAutomator:
         )
 
         song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
-        song_path = self.file_manager.setup_song_folder(song_folder_name, clear_existing=False)
+        song_path = self.file_manager.setup_song_folder(song_folder_name)
 
         # Per-track wait budget: target ~30s/track total. The polling
         # max_wait dominates failure cost; cap it tight so a single bad
@@ -504,7 +488,6 @@ class KaraokeVersionAutomator:
             error_message="skipped due to direct-API cascade abort",
         )
 
-    @profile_timing("_download_single_track_direct_api", "system", "method")
     def _download_single_track_direct_api(self, song, track, song_key,
                                           downloader, song_path,
                                           *, max_wait: float = 25.0):
@@ -587,7 +570,6 @@ class KaraokeVersionAutomator:
             )
             return False
     
-    @profile_timing("_download_single_track", "system", "method")
     def _download_single_track(self, song, track, song_key):
         """Download a single track
 
@@ -618,7 +600,6 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    cleanup_existing=False,
                     song_folder=song.get('name'),
                     key_adjustment=song_key,
                     track_index=track['index']
@@ -779,7 +760,6 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    cleanup_existing=False,
                     song_folder=song.get('name'),
                     key_adjustment=song_key,
                     track_index=track['index']
@@ -928,15 +908,7 @@ class KaraokeVersionAutomator:
                 
                 final_report = self.stats.generate_final_report()
                 print(final_report)
-                
-                # Generate performance report if profiling was enabled
-                if self.profiler.enabled:
-                    print("\n" + "="*80)
-                    print("🔍 GENERATING PERFORMANCE PROFILING REPORT...")
-                    print("="*80)
-                    perf_report = self.profiler.generate_performance_report()
-                    print(perf_report)
-                
+
             else:
                 # Use logging for non-display mode
                 if failed:
@@ -946,13 +918,7 @@ class KaraokeVersionAutomator:
                 
                 final_report = self.stats.generate_final_report()
                 logging.info(f"Final report:\n{final_report}")
-                
-                # Generate performance report if profiling was enabled
-                if self.profiler.enabled:
-                    logging.info("Generating performance profiling report...")
-                    perf_report = self.profiler.generate_performance_report()
-                    logging.info(f"Performance report:\n{perf_report}")
-            
+
             filename = "logs/automation_stats_failed.json" if failed else "logs/automation_stats.json"
             stats_saved = self.stats.save_detailed_report(filename)
             
@@ -961,16 +927,7 @@ class KaraokeVersionAutomator:
                     print(f"\n📁 Detailed statistics saved to: {filename}")
                 else:
                     logging.info(f"Detailed statistics saved to: {filename}")
-            
-            # Save detailed performance report if profiling was enabled
-            if self.profiler.enabled:
-                perf_filename = self.profiler.save_detailed_report()
-                if perf_filename:
-                    if self.show_progress:
-                        print(f"📁 Detailed performance report saved to: {perf_filename}")
-                    else:
-                        logging.info(f"Detailed performance report saved to: {perf_filename}")
-            
+
         except Exception as e:
             logging.error(f"Error generating final statistics report: {e}")
 
@@ -986,14 +943,6 @@ if __name__ == "__main__":
                        help='Force fresh login instead of using saved session')
     parser.add_argument('--clear-session', action='store_true',
                        help='Clear saved session data and exit')
-    parser.add_argument('--profile', action='store_true',
-                       help='Enable performance profiling with detailed timing logs')
-    parser.add_argument('--baseline-test', type=str, choices=['current', 'pre_optimization', 'solo_only', 'download_only'],
-                       help='Run baseline performance test with specified configuration')
-    parser.add_argument('--ab-test', nargs=2, metavar=('BASELINE_A', 'BASELINE_B'),
-                       help='Run A/B comparison between two baselines (e.g., --ab-test pre_optimization current)')
-    parser.add_argument('--list-baselines', action='store_true',
-                       help='List available baseline configurations and exit')
     parser.add_argument('--max-tracks', type=int, default=None,
                        help='Maximum tracks per song to process (default: all tracks)')
     parser.add_argument('--legacy-selenium-download', action='store_true',
@@ -1002,38 +951,6 @@ if __name__ == "__main__":
                             'A/B comparison or if the site changes the inline mixer init script.')
     args = parser.parse_args()
 
-    # Toggling the profiler reconfigures the existing singleton in place,
-    # so decorators captured at module import time pick up the new setting.
-    if args.profile:
-        initialize_profiler(enabled=True, enable_memory=True, enable_detailed_logging=True)
-        print("🔍 Performance profiling enabled")
-
-    # Handle baseline testing commands
-    if args.list_baselines:
-        from packages.utils import list_baselines
-        list_baselines()
-        exit(0)
-        
-    if args.ab_test:
-        from packages.utils import run_ab_test
-        baseline_a, baseline_b = args.ab_test
-        print(f"🔬 Running A/B test: {baseline_a} vs {baseline_b}")
-        result = run_ab_test(baseline_a, baseline_b, max_tracks=args.max_tracks or 3)
-        print(result)
-        exit(0)
-        
-    if args.baseline_test:
-        from packages.utils import PerformanceBaselineTester
-        tester = PerformanceBaselineTester()
-        print(f"🧪 Running baseline test: {args.baseline_test}")
-        result = tester.run_baseline_test(args.baseline_test, max_tracks_per_song=args.max_tracks or 3)
-        if result:
-            print(f"\n✅ Baseline test completed in {result['test_duration']:.2f}s")
-            print("📁 Results saved to logs/performance/baselines/")
-        else:
-            print("❌ Baseline test failed - check logs for details")
-        exit(0)
-    
     # Handle session clearing
     if args.clear_session:
         from packages.authentication import LoginManager

@@ -148,12 +148,11 @@ def main():
     last_hash = url_hash(snap_url) if snap_url else None
     log.info(f"\nbaseline url={snap_url!r} hash={last_hash}")
 
-    dom_map = {int(t["index"]): t["name"] for t in tracks}
     results = []
     for pos in range(1, len(segs) - 1):
         if segs[pos][1] is None:
             continue
-        levels = call_basket_with_template_position(pos)
+        call_basket_with_template_position(pos)
         url, h = poll_for_fresh(last_hash)
         if url is None:
             log.warning(f"pos={pos}: TIMEOUT")

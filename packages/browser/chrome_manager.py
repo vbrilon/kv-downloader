@@ -15,7 +15,6 @@ from ..configuration.config import (
     DOWNLOAD_COMPLETION_TIMEOUT,
     WEBDRIVER_DEFAULT_TIMEOUT,
 )
-from ..utils.performance_profiler import profile_timing
 
 try:
     from packages.configuration import DOWNLOAD_FOLDER
@@ -38,7 +37,6 @@ class ChromeManager:
         self.driver = None
         self.wait = None
     
-    @profile_timing("setup_driver", "browser", "method")
     def setup_driver(self):
         """Initialize Chrome driver with configuration options"""
         chrome_options = self._configure_chrome_options()
@@ -180,7 +178,6 @@ class ChromeManager:
             })
             logging.debug(f"Updated download path to: {path}")
     
-    @profile_timing("wait_for_downloads_to_complete", "browser", "method")
     def wait_for_downloads_to_complete(self, download_path, timeout=DOWNLOAD_COMPLETION_TIMEOUT):
         """Wait for any active downloads to complete before quitting"""
         if not self.driver:

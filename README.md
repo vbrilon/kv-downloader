@@ -203,12 +203,11 @@ Use `--debug` flag for troubleshooting:
 
 ### Session Persistence ✅
 
-The script automatically saves your login session after the first successful login. This feature  provides significant time savings:
+Your login persists through Chrome's own profile in `chrome_profile/`:
 
 - **First run**: Performs normal login (~4-14 seconds)
-- **Subsequent runs**: Restores saved session (~2-3 seconds) 
-- **Session expiry**: Automatically falls back to fresh login after 24 hours
-- **Smart validation**: Verifies restored sessions are still valid before proceeding
+- **Subsequent runs**: Chrome's saved cookies keep you logged in, so the login form is skipped
+- **Logged out** (cookies expired or cleared): falls back to a fresh login automatically
 
 **Session Management Commands**:
 ```bash
@@ -219,7 +218,7 @@ python karaoke_automator.py --force-login
 python karaoke_automator.py --clear-session
 ```
 
-**Session Data**: Stored in `.cache/session_data.pkl` (cookies, localStorage, etc.) - safe to delete if needed.
+**Session Data**: After each login the script also writes `.cache/session_data.pkl` (cookies, localStorage, etc.). Nothing reads it back; `--clear-session` deletes it, and it is safe to delete by hand.
 
 ---
 

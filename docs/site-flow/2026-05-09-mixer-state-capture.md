@@ -111,13 +111,13 @@ auto-pans (e.g. spread mono drums), switch to the live getter.
 
 ## Probes used to verify
 
-- `tools/probe_dom_scrape.py` — broad scan for hidden inputs, data-attrs,
+- `tools/archive/probe_dom_scrape.py` — broad scan for hidden inputs, data-attrs,
   window globals, script regex matches, meta tags.
-- `tools/probe_dom_deep.py` — drills into inline scripts, dumps every
+- `tools/archive/probe_dom_deep.py` — drills into inline scripts, dumps every
   line mentioning `mixer.`, `basket`, `trackslevels`, `bkac`, `pannings`.
-- `tools/probe_mixer_state.py` — dumps `window.mixer` keys, parameters,
+- `tools/archive/probe_mixer_state.py` — dumps `window.mixer` keys, parameters,
   pannings, getter return values.
-- `tools/probe_script_source.py` — dumps the full inline mixer-init
+- `tools/archive/probe_script_source.py` — dumps the full inline mixer-init
   script verbatim.
 
 Re-run any of them against a different song's page if you suspect the

@@ -278,13 +278,11 @@ class TestLoginFlow(TestCase):
         self.manager = LoginManager(self.mock_driver, self.mock_wait)
     
     @patch.object(LoginManager, 'is_logged_in')
-    @patch.object(LoginManager, 'load_session')
     @patch.object(LoginManager, 'save_session')
     @patch.object(LoginManager, 'click_login_link')
-    def test_login_already_logged_in(self, mock_click_link, mock_save, mock_load, mock_is_logged_in):
+    def test_login_already_logged_in(self, mock_click_link, mock_save, mock_is_logged_in):
         """Test login short-circuits when already logged in"""
         mock_is_logged_in.return_value = True
-        mock_load.return_value = True
 
         result = self.manager.login("user", "pass")
 
@@ -294,14 +292,12 @@ class TestLoginFlow(TestCase):
         mock_click_link.assert_not_called()
     
     @patch.object(LoginManager, 'is_logged_in')
-    @patch.object(LoginManager, 'load_session')
     @patch.object(LoginManager, 'click_login_link')
     @patch.object(LoginManager, 'fill_login_form')
-    def test_login_success_flow(self, mock_fill_form, mock_click_link, mock_load, mock_is_logged_in):
+    def test_login_success_flow(self, mock_fill_form, mock_click_link, mock_is_logged_in):
         """Test successful login flow"""
         # Not logged in initially, then logged in after form submission
         mock_is_logged_in.side_effect = [False, True]
-        mock_load.return_value = False
         mock_click_link.return_value = True
         mock_fill_form.return_value = True
         
@@ -313,12 +309,10 @@ class TestLoginFlow(TestCase):
             mock_fill_form.assert_called_once_with("user", "pass")
     
     @patch.object(LoginManager, 'is_logged_in')
-    @patch.object(LoginManager, 'load_session')
     @patch.object(LoginManager, 'click_login_link')
-    def test_login_click_link_failure(self, mock_click_link, mock_load, mock_is_logged_in):
+    def test_login_click_link_failure(self, mock_click_link, mock_is_logged_in):
         """Test login failure when clicking login link fails"""
         mock_is_logged_in.return_value = False
-        mock_load.return_value = False
         mock_click_link.return_value = False
         
         result = self.manager.login("user", "pass")
@@ -326,22 +320,20 @@ class TestLoginFlow(TestCase):
         self.assertFalse(result)
     
     @patch.object(LoginManager, 'is_logged_in')
-    @patch.object(LoginManager, 'load_session')
-    def test_login_force_relogin(self, mock_load, mock_is_logged_in):
+    def test_login_force_relogin(self, mock_is_logged_in):
         """Test force relogin ignores existing session"""
         mock_is_logged_in.return_value = True
-        
+
         with patch.object(self.manager, 'click_login_link', return_value=True):
             with patch.object(self.manager, 'fill_login_form', return_value=True):
                 with patch.object(self.manager, 'save_session'):
                     result = self.manager.login("user", "pass", force_relogin=True)
-                    
+
                     self.assertTrue(result)
-                    mock_load.assert_not_called()  # Should not load session when forcing relogin
 
 
 class TestSessionPersistence(TestCase):
-    """Test session saving and loading functionality"""
+    """Test session saving"""
     
     def setUp(self):
         """Set up LoginManager with temporary session file"""
@@ -391,69 +383,6 @@ class TestSessionPersistence(TestCase):
         self.manager.save_session()
 
         mock_log.assert_called_with(f"💾 Session data saved to {self.session_file}")
-    
-    def test_load_session_file_not_exists(self):
-        """Test load_session when session file doesn't exist"""
-        result = self.manager.load_session()
-        
-        self.assertFalse(result)
-    
-    def test_load_session_success(self):
-        """Test successful session loading"""
-        # Create a session file
-        import time
-        session_data = {
-            'cookies': [{"name": "test", "value": "123"}],
-            'timestamp': time.time(),
-            'url': 'https://www.karaoke-version.com',
-            'localStorage': {},
-            'sessionStorage': {},
-        }
-
-        with open(self.session_file, 'wb') as f:
-            pickle.dump(session_data, f)
-
-        result = self.manager.load_session()
-
-        self.assertTrue(result)
-        # Production restores cookies via add_cookie (no prior delete_all_cookies)
-        self.mock_driver.add_cookie.assert_called_once_with({"name": "test", "value": "123"})
-        # Page is refreshed after restoring cookies to apply them
-        self.mock_driver.refresh.assert_called_once()
-    
-    def test_load_session_expired(self):
-        """Test loading expired session (older than 24 hours)"""
-        import time
-        
-        # Create expired session (25 hours old)
-        old_timestamp = time.time() - (25 * 60 * 60)
-        session_data = {
-            'cookies': [{"name": "test", "value": "123"}],
-            'timestamp': old_timestamp
-        }
-        
-        with open(self.session_file, 'wb') as f:
-            pickle.dump(session_data, f)
-        
-        result = self.manager.load_session()
-        
-        self.assertFalse(result)
-        # Expired session file should be removed
-        self.assertFalse(self.session_file.exists())
-    
-    @patch('packages.authentication.login_manager.logging.warning')
-    def test_load_session_corrupted_file(self, mock_log_warning):
-        """Corrupt session files must be discarded so the next run can
-        re-authenticate cleanly instead of failing identically forever."""
-        with open(self.session_file, 'w') as f:
-            f.write("corrupted data")
-
-        result = self.manager.load_session()
-
-        self.assertFalse(result)
-        mock_log_warning.assert_called_once()
-        self.assertFalse(self.session_file.exists(),
-                         "Corrupt session file should be cleared by load_session")
 
 
 class TestCookieManagement(TestCase):
@@ -562,37 +491,16 @@ class TestAuthenticationIntegration(TestCase):
         """Test complete login followed by logout"""
         # Mock successful login
         with patch.object(self.manager, 'is_logged_in', side_effect=[False, True, False]):
-            with patch.object(self.manager, 'load_session', return_value=False):
-                with patch.object(self.manager, 'click_login_link', return_value=True):
-                    with patch.object(self.manager, 'fill_login_form', return_value=True):
-                        # Login
-                        login_result = self.manager.login("user", "pass")
-                        self.assertTrue(login_result)
-                        
-                        # Logout
-                        with patch.object(self.manager, '_attempt_direct_logout', return_value=True):
-                            logout_result = self.manager.logout()
-                            self.assertTrue(logout_result)
-    
-    def test_session_persistence_across_instances(self):
-        """Test session persists across LoginManager instances"""
-        # First instance saves session
-        simple_cookies = [{"name": "test_session", "value": "abc123"}]
-        self.mock_driver.get_cookies.return_value = simple_cookies
+            with patch.object(self.manager, 'click_login_link', return_value=True):
+                with patch.object(self.manager, 'fill_login_form', return_value=True):
+                    # Login
+                    login_result = self.manager.login("user", "pass")
+                    self.assertTrue(login_result)
 
-        self.manager.save_session()
-
-        # Second instance loads session
-        mock_driver2 = Mock()
-        manager2 = LoginManager(mock_driver2, Mock(), str(self.session_file))
-
-        result = manager2.load_session()
-
-        self.assertTrue(result)
-        # Saved cookies are restored on the new driver via add_cookie
-        mock_driver2.add_cookie.assert_called_once_with({"name": "test_session", "value": "abc123"})
-        # Page is refreshed after restoring cookies to apply them
-        mock_driver2.refresh.assert_called_once()
+                    # Logout
+                    with patch.object(self.manager, '_attempt_direct_logout', return_value=True):
+                        logout_result = self.manager.logout()
+                        self.assertTrue(logout_result)
 
 
 if __name__ == "__main__":
