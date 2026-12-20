@@ -5,15 +5,15 @@ Test script to verify the download logic fixes
 - No cleanup, direct download to song folder only
 """
 
-import sys
-import time
 import logging
+import sys
 from pathlib import Path
 
 # Add project root to Python path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from karaoke_automator import KaraokeVersionAutomator, setup_logging
+
 
 def test_single_track_download():
     """Test downloading a single track with the fixed logic"""
@@ -110,7 +110,7 @@ def test_single_track_download():
                 # If we have completed files that weren't there before, show progress
                 new_completed = [f for f in completed_files if f not in initial_files and 'custom_backing_track' in f.name.lower()]
                 if new_completed:
-                    print(f"🎉 Download completed!")
+                    print("🎉 Download completed!")
                     for f in new_completed:
                         print(f"  📁 {f.name}")
                     break

@@ -242,11 +242,11 @@ def test_get_track_type_timeout_uses_adaptive_for_click_tracks(mocker):
     12s constant. The 12s value masked the silent-native-click bug; removing
     that mask is the whole point of this fix.
     """
-    from packages.track_management.track_manager import TrackManager
     from packages.configuration.config import (
-        SOLO_ACTIVATION_DELAY_SIMPLE,
         SOLO_ACTIVATION_DELAY_COMPLEX,
+        SOLO_ACTIVATION_DELAY_SIMPLE,
     )
+    from packages.track_management.track_manager import TrackManager
 
     tm = mocker.Mock(spec=TrackManager)
     tm.track_complexity = "complex"

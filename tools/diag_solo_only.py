@@ -14,8 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from packages.browser import ChromeManager
 from packages.authentication import LoginManager
+from packages.browser import ChromeManager
 from packages.track_management import TrackManager
 from packages.utils.solo_state import is_solo_button_active
 
@@ -77,8 +77,10 @@ def main():
 
         # Independent verification: read the actual DOM state
         from selenium.webdriver.common.by import By
+
         from packages.configuration.selectors import (
-            TRACK_ELEMENT_SELECTOR, SOLO_BUTTON_SELECTORS,
+            SOLO_BUTTON_SELECTORS,
+            TRACK_ELEMENT_SELECTOR,
         )
         track_els = driver.find_elements(By.CSS_SELECTOR, TRACK_ELEMENT_SELECTOR)
         for el in track_els:

@@ -6,22 +6,22 @@ Tests click handling utilities including performance optimizations that replaced
 hardcoded sleeps with WebDriverWait patterns to prevent regressions.
 """
 
-import sys
 import logging
+import sys
 from pathlib import Path
-from unittest.mock import Mock, patch, call, MagicMock
 from unittest import TestCase
+from unittest.mock import Mock, call, patch
 
 # Add project root to path for imports
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from packages.utils.click_handlers import safe_click, safe_click_with_scroll
 from selenium.common.exceptions import (
-    ElementClickInterceptedException,
     TimeoutException,
-    WebDriverException
+    WebDriverException,
 )
+
+from packages.utils.click_handlers import safe_click, safe_click_with_scroll
 
 
 class TestSafeClick(TestCase):
@@ -381,7 +381,7 @@ class TestClickHandlersConfiguration(TestCase):
     def test_configuration_import_accessibility(self):
         """Test that required configuration constants are accessible"""
         # This ensures configuration imports don't break
-        from packages.configuration.config import WEBDRIVER_BRIEF_TIMEOUT, CLICK_HANDLER_DELAY
+        from packages.configuration.config import CLICK_HANDLER_DELAY, WEBDRIVER_BRIEF_TIMEOUT
         
         # Verify they are numeric values
         self.assertTrue(isinstance(WEBDRIVER_BRIEF_TIMEOUT, (int, float)))

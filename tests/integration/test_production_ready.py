@@ -4,13 +4,14 @@ Production Ready Validation Test
 Comprehensive test of the complete automation system
 """
 
-import time
 import sys
+import time
 from pathlib import Path
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
 from karaoke_automator import KaraokeVersionAutomator
+
 
 def test_production_ready_system():
     """Test the complete production-ready system"""
@@ -119,7 +120,7 @@ def test_production_ready_system():
         total_tests = len(results)
         success_rate = (passed_tests / total_tests) * 100
         
-        print(f"\n📊 PRODUCTION READY TEST RESULTS:")
+        print("\n📊 PRODUCTION READY TEST RESULTS:")
         print(f"Passed: {passed_tests}/{total_tests} tests ({success_rate:.1f}%)")
         print()
         
@@ -128,7 +129,7 @@ def test_production_ready_system():
             print(f"  {test_name.replace('_', ' ').title()}: {status}")
         
         if success_rate >= 85:
-            print(f"\n🎉 SYSTEM IS PRODUCTION READY!")
+            print("\n🎉 SYSTEM IS PRODUCTION READY!")
             print(f"🚀 All core functionality working at {success_rate:.1f}% success rate")
             production_ready = True
         else:

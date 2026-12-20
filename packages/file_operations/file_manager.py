@@ -1,13 +1,18 @@
 """File management for karaoke automation - folders, downloads, cleanup"""
 
-import time
 import logging
 import shutil
+import time
 from pathlib import Path
-from typing import Dict, Set, List, Optional, Tuple
+from typing import Dict, List, Optional, Set
+
 from ..configuration import config as _config
-from ..configuration.config import (FILE_OPERATION_MAX_WAIT, LOG_INTERVAL_SECONDS,
-                                    FILE_MATCH_MIN_RATIO, FILE_MATCH_HIGH_RATIO)
+from ..configuration.config import (
+    FILE_MATCH_HIGH_RATIO,
+    FILE_MATCH_MIN_RATIO,
+    FILE_OPERATION_MAX_WAIT,
+    LOG_INTERVAL_SECONDS,
+)
 from ..utils import profile_timing
 
 
@@ -161,7 +166,7 @@ class FileManager:
                     shutil.rmtree(song_path)
                     # Invalidate cache for this path since it no longer exists
                     self._path_cache.pop(str(song_path), None)
-                    logging.info(f"✅ Song folder cleared successfully")
+                    logging.info("✅ Song folder cleared successfully")
                 else:
                     logging.warning(f"⚠️ Safety check failed: {song_path} is not a direct child of downloads folder")
             else:
@@ -279,8 +284,9 @@ class FileManager:
             # Prefer watchdog when available for immediate event detection
             try:
                 import threading
-                from watchdog.observers import Observer  # type: ignore
+
                 from watchdog.events import FileSystemEventHandler  # type: ignore
+                from watchdog.observers import Observer  # type: ignore
 
                 class _DownloadEventHandler(FileSystemEventHandler):
                     def __init__(self, trigger_event, audio_exts):

@@ -6,9 +6,8 @@ defined in conftest.py to reduce duplication and standardize
 test setup across the test suite.
 """
 
-import pytest
-from unittest.mock import patch, Mock, mock_open
 from pathlib import Path
+from unittest.mock import mock_open, patch
 
 # Import test modules
 from packages.progress.progress_tracker import ProgressTracker

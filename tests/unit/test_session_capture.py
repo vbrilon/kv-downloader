@@ -14,12 +14,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from packages.download_management.direct_api.session_capture import (
-    parse_mixer_script,
-    capture_session,
-    SessionContext,
     CaptureError,
+    SessionContext,
+    capture_session,
+    parse_mixer_script,
 )
-
 
 FIXTURE = (
     Path(__file__).resolve().parents[1]

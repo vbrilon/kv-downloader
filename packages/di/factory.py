@@ -1,16 +1,16 @@
 """Factory for setting up dependency injection container with existing implementations"""
 
-from .container import DIContainer
-from .interfaces import IProgressTracker, IFileManager, IChromeManager, IStatsReporter, IConfig
 from .adapters import (
-    ProgressTrackerAdapter, 
-    FileManagerAdapter, 
-    ChromeManagerAdapter, 
-    StatsReporterAdapter,
+    ChromeManagerAdapter,
+    FileManagerAdapter,
     NullProgressTracker,
-    NullStatsReporter
+    NullStatsReporter,
+    ProgressTrackerAdapter,
+    StatsReporterAdapter,
 )
 from .config_impl import Config
+from .container import DIContainer
+from .interfaces import IChromeManager, IConfig, IFileManager, IProgressTracker, IStatsReporter
 
 
 def create_container_with_dependencies(

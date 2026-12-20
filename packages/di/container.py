@@ -1,6 +1,6 @@
 """Simple dependency injection container"""
 
-from typing import Any, Dict, Callable, TypeVar, Type
+from typing import Any, Callable, Dict, Type, TypeVar
 
 T = TypeVar('T')
 

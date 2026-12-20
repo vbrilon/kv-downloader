@@ -1,9 +1,9 @@
 """YAML writer for songs configuration"""
 
 import logging
+from dataclasses import dataclass
 from pathlib import Path
 from typing import List
-from dataclasses import dataclass
 
 import yaml
 

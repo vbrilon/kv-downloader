@@ -19,15 +19,15 @@ from pathlib import Path
 
 from packages.browser import ChromeManager
 from packages.csv_converter import (
-    CSVReader,
     ArtistNormalizer,
-    SiteSearcher,
+    CSVReader,
     MatchScorer,
+    ReportGenerator,
+    SiteSearcher,
     YAMLWriter,
-    ReportGenerator
 )
-from packages.csv_converter.yaml_writer import SongConfig
 from packages.csv_converter.match_scorer import MatchConfidence
+from packages.csv_converter.yaml_writer import SongConfig
 
 
 def setup_logging(debug: bool = False):
@@ -167,7 +167,7 @@ def main():
             results = searcher.search(entry.song, normalized_artist)
 
             if not results:
-                logging.warning(f"  No results found")
+                logging.warning("  No results found")
                 report_generator.add_unmatched(
                     entry.song,
                     entry.artist,
@@ -180,11 +180,11 @@ def main():
             best_match = scorer.find_best_match(entry.song, normalized_artist, result_dicts)
 
             if not best_match:
-                logging.warning(f"  No acceptable match found")
+                logging.warning("  No acceptable match found")
                 report_generator.add_unmatched(
                     entry.song,
                     entry.artist,
-                    f"Best result had low confidence"
+                    "Best result had low confidence"
                 )
                 continue
 
@@ -238,11 +238,11 @@ def main():
     logging.info(report_generator.get_summary())
 
     if matched_songs:
-        logging.info(f"\nNext steps:")
+        logging.info("\nNext steps:")
         logging.info(f"  1. Review {args.output}")
         if report_generator.has_issues():
             logging.info(f"  2. Check {args.report} for manual lookups")
-        logging.info(f"  3. Rename to songs.yaml and run the downloader")
+        logging.info("  3. Rename to songs.yaml and run the downloader")
 
     sys.exit(0 if matched_songs else 1)
 

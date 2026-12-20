@@ -4,9 +4,9 @@ Test Suite Runner
 Organized test execution for the karaoke automation project
 """
 
-import sys
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 

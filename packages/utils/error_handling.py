@@ -5,15 +5,16 @@ Provides consistent error handling patterns across the codebase to reduce
 duplication and improve maintainability.
 """
 
-import logging
 import functools
-from typing import Any, Callable, Optional, Type
+import logging
+from typing import Any, Callable, Optional
+
 from selenium.common.exceptions import (
-    TimeoutException, 
-    NoSuchElementException, 
-    ElementNotInteractableException,
     ElementClickInterceptedException,
-    WebDriverException
+    ElementNotInteractableException,
+    NoSuchElementException,
+    TimeoutException,
+    WebDriverException,
 )
 
 

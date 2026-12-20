@@ -1,6 +1,7 @@
 """Configuration implementation for dependency injection"""
 
 from typing import Optional
+
 from .interfaces import IConfig
 
 
@@ -33,7 +34,12 @@ class Config(IConfig):
     def from_existing_config(cls) -> 'Config':
         """Create config from existing configuration module"""
         try:
-            from packages.configuration import DOWNLOAD_FOLDER, USERNAME, PASSWORD, SOLO_ACTIVATION_DELAY
+            from packages.configuration import (
+                DOWNLOAD_FOLDER,
+                PASSWORD,
+                SOLO_ACTIVATION_DELAY,
+                USERNAME,
+            )
             return cls(
                 download_folder=DOWNLOAD_FOLDER,
                 username=USERNAME,

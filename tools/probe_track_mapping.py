@@ -13,22 +13,22 @@ import re
 import sys
 import time
 from pathlib import Path
-from urllib.parse import urlencode, unquote
+from urllib.parse import unquote, urlencode
 
 import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from packages.browser import ChromeManager
 from packages.authentication import LoginManager
-from packages.track_management import TrackManager
+from packages.browser import ChromeManager
+from packages.download_management.direct_api.direct_downloader import (
+    extract_mp3_url,
+    url_hash,
+)
 from packages.download_management.direct_api.session_capture import capture_session
 from packages.download_management.direct_api.trackslevels import parse_segments
-from packages.download_management.direct_api.direct_downloader import (
-    extract_mp3_url, url_hash,
-)
-
+from packages.track_management import TrackManager
 
 DEFAULT_SONG_URL = (
     "https://www.karaoke-version.com/custombackingtrack/"

@@ -1,12 +1,12 @@
 """Report generator for unmatched and partial match songs"""
 
 import logging
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import List
-from datetime import datetime
-from dataclasses import dataclass
 
-from .match_scorer import MatchResult, MatchConfidence
+from .match_scorer import MatchConfidence, MatchResult
 
 
 @dataclass

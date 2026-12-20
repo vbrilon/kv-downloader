@@ -1,10 +1,9 @@
 """Comprehensive final statistics reporting for karaoke automation"""
 
-import time
-import logging
-from pathlib import Path
-from typing import Dict, List, Any
 import json
+import logging
+import time
+from typing import Any, Dict
 
 
 class StatsReporter:
@@ -159,7 +158,7 @@ class StatsReporter:
             # Show failed tracks if any
             failed_tracks = [t for t in song['tracks'] if t['status'] == 'failed']
             if failed_tracks:
-                report_lines.append(f"   ❌ Failed tracks:")
+                report_lines.append("   ❌ Failed tracks:")
                 for track in failed_tracks:
                     error_msg = track.get('error_message', 'Unknown error')
                     report_lines.append(f"      • {track['name']}: {error_msg}")

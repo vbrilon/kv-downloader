@@ -4,9 +4,9 @@ Test download cleanup functionality
 Validates that existing files are removed before new downloads
 """
 
-import time
-import sys
 import os
+import sys
+import time
 from pathlib import Path
 
 # Add project root to path
@@ -58,7 +58,7 @@ def test_download_cleanup():
         remaining = {f.name for f in created if f.exists()}
         removed = {f.name for f in created if not f.exists()}
 
-        print(f"📊 Cleanup results:")
+        print("📊 Cleanup results:")
         print(f"  Files before:  {len(created)}")
         print(f"  Files removed: {len(removed)} ({sorted(removed)})")
         print(f"  Files left:    {len(remaining)} ({sorted(remaining)})")
@@ -137,7 +137,7 @@ def test_cleanup_patterns():
         actual_removed = {fp.name for fp, _ in created_files if not fp.exists()}
         actual_preserved = {fp.name for fp, _ in created_files if fp.exists()}
 
-        print(f"\n📊 Pattern cleanup results:")
+        print("\n📊 Pattern cleanup results:")
         print(f"Files removed:   {sorted(actual_removed)}")
         print(f"Files preserved: {sorted(actual_preserved)}")
 

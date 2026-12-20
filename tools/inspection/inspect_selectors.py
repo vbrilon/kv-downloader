@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent))
 
 from selenium.webdriver.common.by import By
+
 from karaoke_automator import KaraokeVersionAutomator
 from packages.browser import chrome_manager as cm_mod
 
@@ -106,7 +107,7 @@ def inspect():
             }
             return Array.from(out).sort();
         """)
-        print(f"\nDistinct 'track'-containing class tokens (sample, sorted):")
+        print("\nDistinct 'track'-containing class tokens (sample, sorted):")
         for cls in sample:
             print(f"  {cls}")
 
@@ -143,7 +144,7 @@ def inspect():
                 has_track_dataindex_count: document.querySelectorAll('.track[data-index]').length,
             };
         """)
-        print(f"\nMixer container stats:")
+        print("\nMixer container stats:")
         import json
         print(json.dumps(containers, indent=2))
 

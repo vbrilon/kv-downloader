@@ -1,11 +1,9 @@
 """Unit tests for ProgressTracker functionality"""
 
-import unittest
-from unittest.mock import Mock, patch, call
-import time
 import threading
-from io import StringIO
-import pytest
+import time
+import unittest
+from unittest.mock import patch
 
 from packages.progress.progress_tracker import ProgressTracker
 

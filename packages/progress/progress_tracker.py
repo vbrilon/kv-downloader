@@ -1,10 +1,11 @@
 """Progress tracking and display for karaoke track downloads"""
 
-import time
+import logging
 import os
 import threading
-import logging
-from ..configuration.config import PROGRESS_UPDATE_INTERVAL, PROGRESS_BAR_WIDTH
+import time
+
+from ..configuration.config import PROGRESS_BAR_WIDTH, PROGRESS_UPDATE_INTERVAL
 from ..utils.performance_profiler import profile_timing
 
 

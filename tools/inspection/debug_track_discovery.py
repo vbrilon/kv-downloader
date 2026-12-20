@@ -15,15 +15,17 @@ Features:
 - Compares track arrangements between different songs
 """
 
-import sys
 import os
+import sys
+
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from packages.browser import ChromeManager
-from packages.authentication import LoginManager
-from packages.track_management import TrackManager
-from packages.configuration import load_songs_config
 import logging
+
+from packages.authentication import LoginManager
+from packages.browser import ChromeManager
+from packages.configuration import load_songs_config
+from packages.track_management import TrackManager
 
 # Setup basic logging
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
@@ -89,11 +91,11 @@ def debug_track_discovery():
                     # Highlight guitar tracks specifically
                     if 'guitar' in name.lower():
                         if 'rhythm' in name.lower():
-                            print(f"       ^^^ RHYTHM GUITAR FOUND!")
+                            print("       ^^^ RHYTHM GUITAR FOUND!")
                         elif 'lead' in name.lower():
-                            print(f"       ^^^ LEAD GUITAR FOUND!")
+                            print("       ^^^ LEAD GUITAR FOUND!")
                         else:
-                            print(f"       ^^^ GUITAR TRACK FOUND!")
+                            print("       ^^^ GUITAR TRACK FOUND!")
                 
                 # Check for common missing instruments
                 track_names_lower = [t['name'].lower() for t in tracks]
@@ -114,17 +116,17 @@ def debug_track_discovery():
                         missing_instruments.append(instrument)
                 
                 if missing_instruments:
-                    print(f"\n⚠️  Potentially missing instruments:")
+                    print("\n⚠️  Potentially missing instruments:")
                     for instrument in missing_instruments:
                         print(f"     - {instrument}")
                 else:
-                    print(f"\n✅ All common instruments appear to be present")
+                    print("\n✅ All common instruments appear to be present")
                     
             except Exception as e:
                 print(f"❌ Error discovering tracks: {e}")
                 continue
         
-        print(f"\n🎉 Track discovery analysis complete!")
+        print("\n🎉 Track discovery analysis complete!")
         print(f"📋 Summary: Analyzed {len(songs)} songs")
         
     except Exception as e:

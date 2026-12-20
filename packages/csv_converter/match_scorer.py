@@ -1,10 +1,10 @@
 """Match scoring for song/artist comparisons"""
 
 import logging
-from difflib import SequenceMatcher
 from dataclasses import dataclass
-from typing import Optional
+from difflib import SequenceMatcher
 from enum import Enum
+from typing import Optional
 
 
 class MatchConfidence(Enum):

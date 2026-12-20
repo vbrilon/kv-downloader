@@ -5,6 +5,7 @@ Logic moved to config_manager.py for clean separation
 """
 
 import os
+
 from dotenv import load_dotenv
 
 load_dotenv()

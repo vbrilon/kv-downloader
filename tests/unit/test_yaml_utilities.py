@@ -3,18 +3,18 @@ Test the centralized YAML utilities to ensure they work correctly
 and can replace duplicate YAML parsing logic across test files.
 """
 
-import unittest
-import tempfile
 import os
+import unittest
+from unittest.mock import patch
+
 import yaml
-from unittest.mock import patch, mock_open
 
 from tests.yaml_test_helpers import (
-    YAMLTestHelper,
     StandardYAMLContent,
-    YAMLTestDecorators,
+    YAMLAssertions,
     YAMLConfigTester,
-    YAMLAssertions
+    YAMLTestDecorators,
+    YAMLTestHelper,
 )
 
 

@@ -4,34 +4,29 @@ Modular Karaoke-Version.com Automation Library
 Centralizes all automation logic into reusable components
 """
 
-import time
-import os
+import glob
 import logging
+import os
 import signal
 import sys
-import glob
+import time
 from pathlib import Path
-from selenium import webdriver
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
 
-from packages.utils import setup_logging, initialize_profiler, get_profiler, profile_timing
+from packages.authentication import LoginManager
+from packages.browser import ChromeManager
+from packages.configuration import ConfigurationManager
+from packages.configuration.config import BETWEEN_TRACKS_PAUSE
+from packages.di.factory import create_container_with_dependencies, create_download_manager_factory
+from packages.file_operations import FileManager
+from packages.progress import ProgressTracker, StatsReporter
+from packages.track_management import TrackManager
+from packages.utils import get_profiler, initialize_profiler, profile_timing, setup_logging
 from packages.utils.bot_challenge import (
-    BotChallengeError,
     CHALLENGE_SOLVE_TIMEOUT_S,
+    BotChallengeError,
     notify_user,
     wait_for_clearance,
 )
-from packages.configuration import ConfigurationManager
-from packages.configuration.config import BETWEEN_TRACKS_PAUSE
-from packages.browser import ChromeManager
-from packages.authentication import LoginManager
-from packages.progress import ProgressTracker, StatsReporter
-from packages.file_operations import FileManager
-from packages.track_management import TrackManager
-from packages.download_management import DownloadManager
-from packages.di.factory import create_container_with_dependencies, create_download_manager_factory
 
 # Setup logging (will be reconfigured based on debug mode)
 logging.basicConfig(
@@ -262,7 +257,7 @@ class KaraokeVersionAutomator:
         if song_key != 0:
             logging.info(f"🎵 Song configuration - Key: {song_key:+d} semitones")
         else:
-            logging.info(f"🎵 Song configuration - Key: no adjustment")
+            logging.info("🎵 Song configuration - Key: no adjustment")
     
     def _verify_login_session(self):
         """Verify login session is still valid"""
@@ -337,13 +332,16 @@ class KaraokeVersionAutomator:
         """Direct-API path: capture the session once, then download every
         track via HTTP (basket.php → begin_download.html → CDN MP3) without
         Selenium round-trips for solo/click/wait."""
-        from packages.download_management.direct_api.session_capture import (
-            capture_session, CaptureError,
-        )
-        from packages.download_management.direct_api.direct_downloader import (
-            DirectDownloader, BasketTimeoutError,
-        )
         import requests
+
+        from packages.download_management.direct_api.direct_downloader import (
+            BasketTimeoutError,
+            DirectDownloader,
+        )
+        from packages.download_management.direct_api.session_capture import (
+            CaptureError,
+            capture_session,
+        )
 
         try:
             ctx = capture_session(self.driver, song['url'])
@@ -523,7 +521,10 @@ class KaraokeVersionAutomator:
         wasted wait time. The user can re-run.
         """
         from packages.download_management.direct_api.direct_downloader import (
-            BasketUpdateError, MixGenTimeout, MP3FetchError, TrackMismatchError,
+            BasketUpdateError,
+            MixGenTimeout,
+            MP3FetchError,
+            TrackMismatchError,
         )
         from packages.download_management.direct_api.trackslevels import (
             InvalidPositionError,
@@ -1028,7 +1029,7 @@ if __name__ == "__main__":
         result = tester.run_baseline_test(args.baseline_test, max_tracks_per_song=args.max_tracks or 3)
         if result:
             print(f"\n✅ Baseline test completed in {result['test_duration']:.2f}s")
-            print(f"📁 Results saved to logs/performance/baselines/")
+            print("📁 Results saved to logs/performance/baselines/")
         else:
             print("❌ Baseline test failed - check logs for details")
         exit(0)

@@ -20,8 +20,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from packages.browser import ChromeManager
 from packages.authentication import LoginManager
+from packages.browser import ChromeManager
 
 DEFAULT_SONG_URL = (
     "https://www.karaoke-version.com/custombackingtrack/"
@@ -81,9 +81,9 @@ def main():
 
         driver.get(args.song_url)
         # Tiny wait for any deferred init
-        from selenium.webdriver.support.ui import WebDriverWait
         from selenium.webdriver.common.by import By
         from selenium.webdriver.support import expected_conditions as EC
+        from selenium.webdriver.support.ui import WebDriverWait
         WebDriverWait(driver, 10).until(
             EC.presence_of_element_located((By.CSS_SELECTOR, ".track"))
         )

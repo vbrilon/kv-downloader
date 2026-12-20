@@ -1,9 +1,15 @@
 """Configuration management package for karaoke automation"""
 
 from .config import (
-    USERNAME, PASSWORD, DOWNLOAD_FOLDER, DELAY_BETWEEN_DOWNLOADS,
-    MAX_RETRIES, DOWNLOAD_TIMEOUT, LOGIN_URL, SONGS_CONFIG_FILE,
-    SOLO_ACTIVATION_DELAY
+    DELAY_BETWEEN_DOWNLOADS,
+    DOWNLOAD_FOLDER,
+    DOWNLOAD_TIMEOUT,
+    LOGIN_URL,
+    MAX_RETRIES,
+    PASSWORD,
+    SOLO_ACTIVATION_DELAY,
+    SONGS_CONFIG_FILE,
+    USERNAME,
 )
 from .config_manager import ConfigurationManager, load_songs_config
 

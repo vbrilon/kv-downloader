@@ -3,9 +3,9 @@
 Test Mixer Controls - Test intro count and key adjustment functionality
 """
 
+import logging
 import sys
 import time
-import logging
 from pathlib import Path
 
 # Add project root to path for imports
@@ -13,6 +13,7 @@ project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from karaoke_automator import KaraokeVersionAutomator, setup_logging
+
 
 def test_mixer_controls():
     """Test intro count checkbox and key adjustment controls"""
@@ -40,7 +41,7 @@ def test_mixer_controls():
         test_song_url = test_song['url']
         song_key = test_song.get('key', 0)
         
-        print(f"🎵 Testing mixer controls with:")
+        print("🎵 Testing mixer controls with:")
         print(f"   Song: {test_song['description'] or test_song['name']}")
         print(f"   Key adjustment: {song_key:+d} semitones")
         print(f"   URL: {test_song_url}")
@@ -75,7 +76,7 @@ def test_mixer_controls():
                 print(f"   ❌ Key adjustment to {song_key:+d} test failed")
         
         # Test 3: Try different key values to verify functionality
-        print(f"\n3. 🔄 Testing Key Adjustment Range:")
+        print("\n3. 🔄 Testing Key Adjustment Range:")
         test_keys = [2, -1, 0]  # Test positive, negative, and reset to zero
         
         for test_key in test_keys:
@@ -88,7 +89,7 @@ def test_mixer_controls():
             time.sleep(2)  # Brief pause between adjustments
         
         # Test 4: Test a single track download with mixer controls
-        print(f"\n4. 🎯 Testing Single Track Download with Mixer Controls:")
+        print("\n4. 🎯 Testing Single Track Download with Mixer Controls:")
         
         # Get available tracks
         tracks = automator.get_available_tracks(test_song_url)

@@ -1,7 +1,8 @@
 """Adapters to make existing classes compatible with dependency injection interfaces"""
 
-from typing import Optional, Dict, Any
-from .interfaces import IProgressTracker, IFileManager, IChromeManager, IStatsReporter
+from typing import Any, Dict, Optional
+
+from .interfaces import IChromeManager, IFileManager, IProgressTracker, IStatsReporter
 
 
 class ProgressTrackerAdapter(IProgressTracker):

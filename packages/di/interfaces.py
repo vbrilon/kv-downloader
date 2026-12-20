@@ -1,7 +1,7 @@
 """Interface definitions for dependency injection"""
 
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
 
 
 class IProgressTracker(ABC):

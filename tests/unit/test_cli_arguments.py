@@ -1,10 +1,9 @@
 """Unit tests for CLI argument parsing functionality"""
 
-import unittest
-from unittest.mock import Mock, patch
 import argparse
-import sys
+import unittest
 from io import StringIO
+from unittest.mock import Mock, patch
 
 # We need to test the CLI parsing logic from the main module
 # Since it's in the if __name__ == "__main__" block, we'll test it indirectly

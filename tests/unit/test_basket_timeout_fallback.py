@@ -21,8 +21,7 @@ def _automator():
          patch('karaoke_automator.ProgressTracker'), \
          patch('karaoke_automator.StatsReporter'), \
          patch('karaoke_automator.FileManager'), \
-         patch('karaoke_automator.TrackManager'), \
-         patch('karaoke_automator.DownloadManager'):
+         patch('karaoke_automator.TrackManager'):
         from karaoke_automator import KaraokeVersionAutomator
         a = KaraokeVersionAutomator(headless=True)
     a.driver, a.track_manager, a.file_manager = Mock(), Mock(), Mock()

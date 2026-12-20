@@ -35,11 +35,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
-from packages.browser import ChromeManager
 from packages.authentication import LoginManager
+from packages.browser import ChromeManager
 from packages.configuration.selectors import (
     DOWNLOAD_BUTTON_SELECTORS,
     DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR,

@@ -150,8 +150,7 @@ class TestAutomatorChallengeHandling:
              patch('karaoke_automator.ProgressTracker'), \
              patch('karaoke_automator.StatsReporter'), \
              patch('karaoke_automator.FileManager'), \
-             patch('karaoke_automator.TrackManager') as tm_cls, \
-             patch('karaoke_automator.DownloadManager'):
+             patch('karaoke_automator.TrackManager') as tm_cls:
             from karaoke_automator import KaraokeVersionAutomator
             self.tm_cls = tm_cls
             self.automator = KaraokeVersionAutomator(headless=False)
@@ -249,8 +248,7 @@ class TestCaptchaPopup:
              patch('karaoke_automator.ProgressTracker'), \
              patch('karaoke_automator.StatsReporter'), \
              patch('karaoke_automator.FileManager'), \
-             patch('karaoke_automator.TrackManager'), \
-             patch('karaoke_automator.DownloadManager'):
+             patch('karaoke_automator.TrackManager'):
             from karaoke_automator import KaraokeVersionAutomator
             a = KaraokeVersionAutomator(headless=headless)
         a.driver = Mock(current_url=SONG_URL)

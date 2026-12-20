@@ -65,8 +65,8 @@ def worker(worker_id, song_url, track_index, profile_dir, download_dir,
     from selenium.webdriver.chrome.options import Options
     from selenium.webdriver.chrome.service import Service
     from selenium.webdriver.common.by import By
-    from selenium.webdriver.support.ui import WebDriverWait
     from selenium.webdriver.support import expected_conditions as EC
+    from selenium.webdriver.support.ui import WebDriverWait
 
     from packages.authentication import LoginManager
     from packages.configuration.selectors import (

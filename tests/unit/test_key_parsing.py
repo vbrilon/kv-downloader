@@ -88,10 +88,9 @@ def test_key_parsing_formats():
 
 def test_key_parsing_integration():
     """Test key parsing through the full configuration loading process"""
-    import os
     
     # Import centralized YAML utilities
-    from tests.yaml_test_helpers import YAMLTestHelper, StandardYAMLContent
+    from tests.yaml_test_helpers import StandardYAMLContent, YAMLTestHelper
     
     print("\n🔗 TESTING INTEGRATION WITH YAML LOADING")
     print("="*60)

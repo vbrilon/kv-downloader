@@ -4,8 +4,8 @@ Test click interception fixes for solo buttons and download button
 Validates JavaScript click fallback functionality
 """
 
-import time
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -132,7 +132,7 @@ def test_click_interception_fixes():
                 pytest.skip(f"WebDriver lost while clearing solos: {e}")
             time.sleep(1)
 
-        print(f"\n📊 CLICK INTERCEPTION FIX RESULTS:")
+        print("\n📊 CLICK INTERCEPTION FIX RESULTS:")
         print(f"Solo Tests:     {len(candidates) - len(solo_failures)}/{len(candidates)} successful")
         print(f"Download Tests: {len(candidates) - len(download_failures)}/{len(candidates)} successful")
 
