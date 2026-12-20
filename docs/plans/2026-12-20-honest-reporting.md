@@ -37,8 +37,8 @@ from `selenium.common.exceptions`.
   § Glossary (Tier 1/2, cascade abort, 503 switch) and § Review gates.
 - The executor pushes, opens one PR and merges per the review plan's
   Merging rule; implementers only commit.
-- No change to how a track downloads, which path it takes, the cascade
-  abort, the 503 switch, or the Tier 1/Tier 2 retry targets. Direct-API
+- No change to how a track downloads, which path it takes, when the
+  cascade abort fires, the 503 switch, or the Tier 1/Tier 2 retry targets. Direct-API
   failures stay un-retried via the browser.
 - **Run-stoppers** (user decisions 2026-12-20): Chrome gone
   (`InvalidSessionIdException`, `NoSuchWindowException`) and an unsolved
@@ -52,7 +52,7 @@ from `selenium.common.exceptions`.
   shell tools. Never run anything live; the smoke run is the executor's,
   after the user's OK.
 - Format only lines you touch (no repo-wide `ruff format`, decision
-  2026-12-19 #2).
+  2026-12-19 #2); `ruff check` on touched files adds no new errors.
 
 ## Review Focus
 
@@ -138,8 +138,10 @@ completions also append to `errors_encountered`.
     `start_time`/`end_time`/`download_time` stay, and its `download_time`
     stays counted in the song and total (add back what `_clear_outcome`
     subtracted). A song never started in stats: no-op.
-  - `mark_song_failed`: find the song by name, or append a new entry
-    (`track_count` 0, url given); set `song_data['song_failure'] = reason`.
+  - `mark_song_failed`: find the song by name (most recent), or append a
+    new entry (`track_count` 0, url given); set
+    `song_data['song_failure'] = reason` and
+    `song_data['status'] = self._song_status(song_data)`.
   - One helper `_song_status(song_data) -> str`: `'failed'` if nothing
     completed (incl. `track_count == 0`); else `'partial'` if any track
     failed or `song_failure` is set; else `'completed'`. Used by
@@ -174,6 +176,10 @@ completions also append to `errors_encountered`.
   - `self._flag_error: str | None` — set when the end-of-run check itself
     raises; the summary then prints `❌ COULD NOT CHECK FILES: <error>` and
     is unclean;
+  - `self._abort_reason: str | None` — set by Task 3/5 when the run ended
+    early (exception or interrupt); the summary then prints
+    `❌ RUN STOPPED EARLY: <reason>` and is unclean (songs not reached
+    aren't registered, so without it an early stop could look clean);
   - `_note_track_failure(song: dict, track: dict, reason: str) -> None` —
     stores the reason only; no logging, no stats;
   - `_register_song_tracks(song: dict, tracks: list) -> None` (appends
@@ -188,7 +194,8 @@ completions also append to `errors_encountered`.
   (today's `automator` fixture body, built with `__new__`), which also
   sets `track_manager = MagicMock()`, `file_manager = MagicMock()`,
   `show_progress = True`, and every new attribute from Tasks 2–3 to its
-  empty value (`{}`, `[]`, `None`, `_run_stopped = False`).
+  empty value (`{}`, `[]`, `None` for `_flag_error`/`_abort_reason`,
+  `_run_stopped = False`).
   `song_dir` stays a fixture in each test file that needs it (a fixture
   can't live in a plain module); both test files keep a thin `automator`
   fixture calling `make_automator()`.
@@ -230,6 +237,9 @@ completions also append to `errors_encountered`.
     reason.
   - `test_flag_error_makes_summary_unclean`: `_flag_error = "volume gone"`,
     nothing else → returns False, stdout contains `COULD NOT CHECK FILES`.
+  - `test_abort_reason_makes_summary_unclean`: `_abort_reason =
+    "interrupted"`, nothing else → returns False, stdout contains
+    `RUN STOPPED EARLY` and lacks `All tracks downloaded successfully`.
   - `test_flagging_twice_lists_each_track_once`: call
     `_flag_missing_track_files()` twice → Bass once.
 - [ ] **Step 3: Update `test_missing_track_files.py`** to the new contract:
@@ -264,7 +274,8 @@ completions also append to `errors_encountered`.
     The last reason wins; a track with its `.mp3` is never listed, so a
     stale reason can't show.
   - `_display_failure_summary`: clean iff `_final_missing` and
-    `_song_failures` are empty and `_flag_error` is None. Clean: today's
+    `_song_failures` are empty and `_flag_error` and `_abort_reason` are
+    None. Clean: today's
     success output (print when `show_progress`, else log). Unclean
     (print when `show_progress`, always `logging.error`):
     ```
@@ -273,6 +284,7 @@ completions also append to `errors_encountered`.
     ❌ FAILED SONGS (M):
       - <song name> (<song url>): <reason>
     ❌ COULD NOT CHECK FILES: <error>
+    ❌ RUN STOPPED EARLY: <reason>
     ```
     Omit a block that is empty.
 - [ ] **Step 6: Run the unit suite; expect PASS.**
@@ -329,6 +341,15 @@ Tests calling `run_automation` stub `_setup_automation_session`,
     write `Drum Kit.mp3` then raise `RuntimeError("mid-song")` → after
     `run_automation`, `_final_missing` lists Bass only and `_song_failures`
     has the song with `mid-song`.
+  - `test_no_tracks_found_leaves_one_stats_entry`: real `StatsReporter`
+    as `stats`; `_handle_no_tracks_found(SONG)` →
+    `len(stats.songs_data) == 1`, its `song_failure == "no tracks found"`,
+    status `'failed'`.
+  - `test_outer_exception_prints_no_success_line`: `load_songs_config`
+    returns `[SONG]`, `_setup_automation_session` True, the song loop's
+    Tier 2 call raises `RuntimeError("late")` (queue one attempt-2 entry,
+    `_retry_all_failures` raising); real summary → returns False, stdout
+    contains `RUN STOPPED EARLY` and `late`, lacks the success line.
   - `test_clean_run_returns_true`: one song, all files present → True.
     **Pinning test: passes before and after.**
 - [ ] **Step 2: Run; expect FAIL** (except the pinning test).
@@ -340,19 +361,22 @@ Tests calling `run_automation` stub `_setup_automation_session`,
     both set `_run_stopped` and break. Other `Exception` → record
     `f"unexpected error: {e}"` and continue. A song that raised doesn't get
     `stats.finish_song`. Skip Tier 2 when `_run_stopped`.
-  - `_finish_run(failed)`: flag missing (on exception set
+  - `_finish_run(failed, abort_reason=None)`: sets `_abort_reason` when
+    given, then flag missing (on exception set
     `_flag_error = str(e)`), summary, the `final_cleanup_pass` call
     unchanged (fix 3 deletes it), `_generate_final_reports(failed=failed)`;
     returns `(summary_result is True) and not failed`. `failed` is True on
-    the outer-exception and interrupt paths. The normal-path call sits
+    the outer-exception path (`abort_reason=f"run failed: {e}"`) and the
+    interrupt path (Task 5). The normal-path call sits
     after, and outside, the `try` that catches exceptions and
     `KeyboardInterrupt` (Task 5), so `_finish_run` never runs twice.
   - `_setup_automation_session` failing or an empty song list keep
     today's `return False` without a summary (no songs reached).
   - `_process_single_song` records `"re-login failed"` (and still returns
-    False); `_handle_no_tracks_found` records `"no tracks found"` (its
-    existing `logging.error` stays: `test_automation_workflow.py:398`
-    asserts it is called once).
+    False); `_handle_no_tracks_found` records `"no tracks found"` **after**
+    its existing `stats.start_song`/`finish_song` pair (so stats keep one
+    entry for the song), and its existing `logging.error` stays
+    (`test_automation_workflow.py:398` asserts it is called once).
   - `_download_single_track` and `_attempt_track_download`: `except
     CHROME_GONE: raise` before `except Exception` (F25).
   - Known limitations (recorded in Task 6): a dead Chrome seen by
@@ -396,9 +420,10 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   - `test_tier2_retry_that_raises_moves_on`: two attempt-2 entries, first
     retry raises `RuntimeError("x")`, second succeeds → second removed,
     first stays with `attempt == 3`, `_track_reasons` for it contains `x`.
-  - `test_tier2_stops_when_chrome_gone`: first retry raises
-    `InvalidSessionIdException` → second not attempted, `_run_stopped`
-    True, no exception escapes.
+  - `test_tier2_stops_on_a_run_stopper` (parametrize
+    `InvalidSessionIdException`, `BotChallengeError`): first retry raises
+    it → second not attempted, its `_track_reasons` value starts
+    `not retried (`, `_run_stopped` True, no exception escapes.
   - `test_failed_retry_notes_reason`: Tier 1 retry returns False →
     `attempt == 2`, `_track_reasons` value `"browser retry failed"`.
   - `test_successful_retry_removes_entry`: both tiers. **Pinning test:
@@ -408,7 +433,9 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   entry only after a successful attempt; on `False`, bump `attempt` in
   place (1 → 2, 2 → 3, as today) and note `"browser retry failed"`.
   Tier 2 catches per entry: `CHROME_GONE` or `BotChallengeError` → set
-  `_run_stopped`, stop; other `Exception` → note `f"retry error: {e}"`,
+  `_run_stopped`, one `logging.error` naming the cause, note
+  `"not retried (browser closed)"` / `"not retried (bot check)"` on every
+  entry not yet tried, stop; other `Exception` → note `f"retry error: {e}"`,
   `attempt = 3`, continue. Entries left at attempt 1 (a Tier 1 retry or
   the song raised) are never retried by Tier 2; the disk check still lists
   their tracks.
@@ -437,11 +464,13 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
     `exit_code_for(False, True) == 130`.
   - `test_keyboard_interrupt_prints_summary_once_then_propagates`: a
     song's processing raises `KeyboardInterrupt` → `pytest.raises(KeyboardInterrupt)`;
-    summary stub called exactly once; reports called with `failed=True`.
+    summary stub called exactly once; reports called with `failed=True`;
+    `_abort_reason` starts `interrupted`.
 - [ ] **Step 2: Run; expect FAIL** (`ImportError` / missing behaviour).
 - [ ] **Step 3: Implement.** `run_automation` catches `KeyboardInterrupt`
-  around the song loop and Tier 2: `_finish_run(failed=True)`, then
-  re-raise. Songs not reached are not recorded. `__main__`: register
+  around the song loop and Tier 2:
+  `_finish_run(failed=True, abort_reason="interrupted (Ctrl-C/SIGTERM); later songs not attempted")`,
+  then re-raise. Songs not reached are not recorded. `__main__`: register
   `_interrupt_handler` for SIGINT and SIGTERM (it no longer quits Chrome;
   the existing `finally` block does); initialise `ok = None`,
   `interrupted = False` before the `try`; `ok = automator.run_automation()`
@@ -449,8 +478,9 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   KeyboardInterrupt: interrupted = True`; the existing `except Exception`
   keeps logging and `sys.exit(1)`; the `finally` block calls
   `_ignore_signals()` first, so a second Ctrl-C can't abandon
-  `chrome_manager.quit()`; after the `finally`,
-  `sys.exit(exit_code_for(ok, interrupted))`. Since Phase 2 `__main__`
+  `chrome_manager.quit()`, and ends by restoring `signal.SIG_DFL` for
+  both, so a hung exit (the 90 s worker below) can still be interrupted;
+  after the `finally`, `sys.exit(exit_code_for(ok, interrupted))`. Since Phase 2 `__main__`
   only ever calls `run_automation`, so `ok is None` means an exception.
   The three bare `except:` in `download_manager.py:902-913` can't swallow
   the interrupt: they run in the completion-monitor worker thread, and
@@ -475,8 +505,8 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   `docs/investigations/2026-12-19-codebase-review-findings.md` (fix order),
   `docs/plans/2026-12-19-REVIEW_PLAN.md` (Glossary line "Failure summary vs
   stats report"; STATUS line), `CLAUDE.md` (test count).
-- Delete: `docs/plans/2026-12-20-honest-reporting.md` and
-  `docs/plans/2026-12-20-honest-reporting-design.md`.
+- Deleted by the executor after Verification (see Step 7's note):
+  this plan and `docs/plans/2026-12-20-honest-reporting-design.md`.
 
 - [ ] **Step 1: `docs/known-issues.md`.** In "Finished tracks can revert to
   temp names": update the intro sentence (detection is now the end-of-run
@@ -486,7 +516,8 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   present (key case: fix 4); a track that `discover_tracks` drops
   (`track_manager.py:151-153`) or an invalid `songs.yaml` entry
   (`config_manager.py:96-97`) is never expected; two tracks with the same
-  sanitized name share one file; a browser download renamed then failing
+  sanitized name share one file, so the second is reported present (the
+  one case where these limits still print the success line); a browser download renamed then failing
   validation is "present" on disk but failed in stats; a dead Chrome seen
   by `is_logged_in` reads "re-login failed" per song; exit after Ctrl-C
   can lag up to 90 s during a browser download; a raw `requests` error is
@@ -502,7 +533,8 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   from the end-of-run disk check (`_flag_missing_track_files`), not from
   `failed_downloads`. STATUS line: "Fix 1 (honest reporting) merged in
   PR #<n>; next: fix 2." (the executor fills `<n>` before merging).
-- [ ] **Step 4: Smoke recipe.** The runner keeps `ok = a.run_automation()`
+- [ ] **Step 4: Smoke recipe.** The runner's bare `a.run_automation()`
+  (`smoke-test-recipe.md:62`) changes to `ok = a.run_automation()`
   and ends with `sys.exit(ka.exit_code_for(ok, False))` after its
   `finally`; Pass criteria add "summary prints the success line and the
   runner exits 0".
@@ -514,9 +546,10 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   in the worktree and in the primary checkout (`main`): the worktree shows
   no ruff rule code with a higher count than `main` (baseline: 22 E402,
   1 E741).
-- [ ] **Step 7: Delete** this plan and its design doc (`git rm`); nothing
-  in them is needed once Steps 1–3 have recorded the limits and decisions.
-- [ ] **Step 8: Commit** `docs: honest reporting — known limits, decisions, smoke runner; prune plan`.
+- [ ] **Step 7: Commit** `docs: honest reporting — known limits, decisions, smoke runner`.
+- The plan and design doc are deleted by the executor as the last commit
+  before merge, after Verification below (`git rm`; nothing in them is
+  needed once Steps 1–3 have recorded the limits and decisions).
 
 ## Verification (executor, after Task 6)
 
@@ -530,3 +563,5 @@ for Tier 1, 2 = waiting for Tier 2, 3 = permanent.
   runner), after the user OKs the song: the success line prints and the
   runner exits 0.
 - NOT TESTED live: exit 1 and exit 130 (would need forced failures).
+- Then delete this plan and the design doc (Task 6, Step 7 note), push,
+  PR, merge.
