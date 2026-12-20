@@ -401,6 +401,14 @@ class KaraokeVersionAutomator:
             )
         return ok
 
+    def _song_folder_name(self, song):
+        """The song's folder: its name, plus ` (+N)` for a non-zero key, so a
+        song at another key is a separate download (docs/decisions.md,
+        "2026-12-20: mixer state after reload")."""
+        base = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        key = song.get('key', 0)
+        return base if key == 0 else f"{base} ({key:+d})"
+
     def _prepare_song_folder(self, song):
         """Set aside the song folder's .crdownload files before downloading.
 
@@ -410,7 +418,7 @@ class KaraokeVersionAutomator:
         to its temp name, so it is renamed to `.leftover` (never deleted):
         left in place it would fool the browser path's download detection.
         """
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         self.file_manager.cleanup_partial_downloads(song_folder_name)
     
     def _download_all_tracks(self, song, tracks, song_key):
@@ -492,7 +500,7 @@ class KaraokeVersionAutomator:
             session, ctx.template_params, ctx.mixer_tracks, song['url']
         )
 
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         song_path = self.file_manager.setup_song_folder(song_folder_name)
 
         # Per-track wait budget: target ~30s/track total. The polling
@@ -745,7 +753,8 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    song_folder=song.get('name'),
+                    song_folder=self._song_folder_name(song),
+                    song_name=song['name'],
                     key_adjustment=song_key,
                     track_index=track['index']
                 )
@@ -775,7 +784,7 @@ class KaraokeVersionAutomator:
         # Read fresh from the config module each call (like file_manager._download_folder)
         # so tests that monkeypatch packages.configuration.config.DOWNLOAD_FOLDER work.
         from packages.configuration import config as _config
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         return Path(_config.DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3"
 
     def _track_file_already_exists(self, song, track_name):
@@ -805,7 +814,7 @@ class KaraokeVersionAutomator:
         # so tests that monkeypatch packages.configuration.config.DOWNLOAD_FOLDER work.
         from packages.configuration import config as _config
         DOWNLOAD_FOLDER = _config.DOWNLOAD_FOLDER
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         existing = Path(DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3"
         size = existing.stat().st_size if existing.exists() else 0
         size_mb = size / (1024 * 1024)
@@ -942,7 +951,8 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    song_folder=song.get('name'),
+                    song_folder=self._song_folder_name(song),
+                    song_name=song['name'],
                     key_adjustment=song_key,
                     track_index=track['index']
                 )

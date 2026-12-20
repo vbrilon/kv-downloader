@@ -52,9 +52,10 @@ staging too.
 (`docs/decisions.md`, "honest end-of-run reporting").
 
 - A usable `.mp3` left by an earlier run counts as present whatever its
-  content (`docs/architecture.md` § "End of run"): a changed `key` is fix
-  4's (decision "Phase 3 review outcome" #2), and two songs with the same
-  `name` share a folder, so the second is skipped as already downloaded.
+  content (`docs/architecture.md` § "End of run"). A changed `key` downloads
+  into its own `<name> (+N)` folder (fix 4), but two songs with the same
+  `name` and key share a folder, so the second is skipped as already
+  downloaded.
 - Never expected, so never listed: a track that `discover_tracks` drops on
   an element error (`track_manager.py:151-153`), and a `songs.yaml` entry
   the config manager rejects (`config_manager.py:96-97`).
@@ -120,6 +121,9 @@ track if one turns up.
   server renders for such a song is unknown (none seen).
 - The retry tiers record their own reason ("browser retry failed"); the
   `🎛️ mixer state` log lines name the cause.
+- The same song URL at two keys in one run is unsupported: per-run state
+  (`_downloaded`, failure reasons, Tier 1 retries) is keyed by URL and the
+  stats by song name, so the two entries mix. Run them separately.
 - Songs with a `key` other than 0 download only through the browser
   (~3x slower per track) until a direct-API render at a changed key is
   verified: run one keyed song with the key gate lifted in a scratch

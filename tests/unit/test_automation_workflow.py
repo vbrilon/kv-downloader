@@ -320,7 +320,8 @@ class TestKaraokeVersionAutomatorWorkflow:
         self.automator.download_manager.download_current_mix.assert_called_once_with(
             'http://example.com',
             'Lead_Guitar',
-            song_folder='Test Song',  # Uses song.get('name') which returns 'Test Song'
+            song_folder='Test Song',
+            song_name='Test Song',
             key_adjustment=2,
             track_index=4
         )

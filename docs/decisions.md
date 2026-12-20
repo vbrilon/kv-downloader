@@ -203,3 +203,9 @@ Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
    server names such a file, while the browser path checks the key on the
    page. Costs keyed songs the direct path's speed; no song sets a key
    today.
+3. **A song at a non-zero key downloads into `<name> (+N)/`** (e.g.
+   `Tush (+2)`; user's choice, 2026-12-20); key 0 keeps `<name>/`. Stats and
+   the summary keep the song's name. This settles the naming left open by
+   "2026-12-19: Phase 3 review outcome" item 2. Why a folder rather than a
+   filename suffix: track names stay the same, so the re-run skip and the
+   end-of-run check work unchanged.
