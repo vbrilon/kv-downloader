@@ -1,0 +1,56 @@
+# basket.php 503s: why every song hit one, and staying on direct-API after one
+
+Routed from the CLAUDE.md doc index. Source: Phase 3 concern-1 review
+(`2026-12-19-codebase-review-findings.md`), building on
+[`2026-10-13-basket-503-shifted-audio.md`](2026-10-13-basket-503-shifted-audio.md).
+Nothing here was tested live. No request disguising: out of scope by project rule.
+
+## "Every song" is the ceiling, not the rate
+
+After one 503 the song leaves direct-API, so 5 songs give at most 5
+"switching" lines. The 2026-12-19 run had 25 `✅ direct-API` lines and 5
+503s (51 attempted − 46 completed): about 5 of 30 basket calls, ~17 %. At
+that rate a 9-track song hits one ~80 % of the time. Check: the 503's
+position within a song should look geometric (it was 2nd to 11th).
+
+## Hypotheses, each with the observation that decides it
+
+| # | Hypothesis | Confirms / refutes |
+|---|---|---|
+| H1 | Tail of basket.php latency (mean 4.8 s; Fastly cuts at ~15 s). | Histogram of `basket X.Xs` on `✅` lines; a tail toward 10–14 s confirms. Needs elapsed time on the 503 line (findings F30): ~15 s every time = first-byte timeout; < 1 s = a different 503. |
+| H2 | Pacing: the next basket goes 0.2 s after the previous transfer (`BETWEEN_TRACKS_PAUSE`); the browser spaces renders ~25 s. | Browser tracks failing 0/21 vs direct 5/30 points to the path. Then one song with a 5–10 s pause: rate and `basket_s` should drop. |
+| H3 | Origin session lock: basket.php queues behind another request on the same session (the Selenium page shares the cookies). | Chrome network log during the direct phase for overlapping requests; bimodal `basket_s`. |
+| H4 | Render cost per song or track (duration, track count, key). | Correlate `basket_s` and 503s with MP3 size, track count, `pitch`, soloed track. Same song twice: same track = deterministic. |
+| H5 | Origin load by time of day (both bad runs were evening). | Same songs at another hour. |
+| H6 | Fastly throttling this client. | 503 body and headers: "first byte timeout" text vs a rate-limit page, `Retry-After`. |
+
+H1 with H2 are the most likely. Logging elapsed time and `body[:200]` on the
+503 (findings F30) is the cheapest step and separates most of these in one run.
+
+## Can a song stay on direct-API after a 503?
+
+With today's code, no: re-sending puts a second render in flight, and the
+label can't detect the shift (it follows the cart, not the audio).
+
+A continuation is safe only if all of these hold, each confirmed live:
+
+1. One basket request produces at most one render, and renders complete in
+   request order.
+2. After a 503 on track K nothing else is sent; the next fresh hash is K's
+   late render with the cart still on K, so label and audio agree. Save it
+   as K; nothing is then in flight when K+1 is requested.
+3. If no fresh hash appears within T, the request was dropped, not pending
+   (White Room's second 503 shifted nothing). Without proof, a timeout still
+   falls back to the browser.
+4. Nothing else put a render in flight: no re-basket, no challenge retry, no
+   earlier `MixGenTimeout` (findings F7).
+
+**Experiment:** a scratch-folder smoke with a diagnostic mode: after a 503,
+keep polling, log `(time, hash, label)` per poll, save every distinct hash,
+then `tools/audio_check.py` against a browser reference set.
+
+**Stronger alternative (needs a spike):** verify content, not the label.
+`mixer.tracks[K].url` (read in `session_capture.py`) is the per-track source
+audio; matching each download's envelope to its own source would catch every
+shift. Unknown: whether those files are fetchable and full-length, and how
+the precount offsets them.
