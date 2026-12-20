@@ -246,6 +246,11 @@ Filtering them out in tooling is fine.
   organized runner.
 - **Regression suite**: `python tests/run_tests.py --regression-only` —
   guards against the 2× regression that prompted the perf overhaul.
+- **Unit tests must patch `DOWNLOAD_FOLDER`** (`monkeypatch.setattr(
+  packages.configuration.config, "DOWNLOAD_FOLDER", str(tmp_path))`) before
+  reaching any track-file code: under pytest, even from a worktree, it
+  resolves to the user's real library (`docs/validation/smoke-test-recipe.md`,
+  the `.env` bullet), and the download paths can rename files there.
 - **Smoke tests**: real-site runs are the only way to verify capture +
   full-flow behavior; do them after touching `direct_api/` or any
   Selenium glue.
