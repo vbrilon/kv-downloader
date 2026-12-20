@@ -58,7 +58,7 @@ is what the user approved; "11" was a miscount. Keep 3 and delete 3 stand.
 
 ## 2026-12-19: remove the write-only session file and `--clear-session`
 
-PR TBD. A follow-up to Phase 2, approved by the user.
+PR #29. A follow-up to Phase 2, approved by the user.
 
 1. **What:** delete `LoginManager.save_session` and its two calls,
    `LoginManager.clear_session`, the `session_file` parameter (and the
