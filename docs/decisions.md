@@ -169,7 +169,7 @@ follows the findings' own proposal or a gate 1 review finding.
    in the library used to hold every exit (and each headless CAPTCHA swap)
    for 60 s; a rename keeps the old mtime, so a revert no longer looks
    live. A download that stalls 30 s at exit is abandoned: by then its
-   track was already recorded as failed, and the partial becomes a
+   track is already reported failed or missing, and the partial becomes a
    `.leftover` at the next song start.
 3. **A song folder that can't be created raises** (F21) instead of using
    the library root, where tracks would overwrite other songs' tracks.

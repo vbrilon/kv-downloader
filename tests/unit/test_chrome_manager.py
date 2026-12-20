@@ -280,13 +280,15 @@ def _crdownload(path, age_s=0):
         os.utime(path, (old, old))
 
 
-def test_quit_ignores_other_song_folders(tmp_path, quit_env):
+def test_quit_ignores_other_song_folders(tmp_path, quit_env, caplog):
     cm, driver, calls = quit_env
     _crdownload(tmp_path / "A" / "x.mp3.crdownload")
     _crdownload(tmp_path / "B" / "sub" / "y.mp3.crdownload")
     cm.set_download_path(tmp_path / "B")
     cm.quit()
     assert calls == []
+    driver.quit.assert_called_once()
+    assert "Error during browser cleanup" not in caplog.text
     driver.quit.assert_called_once()
 
 
@@ -299,21 +301,24 @@ def test_quit_waits_on_live_download(tmp_path, quit_env):
     driver.quit.assert_called_once()
 
 
-def test_quit_ignores_stale_crdownload(tmp_path, quit_env):
+def test_quit_ignores_stale_crdownload(tmp_path, quit_env, caplog):
     """A finished track reverted to its temp name keeps its old mtime."""
     cm, driver, calls = quit_env
     _crdownload(tmp_path / "B" / "x.mp3.crdownload", age_s=120)
     cm.set_download_path(tmp_path / "B")
     cm.quit()
     assert calls == []
+    driver.quit.assert_called_once()
+    assert "Error during browser cleanup" not in caplog.text
 
 
-def test_quit_without_download_path_does_not_wait(tmp_path, quit_env):
+def test_quit_without_download_path_does_not_wait(tmp_path, quit_env, caplog):
     cm, driver, calls = quit_env
     _crdownload(tmp_path / "x.mp3.crdownload")
     cm.quit()
     assert calls == []
     driver.quit.assert_called_once()
+    assert "Error during browser cleanup" not in caplog.text
 
 
 if __name__ == '__main__':

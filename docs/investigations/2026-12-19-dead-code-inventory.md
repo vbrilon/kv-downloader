@@ -108,7 +108,7 @@ sites.
 | csv_converter: `get_search_variants`, `is_acceptable`, `from_match_results`, `is_high_confidence` (only caller is `from_match_results`) | `artist_normalizer.py:144`, `match_scorer.py:31,35`, `yaml_writer.py:112` | none | **delete** |
 | `parse_segments` | `direct_api/trackslevels.py:55` | tests + `probe_track_mapping.py` (kept) | **keep** |
 | `validate_audio_content` | `file_manager.py:729` | live on the legacy path (`download_manager.py:705`) | **keep** |
-| `final_cleanup_pass` | `file_manager.py:618`, called at `karaoke_automator.py:211` | live, but the default `downloads_dir="downloads"` is relative to the cwd. In the primary checkout that folder holds only May-2026 probe leftovers; real songs are in `DOWNLOAD_FOLDER` | **Phase 3** (concern 3). It has never touched a song folder; pointing it there would be new rename behaviour on finished files. **Deleted in fix 3 (2026-12-20)**, with `_needs_cleanup`, `_extract_track_name` and the `__main__` `*.crdownload` glob. Default if Phase 3 agrees: **delete** |
+| `final_cleanup_pass` | `file_manager.py:618`, called at `karaoke_automator.py:211` | live, but the default `downloads_dir="downloads"` is relative to the cwd. In the primary checkout that folder holds only May-2026 probe leftovers; real songs are in `DOWNLOAD_FOLDER` | **Phase 3** (concern 3). It has never touched a song folder; pointing it there would be new rename behaviour on finished files. Default if Phase 3 agrees: **delete** **Deleted in fix 3 (2026-12-20)**, with `_needs_cleanup`, `_extract_track_name` and the `__main__` `*.crdownload` glob. |
 
 Not checked: class names, instance attributes, lower-case module names.
 

@@ -169,7 +169,11 @@ hang). Pick this up the next time someone hits a slow run.
 **Also legacy-only (fix 6):** if Chrome's download path can't be set
 (`set_download_path` fails; the caller logs a warning and goes on), a
 download lands in the library root, which `quit()` doesn't watch since
-fix 3, so exit can close Chrome on it.
+fix 3, so exit can close Chrome on it. The caller's log line "will be moved
+automatically" (`download_manager.py` `_setup_file_management`) is false:
+no code moves it. And a browser track that reverts to `.crdownload`
+mid-song (after the song-start set-aside) still trips "Found existing
+download file" in `FileManager.wait_for_download_to_start` on its retry.
 
 ---
 
