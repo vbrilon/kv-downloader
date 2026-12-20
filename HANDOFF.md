@@ -1,16 +1,18 @@
 # HANDOFF
 
-Last session: 2026-12-19 → archive [`docs/handoff-2026-12-19-2331.md`](docs/handoff-2026-12-19-2331.md)
+Last session: 2026-12-20 (Phase 3 fix 1 merged, PR #32). Earlier archive:
+[`docs/handoff-2026-12-19-2331.md`](docs/handoff-2026-12-19-2331.md)
 
 ## Next session: start here
 
 Read first, in order:
 1. [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md):
    the STATUS line, then Ground rules, Review gates and Phase 3.
-2. [`docs/decisions.md`](docs/decisions.md): the review ground rules and
-   the Phase 2 outcomes the user approved.
-3. [`docs/known-issues.md`](docs/known-issues.md) § "Leftovers from the
-   Phase 2 deletions": items Phase 3 must brief its reviewers on.
+2. [`docs/investigations/2026-12-19-codebase-review-findings.md`](docs/investigations/2026-12-19-codebase-review-findings.md)
+   § proposed fix order: fix 2 (direct-API safety) is next.
+3. [`docs/decisions.md`](docs/decisions.md): the review ground rules, the
+   Phase 3 outcome (a changed key is a separate download, fix 4) and the
+   2026-12-20 honest-reporting entry.
 4. Only if the user has new songs:
    [`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`](docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md)
    § "How to confirm the cause".
@@ -40,33 +42,24 @@ Next actions:
      - Another process, or no leftovers: record it in the investigation doc.
      - Recover any leftover track as in that doc's § "Recovery used".
    - **No:** keep this item first here for their next batch, and go on.
-2. **Run Phase 3** (plan § Phase 3): four read-only reviewers on `main`, one
-   per concern, with gate 1's reviewer tier (Fable), brief and auto-reject
-   rule adapted to code. Each brief carries:
-   - the central question;
-   - the past failure classes;
-   - the concern's named targets. Concern 3 now includes
-     `final_cleanup_pass` and the `__main__` `*.crdownload` cleanup.
-     Concern 4 includes the 3 bare `except:` in `download_manager.py`.
-3. Re-verify every finding yourself. Record each one, with its verdict,
-   severity and proposal, in
-   `docs/investigations/YYYY-MM-DD-codebase-review-findings.md`, with its
-   CLAUDE.md index line in the same commit.
-4. ⏸ Show the user the accepted findings and the proposed fix order. Each
-   approved fix then gets one plan, both gates, TDD, one PR and a smoke run.
-5. At the end of the phase, update the plan's STATUS line.
+2. **Phase 3 fix 2 (direct-API safety)**, from the findings doc: brainstorm
+   (short design, user approval), plan, gate 1 adversarial review, TDD
+   inline, gate 2 review, smoke run (user names the song), PR, merge. Fix 2
+   also takes F2's wrapping of raw `requests` errors as direct-API failures.
+3. Fix 1's deferred minors (summary printed twice on the console, Tier 2
+   "not retried" label, stale `download_time`, and others) are listed in
+   PR #32; none is tracked yet. Raise them with the user before fix 2.
 
 ## Repo state
 
-- Branch `main` at this handoff's merge commit, after `3838df9` (PR #29).
-  The tree was clean at handoff.
-- Last verification (`main` @ `3838df9`):
-  - **PASS:** unit tests, 475 passed / 11 deselected; regression, 1 passed.
-  - **PASS:** `ruff check .`, 34 errors, all deferred by the plan.
-  - **PASS:** three live smoke runs of *Fortunate Son*.
-  - **NOT TESTED live:** direct-API downloads. Fastly challenged them in
-    every run, so all tracks went through the browser. See the dated
-    handoff.
+- Branch `main` at PR #32's merge (fix 1, honest end-of-run reporting).
+- Last verification (PR #32 branch):
+  - **PASS:** unit tests, 521 passed / 11 deselected.
+  - **PASS:** ruff on touched files, no new errors (22 E402, 1 E741).
+  - **PASS:** live smoke run of *Fortunate Son* in a scratch folder: 7/7,
+    exit 0, audio match and dupes PASS, one Tier 1 retry succeeded.
+  - **NOT TESTED live:** direct-API downloads. Fastly challenged them
+    again, so all tracks went through the browser.
 - Venv: Python 3.14.11 (Homebrew `python@3.14`).
 
 ## Blocked / waiting
