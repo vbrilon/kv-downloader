@@ -65,6 +65,7 @@ class KaraokeVersionAutomator:
         self.stats = StatsReporter()  # Always track stats
         self.failed_downloads = []  # Track failures for retry
         self._song_tracks = []  # (song, tracks) checked again at end of run
+        self._downloaded = set()  # (song url, track index) counted as downloaded
 
         # Get the global profiler (will be enabled if --profile flag was used)
         self.profiler = get_profiler()
@@ -221,6 +222,10 @@ class KaraokeVersionAutomator:
             
         except Exception as e:
             logging.error(f"Automation failed: {e}")
+            try:
+                self._flag_missing_track_files()
+            except Exception as flag_error:
+                logging.error(f"Could not check for missing track files: {flag_error}")
             self._display_failure_summary()  # Show failures even on error
             self._generate_final_reports(failed=True)
             return False
@@ -555,6 +560,7 @@ class KaraokeVersionAutomator:
                 song['name'], track_name, success=True,
                 file_size=result.size_bytes,
             )
+            self._mark_downloaded(song, track)
             return True
         except TrackMismatchError as e:
             # The server rendered a different track than we asked for. The
@@ -620,7 +626,9 @@ class KaraokeVersionAutomator:
                 logging.error(f"Exception during download for {track_name}: {e}")
                 success = False
 
-            if not success:
+            if success:
+                self._mark_downloaded(song, track)
+            else:
                 logging.error(f"Failed to download {track_name}")
                 self._record_failed_download(song, track, "Download failed")
         else:
@@ -694,13 +702,25 @@ class KaraokeVersionAutomator:
             return tracks
         return tracks[:self.max_tracks_per_song]
 
+    def _mark_downloaded(self, song, track):
+        self._downloaded.add((song['url'], track['index']))
+
+    def _is_downloaded(self, song, track):
+        return (song['url'], track['index']) in self._downloaded
+
     def _missing_track_files(self, song, tracks):
-        """Tracks without a final <track>.mp3 that aren't already queued
-        for retry or marked failed."""
+        """Tracks counted as downloaded that have no final <track>.mp3 and
+        aren't already queued for retry or marked failed.
+
+        Tracks that never counted as downloaded (direct-API failures,
+        cascade-aborted tracks) are left alone: they are deliberately not
+        retried via the browser path (see _download_single_track_direct_api).
+        """
         failed = {f['track']['index'] for f in self.failed_downloads
                   if f['song']['url'] == song['url']}
         return [t for t in self._limit_tracks(tracks)
-                if t['index'] not in failed
+                if self._is_downloaded(song, t)
+                and t['index'] not in failed
                 and not self._track_file_already_exists(song, self.sanitize_filename(t['name']))]
 
     def _queue_missing_track_files(self, song, tracks):
@@ -766,6 +786,8 @@ class KaraokeVersionAutomator:
             except Exception as e:
                 logging.error(f"Exception during retry download for {track_name}: {e}")
                 success = False
+            if success:
+                self._mark_downloaded(song, track)
         else:
             logging.error(f"Failed to solo track {track_name} during retry")
             if self.progress:

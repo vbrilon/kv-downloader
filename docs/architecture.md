@@ -123,29 +123,25 @@ download manager. ~2× faster per track than the legacy path.
 
 ### Reliability: the fallback chain
 
-A direct-API failure on one track does not abort the song — it routes
-through the existing retry tiers in `karaoke_automator`:
+A direct-API failure on one track does not abort the song, and it is
+**not** retried via legacy Selenium (per-track legacy retries turned one
+bad session into many minutes of waiting; the user re-runs instead):
 
 ```
 direct-API attempt
-   │ MixGenTimeout / BasketUpdateError / MP3FetchError
+   │ MixGenTimeout / BasketUpdateError / MP3FetchError / wrong-track render
    ▼
-record failure → Tier 1 retry (legacy Selenium, same song)
-   │ still failing
+recorded as failed in stats; next track continues
+   │ N consecutive failures
    ▼
-Tier 2 retry (legacy Selenium, end of run)
-   │ still failing
-   ▼
-recorded as a permanent failure in stats; other tracks unaffected
+cascade abort: the song's remaining tracks are skipped
 ```
 
-Verified 2026-05-08: when the server itself couldn't render a Bass
-mix (transient, also reproduced on a fresh legacy run), direct-API
-failed clearly with `MixGenTimeout`, Tier 1 picked it up via legacy,
-Tier 1 *also* failed, Tier 2 *also* failed. The error path is correct;
-the underlying issue was server-side and not a direct-API regression.
-See `docs/baselines/2026-05-09-direct-api-baseline.md` for the run
-record.
+The Tier 1 (same song) and Tier 2 (end of run) legacy retries in
+`karaoke_automator` take legacy-path failures, plus any track counted as
+downloaded whose final `<track>.mp3` is missing from the song folder
+(`_queue_missing_track_files`, added 2026-12-19). A track still missing
+after Tier 2 is named in the failure summary (`_flag_missing_track_files`).
 
 `capture_session` failures (script structure changed, marker missing)
 short-circuit the entire song to legacy on the first track, since
@@ -154,9 +150,9 @@ without `template_params` direct-API can't run at all.
 ### Fallback: legacy Selenium (`download_manager.py`)
 
 Active when `--legacy-selenium-download` is passed, when
-`capture_session` raises, or when a per-track direct-API call fails
-(routed via the existing Tier 1 / Tier 2 retry tiers in
-`karaoke_automator`).
+`capture_session` raises, for the rest of a song after a basket.php 503,
+and for the rest of the run when Fastly blocks the HTTP calls (see
+CLAUDE.md § Core facts).
 
 `download_current_mix()` orchestrates four focused methods:
 - `_navigate_and_find_download_button()` — page navigation + button location
