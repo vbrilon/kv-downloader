@@ -29,18 +29,17 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
+from packages.authentication import LoginManager
 from packages.browser import ChromeManager
 from packages.browser.chrome_manager import ChromeManager as _CM
-from packages.authentication import LoginManager
-from packages.track_management import TrackManager
 from packages.configuration.selectors import (
     DOWNLOAD_BUTTON_SELECTORS,
     DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR,
 )
-
+from packages.track_management import TrackManager
 
 DEFAULT_SONG_URL = (
     "https://www.karaoke-version.com/custombackingtrack/"

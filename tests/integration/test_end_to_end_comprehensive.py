@@ -5,16 +5,16 @@ Tests complete automation workflow from login to download completion
 This is the critical test to run before/after refactoring
 """
 
+import logging
 import sys
 import time
-import logging
-import json
 from pathlib import Path
 
 # Add project root to Python path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from karaoke_automator import KaraokeVersionAutomator, setup_logging
+
 
 def test_end_to_end_automation():
     """Test complete automation workflow with real song"""
@@ -63,7 +63,7 @@ def test_end_to_end_automation():
         song_name = test_song['name']
         song_key = test_song.get('key', 0)
         
-        print(f"✅ Configuration loaded successfully")
+        print("✅ Configuration loaded successfully")
         print(f"   Song: {test_song.get('description', song_name)}")
         print(f"   Key adjustment: {song_key:+d} semitones")
         test_results['config_parsing'] = True
@@ -244,7 +244,7 @@ def test_end_to_end_automation():
             test_file = final_files[0]
             file_size = test_file.stat().st_size
             
-            print(f"✅ File verification successful")
+            print("✅ File verification successful")
             print(f"   File: {test_file.name}")
             print(f"   Size: {file_size:,} bytes ({file_size/1024/1024:.1f} MB)")
             print(f"   Location: {test_file.parent}")

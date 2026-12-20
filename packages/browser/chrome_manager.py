@@ -1,15 +1,21 @@
 """Chrome browser management for karaoke automation"""
 
-import os
 import logging
+import os
 from pathlib import Path
+
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
-from ..configuration.config import WEBDRIVER_DEFAULT_TIMEOUT, DOWNLOAD_COMPLETION_TIMEOUT, DOWNLOAD_CHECK_INTERVAL
-from ..utils.performance_profiler import profile_timing, profile_selenium
 from webdriver_manager.chrome import ChromeDriverManager
+
+from ..configuration.config import (
+    DOWNLOAD_CHECK_INTERVAL,
+    DOWNLOAD_COMPLETION_TIMEOUT,
+    WEBDRIVER_DEFAULT_TIMEOUT,
+)
+from ..utils.performance_profiler import profile_timing
 
 try:
     from packages.configuration import DOWNLOAD_FOLDER
@@ -181,7 +187,6 @@ class ChromeManager:
             return
             
         import time
-        import glob
         from pathlib import Path
         
         logging.info("🔍 Checking for active downloads before closing browser...")

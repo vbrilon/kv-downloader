@@ -5,13 +5,12 @@ This test demonstrates proper mock usage patterns and validates
 the test utilities work as expected.
 """
 
-import unittest
-import tempfile
 import os
+import unittest
 from unittest.mock import Mock, patch
 
 # Import our standardized utilities
-from tests.test_utilities import MockFactory, TestHelpers, YAMLTestData, AssertionHelpers
+from tests.test_utilities import AssertionHelpers, MockFactory, TestHelpers, YAMLTestData
 
 
 class TestMockStandards(unittest.TestCase):

@@ -1,29 +1,28 @@
 """Login management for Karaoke-Version.com authentication"""
 
-import time
 import logging
 import pickle
+import time
 from pathlib import Path
+
+from selenium.common.exceptions import (
+    ElementClickInterceptedException,
+    ElementNotInteractableException,
+    NoSuchElementException,
+    TimeoutException,
+)
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import (
-    TimeoutException, 
-    NoSuchElementException, 
-    ElementNotInteractableException,
-    ElementClickInterceptedException,
-    WebDriverException,
-    StaleElementReferenceException
-)
 
 try:
-    from packages.configuration import USERNAME, PASSWORD
+    from packages.configuration import PASSWORD, USERNAME
 except ImportError:
     # Fallback for when config is not available during testing
     USERNAME = None
     PASSWORD = None
 
-from packages.utils import selenium_safe, validation_safe, profile_timing, profile_selenium
 from packages.configuration.config import SESSION_MAX_AGE_SECONDS
+from packages.utils import profile_timing, selenium_safe, validation_safe
 
 
 class LoginManager:

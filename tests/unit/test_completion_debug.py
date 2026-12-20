@@ -3,15 +3,16 @@
 Test completion detection logic
 """
 
-import tempfile
-from pathlib import Path
-import time
-
 # Add project root to path
 import sys
+import tempfile
+import time
+from pathlib import Path
+
 project_root = Path(__file__).parent.parent.parent
 sys.path.append(str(project_root))
 from packages.file_operations import FileManager
+
 
 def test_completion_detection():
     """Test completion detection with actual filenames"""

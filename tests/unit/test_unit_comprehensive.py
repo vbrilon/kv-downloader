@@ -4,20 +4,21 @@ Comprehensive Unit Tests for Karaoke Automation System
 Tests individual components without requiring live site access
 """
 
-import unittest
+import os
 import sys
 import tempfile
-import os
+import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch, call
+from unittest.mock import Mock, patch
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
+from karaoke_automator import KaraokeVersionAutomator
 from packages.authentication import LoginManager
-from packages.track_management import TrackManager
 from packages.download_management import DownloadManager
 from packages.file_operations import FileManager
-from karaoke_automator import KaraokeVersionAutomator
+from packages.track_management import TrackManager
+
 
 class TestLoginManager(unittest.TestCase):
     """Unit tests for login functionality"""
@@ -451,7 +452,7 @@ if __name__ == '__main__':
     
     # Print summary
     print(f"\n{'='*60}")
-    print(f"COMPREHENSIVE UNIT TEST RESULTS")
+    print("COMPREHENSIVE UNIT TEST RESULTS")
     print(f"{'='*60}")
     print(f"Tests run: {result.testsRun}")
     print(f"Failures: {len(result.failures)}")
@@ -459,12 +460,12 @@ if __name__ == '__main__':
     print(f"Success rate: {((result.testsRun - len(result.failures) - len(result.errors)) / result.testsRun * 100):.1f}%")
     
     if result.failures:
-        print(f"\nFailures:")
+        print("\nFailures:")
         for test, traceback in result.failures:
             print(f"  - {test}: {traceback.split(chr(10))[-2]}")
     
     if result.errors:
-        print(f"\nErrors:")
+        print("\nErrors:")
         for test, traceback in result.errors:
             print(f"  - {test}: {traceback.split(chr(10))[-2]}")
     

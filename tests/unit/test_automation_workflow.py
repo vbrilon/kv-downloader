@@ -5,10 +5,8 @@ These tests cover the 12 helper methods that were extracted from the run_automat
 to improve code maintainability and testability.
 """
 
-import pytest
-import logging
-from unittest.mock import Mock, patch, call
-from tests.mock_standards import MockPatterns
+from unittest.mock import Mock, call, patch
+
 from packages.configuration.config import BETWEEN_TRACKS_PAUSE
 
 
@@ -24,8 +22,7 @@ class TestKaraokeVersionAutomatorWorkflow:
              patch('karaoke_automator.ProgressTracker'), \
              patch('karaoke_automator.StatsReporter'), \
              patch('karaoke_automator.FileManager'), \
-             patch('karaoke_automator.TrackManager'), \
-             patch('karaoke_automator.DownloadManager'):
+             patch('karaoke_automator.TrackManager'):
             
             from karaoke_automator import KaraokeVersionAutomator
             self.automator = KaraokeVersionAutomator()

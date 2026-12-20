@@ -1,34 +1,39 @@
 """Track management for karaoke automation - discovery, isolation, and mixer controls"""
 
-import time
 import logging
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
+import time
+
 from selenium.common.exceptions import (
-    NoSuchElementException,
     ElementClickInterceptedException,
     InvalidSessionIdException,
+    NoSuchElementException,
     NoSuchWindowException,
     TimeoutException,
 )
-from ..utils import js_click_with_scroll, profile_timing, profile_selenium, is_solo_button_active
-from ..utils.bot_challenge import (
-    BotChallengeError,
-    HEADLESS_INSTRUCTIONS,
-    is_challenge_page,
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+from ..configuration.config import (
+    SOLO_ACTIVATION_DELAY_COMPLEX,
+    SOLO_ACTIVATION_DELAY_SIMPLE,
+    SOLO_BUTTON_MAX_RETRIES,
+    WEBDRIVER_BRIEF_TIMEOUT,
+    WEBDRIVER_DEFAULT_TIMEOUT,
+    WEBDRIVER_MICRO_TIMEOUT,
+    WEBDRIVER_SHORT_TIMEOUT,
 )
-from ..configuration import SOLO_ACTIVATION_DELAY
 from ..configuration.selectors import (
-    TRACK_ELEMENT_SELECTOR,
     SOLO_BUTTON_SELECTORS,
     TRACK_CAPTION_SELECTOR,
+    TRACK_ELEMENT_SELECTOR,
 )
-from ..configuration.config import (WEBDRIVER_DEFAULT_TIMEOUT, WEBDRIVER_SHORT_TIMEOUT,
-                                    WEBDRIVER_BRIEF_TIMEOUT, WEBDRIVER_MICRO_TIMEOUT,
-                                    TRACK_INTERACTION_DELAY, SOLO_BUTTON_MAX_RETRIES,
-                                    SOLO_ACTIVATION_MAX_WAIT, SOLO_CHECK_INTERVAL,
-                                    SOLO_ACTIVATION_DELAY_SIMPLE, SOLO_ACTIVATION_DELAY_COMPLEX)
+from ..utils import is_solo_button_active, js_click_with_scroll, profile_timing
+from ..utils.bot_challenge import (
+    HEADLESS_INSTRUCTIONS,
+    BotChallengeError,
+    is_challenge_page,
+)
 
 
 def _build_indexed_track_selector(track_element_selector, track_index):
@@ -117,7 +122,7 @@ class TrackManager:
             return []
         
         logging.info("Discovering available tracks...")
-        logging.debug(f"Searching for track elements with CSS selector: .track")
+        logging.debug("Searching for track elements with CSS selector: .track")
         
         track_elements = self.driver.find_elements(By.CSS_SELECTOR, TRACK_ELEMENT_SELECTOR)
         logging.debug(f"Found {len(track_elements)} track elements on page")
@@ -396,7 +401,7 @@ class TrackManager:
         final_classes = solo_button.get_attribute('class') or ''
         logging.error(f"❌ Solo failed for {track_name} after all retry attempts")
         logging.error(f"   Final button classes: '{final_classes}'")
-        logging.error(f"   Track may have timing issues or site-specific problems")
+        logging.error("   Track may have timing issues or site-specific problems")
         return False
     
     @profile_timing("_finalize_solo_activation", "track_management", "method")

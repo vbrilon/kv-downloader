@@ -6,12 +6,14 @@ across the track management and download management modules.
 """
 
 import logging
-from selenium.webdriver.remote.webelement import WebElement
-from ..configuration.config import CLICK_HANDLER_DELAY, WEBDRIVER_BRIEF_TIMEOUT
+
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.remote.webdriver import WebDriver
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.remote.webelement import WebElement
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import ElementClickInterceptedException, TimeoutException
+from selenium.webdriver.support.ui import WebDriverWait
+
+from ..configuration.config import WEBDRIVER_BRIEF_TIMEOUT
 
 
 def safe_click(driver: WebDriver, element: WebElement, element_description: str = "element") -> bool:

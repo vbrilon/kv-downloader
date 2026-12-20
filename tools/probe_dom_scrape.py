@@ -25,16 +25,14 @@ Output: logs/probe_dom_scrape.log + console with a verdict per param.
 import argparse
 import json
 import logging
-import re
 import sys
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from packages.browser import ChromeManager
 from packages.authentication import LoginManager
+from packages.browser import ChromeManager
 from packages.track_management import TrackManager
 
 DEFAULT_SONG_URL = (

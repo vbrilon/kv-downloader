@@ -3,13 +3,14 @@
 Test the solo button functionality
 """
 
-import time
 import sys
+import time
 from pathlib import Path
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
 from karaoke_automator import KaraokeVersionAutomator
+
 
 def test_solo_functionality():
     """Test solo button functionality for track isolation"""

@@ -16,17 +16,16 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from unittest.mock import Mock, patch
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 # Add project root to path for imports
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from packages.file_operations.file_manager import FileManager
 from packages.di.adapters import FileManagerAdapter
-from packages.di.container import DIContainer
 from packages.di.factory import create_container_with_dependencies
+from packages.file_operations.file_manager import FileManager
 
 
 class TestDownloadDetectionRegression(TestCase):

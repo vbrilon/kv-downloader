@@ -54,8 +54,9 @@ class TestFinalizeSoloActivationNoEndBuffer(unittest.TestCase):
     """
 
     def test_no_post_detection_sleep_when_audio_ready(self):
-        from packages.track_management.track_manager import TrackManager
         from unittest.mock import MagicMock
+
+        from packages.track_management.track_manager import TrackManager
 
         tm = MagicMock(spec=TrackManager)
         tm._wait_for_audio_server_sync = MagicMock(return_value=True)
@@ -70,8 +71,9 @@ class TestFinalizeSoloActivationNoEndBuffer(unittest.TestCase):
     def test_fallback_sleep_remains_when_audio_not_ready(self):
         """The fallback safety buffer is the only protection when audio sync
         could not be confirmed. It must stay."""
-        from packages.track_management.track_manager import TrackManager
         from unittest.mock import MagicMock
+
+        from packages.track_management.track_manager import TrackManager
 
         tm = MagicMock(spec=TrackManager)
         tm._wait_for_audio_server_sync = MagicMock(return_value=False)

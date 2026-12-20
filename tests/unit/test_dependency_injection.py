@@ -8,25 +8,31 @@ regressions in the core architectural dependency injection system.
 
 import sys
 from pathlib import Path
-from unittest.mock import Mock, patch, MagicMock
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 # Add project root to path for imports
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from packages.di.container import DIContainer
-from packages.di.factory import create_container_with_dependencies, create_download_manager_factory
-from packages.di.interfaces import IProgressTracker, IFileManager, IChromeManager, IStatsReporter, IConfig
 from packages.di.adapters import (
-    ProgressTrackerAdapter,
-    FileManagerAdapter, 
     ChromeManagerAdapter,
-    StatsReporterAdapter,
+    FileManagerAdapter,
     NullProgressTracker,
-    NullStatsReporter
+    NullStatsReporter,
+    ProgressTrackerAdapter,
+    StatsReporterAdapter,
 )
 from packages.di.config_impl import Config
+from packages.di.container import DIContainer
+from packages.di.factory import create_container_with_dependencies, create_download_manager_factory
+from packages.di.interfaces import (
+    IChromeManager,
+    IConfig,
+    IFileManager,
+    IProgressTracker,
+    IStatsReporter,
+)
 
 
 class TestDIContainer(TestCase):

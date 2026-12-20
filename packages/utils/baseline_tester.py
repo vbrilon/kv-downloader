@@ -3,16 +3,16 @@ Performance Baseline Testing System
 A/B configuration testing to isolate performance regression sources
 """
 
-import logging
 import json
+import logging
 import time
-from pathlib import Path
-from datetime import datetime
-from typing import Dict, List, Any, Optional
-from dataclasses import dataclass, asdict
 from contextlib import contextmanager
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Dict, List
 
-from ..utils import get_profiler
+from .performance_profiler import get_profiler
 
 
 @dataclass
@@ -135,7 +135,7 @@ class PerformanceBaselineTester:
             # Restore original configuration
             self._restore_original_configuration()
             self.current_baseline = None
-            logging.info(f"✅ Restored original configuration")
+            logging.info("✅ Restored original configuration")
     
     def _apply_baseline_configuration(self, baseline: ConfigurationBaseline):
         """Apply a baseline configuration by modifying the config module"""
@@ -212,8 +212,8 @@ class PerformanceBaselineTester:
         
         with self.baseline_configuration(baseline_name) as config:
             # Import and run automator with current baseline
-            import sys
             import os
+            import sys
             sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
             from karaoke_automator import KaraokeVersionAutomator
             
@@ -414,7 +414,7 @@ class PerformanceBaselineTester:
             
             if duration1 > 0:
                 speed_ratio = duration2 / duration1
-                report_lines.append(f"\n📈 PERFORMANCE DIFFERENTIAL")
+                report_lines.append("\n📈 PERFORMANCE DIFFERENTIAL")
                 report_lines.append("-" * 40)
                 report_lines.append(f"{baseline2} vs {baseline1}: {speed_ratio:.2f}x speed")
                 
@@ -449,15 +449,15 @@ class PerformanceBaselineTester:
             
             # Solo activation analysis
             if (fast_config.solo_activation_delay_simple < slow_config.solo_activation_delay_simple):
-                recommendations.append(f"\n🎵 SOLO ACTIVATION OPTIMIZATION:")
+                recommendations.append("\n🎵 SOLO ACTIVATION OPTIMIZATION:")
                 recommendations.append(f"  Reduce solo delays from {slow_config.solo_activation_delay_simple}s to {fast_config.solo_activation_delay_simple}s")
-                recommendations.append(f"  Potential impact: Major performance improvement for track isolation")
+                recommendations.append("  Potential impact: Major performance improvement for track isolation")
             
             # Download monitoring analysis  
             if (fast_config.download_monitoring_initial_wait < slow_config.download_monitoring_initial_wait):
-                recommendations.append(f"\n💾 DOWNLOAD MONITORING OPTIMIZATION:")
+                recommendations.append("\n💾 DOWNLOAD MONITORING OPTIMIZATION:")
                 recommendations.append(f"  Reduce initial wait from {slow_config.download_monitoring_initial_wait}s to {fast_config.download_monitoring_initial_wait}s")
-                recommendations.append(f"  Potential impact: Faster download detection and processing")
+                recommendations.append("  Potential impact: Faster download detection and processing")
         
         return "\n".join(recommendations)
 

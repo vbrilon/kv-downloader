@@ -6,31 +6,29 @@ Tests all error handling decorators and the ErrorContext context manager
 to prevent regressions in error handling logic across the codebase.
 """
 
-import sys
-import time
 import logging
-import tempfile
+import sys
 from pathlib import Path
-from unittest.mock import Mock, patch, call
 from unittest import TestCase
+from unittest.mock import Mock, call, patch
 
 # Add project root to path for imports
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
+from selenium.common.exceptions import (
+    ElementClickInterceptedException,
+    NoSuchElementException,
+    TimeoutException,
+    WebDriverException,
+)
+
 from packages.utils.error_handling import (
-    selenium_safe,
-    validation_safe, 
+    ErrorContext,
     file_operation_safe,
     retry_on_failure,
-    ErrorContext
-)
-from selenium.common.exceptions import (
-    TimeoutException,
-    NoSuchElementException,
-    ElementNotInteractableException,
-    ElementClickInterceptedException,
-    WebDriverException
+    selenium_safe,
+    validation_safe,
 )
 
 

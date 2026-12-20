@@ -4,13 +4,14 @@ Test bass track isolation on "The Middle" by Jimmy Eat World
 This test will login, find the bass track, and solo it for download preparation
 """
 
-import time
 import sys
+import time
 from pathlib import Path
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent))
 from karaoke_automator import KaraokeVersionAutomator
+
 
 def test_bass_isolation():
     """Test bass track isolation on The Middle by Jimmy Eat World"""

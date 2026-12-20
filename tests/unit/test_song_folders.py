@@ -4,9 +4,9 @@ Test song-specific folder creation and organization
 Validates that downloads are organized into song-specific folders
 """
 
-import time
-import sys
 import os
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -164,7 +164,7 @@ def test_song_folder_creation():
         base_download_folder = Path(DOWNLOAD_FOLDER)
         song_folders = [f for f in base_download_folder.iterdir() if f.is_dir()]
 
-        print(f"\n📊 Song folder creation results:")
+        print("\n📊 Song folder creation results:")
         print(f"Base download folder: {base_download_folder}")
         print(f"Created folders: {len(song_folders)}")
         for folder in song_folders:
@@ -254,7 +254,7 @@ def test_folder_cleanup_integration():
         remaining = [f.name for f in created_files if f.exists()]
         removed = [f.name for f in created_files if not f.exists()]
 
-        print(f"📊 Cleanup results in song folder:")
+        print("📊 Cleanup results in song folder:")
         print(f"  Files before:    {len(created_files)}")
         print(f"  Files removed:   {len(removed)} ({removed})")
         print(f"  Files remaining: {len(remaining)} ({remaining})")
@@ -323,8 +323,8 @@ def test_apostrophe_titlecase_in_generated_names():
 def test_cleanup_partial_downloads_removes_only_crdownload(tmp_path, monkeypatch):
     """cleanup_partial_downloads must wipe .crdownload files but leave .mp3
     files intact (so re-runs can skip already-completed tracks)."""
-    from packages.file_operations.file_manager import FileManager
     import packages.configuration.config as cfg
+    from packages.file_operations.file_manager import FileManager
 
     monkeypatch.setattr(cfg, 'DOWNLOAD_FOLDER', str(tmp_path))
 
@@ -343,8 +343,8 @@ def test_cleanup_partial_downloads_removes_only_crdownload(tmp_path, monkeypatch
 
 def test_cleanup_partial_downloads_handles_missing_folder(tmp_path, monkeypatch):
     """Not an error if the song folder doesn't exist yet."""
-    from packages.file_operations.file_manager import FileManager
     import packages.configuration.config as cfg
+    from packages.file_operations.file_manager import FileManager
 
     monkeypatch.setattr(cfg, 'DOWNLOAD_FOLDER', str(tmp_path))
     # Should not raise

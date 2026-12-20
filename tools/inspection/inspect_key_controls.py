@@ -4,9 +4,9 @@ Key Controls Inspector - Focused search for key adjustment elements
 """
 
 import time
-import logging
-from pathlib import Path
+
 from karaoke_automator import KaraokeVersionAutomator, setup_logging
+
 
 def inspect_key_controls():
     """Focused inspection of key/pitch adjustment controls"""

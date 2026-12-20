@@ -7,20 +7,21 @@ logout fallbacks, form field discovery, and cookie management to prevent
 regressions in the critical authentication system.
 """
 
-import sys
 import pickle
+import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import Mock, patch, call, MagicMock
 from unittest import TestCase
+from unittest.mock import Mock, call, patch
 
 # Add project root to path for imports
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from packages.authentication.login_manager import LoginManager
+from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+
+from packages.authentication.login_manager import LoginManager
 
 
 class TestLoginManagerInitialization(TestCase):

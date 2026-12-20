@@ -5,12 +5,12 @@ This module provides centralized YAML handling for tests to eliminate
 duplicate YAML parsing logic across multiple test files.
 """
 
-import yaml
-import tempfile
 import os
-from typing import Dict, List, Any, Optional
+import tempfile
+from typing import Any, Dict, List
 from unittest.mock import mock_open, patch
-from pathlib import Path
+
+import yaml
 
 
 class YAMLTestHelper:

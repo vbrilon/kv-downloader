@@ -5,13 +5,14 @@ This module provides centralized fixtures to reduce duplication across
 test files and standardize common test setup patterns.
 """
 
-import pytest
-import tempfile
 import sys
-from pathlib import Path
-from unittest.mock import Mock, MagicMock, patch, mock_open
-import yaml
+import tempfile
 import time
+from pathlib import Path
+from unittest.mock import Mock, mock_open, patch
+
+import pytest
+import yaml
 
 # Add project root to Python path for imports
 project_root = Path(__file__).parent.parent

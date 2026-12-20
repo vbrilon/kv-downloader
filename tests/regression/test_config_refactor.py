@@ -5,7 +5,6 @@ Verify the new ConfigurationManager works correctly
 """
 
 import sys
-import json
 from pathlib import Path
 
 import pytest

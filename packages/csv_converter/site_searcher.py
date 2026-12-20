@@ -4,13 +4,13 @@ import logging
 import string
 import time
 import urllib.parse
-from typing import List, Dict, Optional
 from dataclasses import dataclass
+from typing import Dict, List
 
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException, NoSuchElementException
+from selenium.webdriver.support.ui import WebDriverWait
 
 from packages.browser import ChromeManager
 

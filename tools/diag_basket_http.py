@@ -17,11 +17,11 @@ sys.path.insert(0, str(ROOT))
 
 from selenium.webdriver.common.by import By
 
+from packages.authentication import LoginManager
 from packages.browser import ChromeManager
 from packages.browser.chrome_manager import ChromeManager as _CM
-from packages.authentication import LoginManager
-from packages.track_management import TrackManager
 from packages.configuration.selectors import DOWNLOAD_BUTTON_SELECTORS
+from packages.track_management import TrackManager
 
 SONG_URL = ("https://www.karaoke-version.com/custombackingtrack/"
             "bryan-adams/18-til-i-die.html")

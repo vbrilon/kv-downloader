@@ -1,12 +1,10 @@
 """Download management for karaoke automation - orchestration, monitoring, and completion"""
 
-import time
 import logging
 import string
 import threading
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
+import time
+
 from selenium.common.exceptions import (
     InvalidSessionIdException,
     NoSuchElementException,
@@ -14,14 +12,28 @@ from selenium.common.exceptions import (
     TimeoutException,
     WebDriverException,
 )
-from ..utils import js_click_with_scroll, profile_timing, profile_selenium, is_solo_button_active, ACTIVE_SOLO_CLASS_TOKENS
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+from ..configuration.config import (
+    DOWNLOAD_CHECK_INTERVAL,
+    DOWNLOAD_MAX_WAIT,
+    LOG_INTERVAL_SECONDS,
+    PROGRESS_UPDATE_LOG_INTERVAL,
+    RETRY_VERIFICATION_DELAY,
+    TRACK_MATCH_MIN_RATIO,
+    WEBDRIVER_DEFAULT_TIMEOUT,
+    WEBDRIVER_SHORT_TIMEOUT,
+)
 from ..configuration.selectors import DOWNLOAD_BUTTON_SELECTORS
-from ..di.interfaces import IProgressTracker, IFileManager, IChromeManager, IStatsReporter
-from ..configuration.config import (WEBDRIVER_DEFAULT_TIMEOUT, WEBDRIVER_SHORT_TIMEOUT, 
-                                    WEBDRIVER_BRIEF_TIMEOUT, DOWNLOAD_MAX_WAIT, 
-                                    DOWNLOAD_CHECK_INTERVAL, TRACK_SELECTION_MAX_RETRIES, 
-                                    RETRY_VERIFICATION_DELAY, LOG_INTERVAL_SECONDS, 
-                                    PROGRESS_UPDATE_LOG_INTERVAL, TRACK_MATCH_MIN_RATIO)
+from ..di.interfaces import IChromeManager, IFileManager, IProgressTracker, IStatsReporter
+from ..utils import (
+    ACTIVE_SOLO_CLASS_TOKENS,
+    is_solo_button_active,
+    js_click_with_scroll,
+    profile_timing,
+)
 
 
 class DownloadManager:
@@ -103,7 +115,7 @@ class DownloadManager:
             logging.info(f"✅ Updated Chrome download path to: {song_path}")
         except Exception as e:
             logging.warning(f"⚠️ Could not update Chrome download path: {e}")
-            logging.info(f"💡 Files may download to default location and will be moved automatically")
+            logging.info("💡 Files may download to default location and will be moved automatically")
         
         # Store song path for backup file moving
         self.song_path = song_path
@@ -504,8 +516,8 @@ class DownloadManager:
         Returns True if readiness detected, False on timeout.
         """
         from ..configuration.selectors import (
-            DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR,
             DOWNLOAD_MODAL_CONTENT_SELECTOR,
+            DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR,
         )
 
         primary_pattern = "you can also click on the link below to manually begin your download:"

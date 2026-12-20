@@ -19,13 +19,12 @@ AND led-zeppelin/good-times-bad-times):
 import pytest
 
 from packages.download_management.direct_api.trackslevels import (
+    InvalidPositionError,
+    InvalidTemplateError,
     MixerTrack,
     build_trackslevels,
     parse_segments,
-    InvalidTemplateError,
-    InvalidPositionError,
 )
-
 
 # Real captured trackslevels from led-zeppelin/good-times-bad-times.
 # Used here to test parse_segments against a real-world string.

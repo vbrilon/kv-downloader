@@ -1,11 +1,7 @@
 """Unit tests for StatsReporter functionality"""
 
 import unittest
-from unittest.mock import Mock, patch, mock_open
-import time
-import json
-import tempfile
-import os
+from unittest.mock import mock_open, patch
 
 from packages.progress.stats_reporter import StatsReporter
 

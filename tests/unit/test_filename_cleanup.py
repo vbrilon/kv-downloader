@@ -4,16 +4,16 @@ Test filename cleanup functionality
 Validates removal of "_Custom_Backing_Track" and similar suffixes
 """
 
-import time
 import sys
 import tempfile
-from pathlib import Path
+import time
 import unittest
+from pathlib import Path
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent.parent))
 from packages.file_operations import FileManager
-from packages.track_management import TrackManager
+
 
 class TestFilenameCleanup(unittest.TestCase):
     """Test filename cleanup functionality"""

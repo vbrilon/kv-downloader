@@ -14,19 +14,19 @@ are processed correctly in both headless and visible browser modes.
 
 import sys
 import tempfile
-import time
 import threading
+import time
 from pathlib import Path
-from unittest.mock import Mock, patch
 from unittest import TestCase
+from unittest.mock import Mock
 
 # Add project root to path for imports
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from packages.file_operations.file_manager import FileManager
 from packages.di.adapters import FileManagerAdapter
 from packages.download_management.download_manager import DownloadManager
+from packages.file_operations.file_manager import FileManager
 
 
 class TestStuckProcessingRegression(TestCase):
@@ -101,7 +101,7 @@ class TestStuckProcessingRegression(TestCase):
         self.assertGreater(len(completed_files), 0, 
             "check_for_completed_downloads should find the existing file")
         
-        print(f"✅ FIX VALIDATED: completion monitoring now works correctly")
+        print("✅ FIX VALIDATED: completion monitoring now works correctly")
         print(f"   - Existing file: {downloaded_file.name}")
         print(f"   - Found for processing: {len(new_files)} files")
         print(f"   - Total processable: {len(completed_files)} files")
@@ -157,7 +157,7 @@ class TestStuckProcessingRegression(TestCase):
             "Should find file quickly, not timeout")
         
         print(f"✅ FIX VALIDATED: Completion monitoring finds file in {elapsed_time:.1f}s")
-        print(f"   No longer hangs indefinitely - system works correctly")
+        print("   No longer hangs indefinitely - system works correctly")
     
     def test_fix_should_process_existing_files(self):
         """Test what the fix should do - process existing files even if not 'new'"""
@@ -180,7 +180,7 @@ class TestStuckProcessingRegression(TestCase):
             self.assertNotEqual(cleaned_path.name, original_path.name,
                 "Fix should be able to clean existing file names")
             
-            print(f"✅ FIX VALIDATION: Can process existing files")
+            print("✅ FIX VALIDATION: Can process existing files")
             print(f"   - Found: {len(completed_files)} completed files")
             print(f"   - Cleaned: {original_path.name} → {cleaned_path.name}")
     
@@ -233,7 +233,7 @@ class TestStuckProcessingRegression(TestCase):
         self.assertEqual(found_files_with_clean[0].name, self.downloaded_filename,
             "Should only find the file that needs processing")
         
-        print(f"✅ FIX VALIDATION: Correctly handles existing vs processed files")
+        print("✅ FIX VALIDATION: Correctly handles existing vs processed files")
         print(f"   - Unprocessed file found: {found_files_with_clean[0].name}")
         print(f"   - Clean file ignored: {clean_filename}")
     
@@ -286,9 +286,9 @@ class TestStuckProcessingRegression(TestCase):
         self.assertGreater(len(headless_new_files), 0, "Headless mode should work after fix")
         
         if len(headless_new_files) > 0:
-            print(f"\n🎯 CONCLUSION: ✅ FIX SUCCESSFUL - Both modes work correctly!")
+            print("\n🎯 CONCLUSION: ✅ FIX SUCCESSFUL - Both modes work correctly!")
         else:
-            print(f"\n🎯 CONCLUSION: ❌ Headless mode still gets stuck")
+            print("\n🎯 CONCLUSION: ❌ Headless mode still gets stuck")
 
 
 if __name__ == "__main__":

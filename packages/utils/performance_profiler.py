@@ -3,15 +3,15 @@ Performance Profiling System for Karaoke Automation
 Provides multi-tier timing analysis with detailed logging
 """
 
-import time
-import logging
 import json
+import logging
 import os
 import threading
-from pathlib import Path
-from functools import wraps
+import time
 from datetime import datetime
-from typing import Dict, List, Optional, Any
+from functools import wraps
+from pathlib import Path
+from typing import Dict, Optional
 
 try:
     import psutil

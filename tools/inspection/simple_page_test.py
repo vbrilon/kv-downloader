@@ -4,10 +4,11 @@ Simple test script to inspect page structure
 Uses the main automation class for consistent browser setup
 """
 
-import time
 import logging
 import sys
+import time
 from pathlib import Path
+
 from selenium.webdriver.common.by import By
 
 # Add parent directory to path
