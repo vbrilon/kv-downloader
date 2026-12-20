@@ -55,7 +55,7 @@ class TestProgressTracker(unittest.TestCase):
 
     def test_start_song_starts_display_thread(self):
         """Test that start_song starts the display thread"""
-        with patch.object(self.progress_tracker, '_display_loop') as mock_display:
+        with patch.object(self.progress_tracker, '_display_loop'):
             self.progress_tracker.start_song("Test Song", self.sample_tracks)
             
             # Verify display thread was started
