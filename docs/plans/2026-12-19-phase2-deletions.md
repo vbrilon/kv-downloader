@@ -135,7 +135,8 @@ One branch (`feature/phase2-deletions`), one PR. Commits, in order:
 - `docs/architecture.md`:
   - delete the whole "## Performance profiling" section, from its heading
     through the `---` rule that follows it (69-85), so only one rule
-    remains;
+    remains. Its last sentence ("see `docs/baselines/`", 83) goes too,
+    on purpose: line 9 already points there;
   - delete the `logs/performance/*.log` table row (195);
   - change line 28 (`utils/ # Logging, error handling, performance
     profiling`) to drop "performance profiling".
@@ -250,7 +251,14 @@ reference.
       parameter.
     - Delete the tests elsewhere in `test_authentication.py` and
       `test_session_persistence.py` whose subject is `load_session` or
-      `is_session_valid`.
+      `is_session_valid`. That includes
+      `test_session_persistence.py::test_session_persistence_logic`: it
+      checks the save→valid→expired round trip, which no longer exists,
+      so `save_session` (a knock-on item) loses its test along with it.
+    - `test_authentication.py::test_complete_login_logout_cycle`
+      (≈561-565): remove the
+      `with patch.object(self.manager, 'load_session', …):` wrapper and
+      dedent its body.
     - `conftest.py:373`: drop the `load_session` mock attribute.
 - **`config_manager.py` and `karaoke_automator.py`:**
   - In `config_manager.py`, delete the module-level `load_songs_config`,
@@ -284,16 +292,33 @@ reference.
     (`interfaces.py:41`). Callers of the adapter method exist only in
     tests.
   - Test dispositions:
-    - `test_stuck_processing_regression.py` (≈61-102, 162-170) and
-      `test_download_detection_regression.py` (≈109-141): these test live
-      `_find_new_completed_files`. Keep them, and drop only the
-      `check_for_completed_downloads` call, its assertion, and the
-      method-name list entry (≈141).
-    - Delete the tests whose subject is either removed method:
-      `test_completion_debug.py`, `test_download_cleanup.py`, the
-      `test_song_folders.py` test around 211-252 (marked `live`, so the
-      deselected count drops), `test_unit_comprehensive.py:138-181`, and
-      the matching tests in `test_dependency_injection.py`.
+    - `test_stuck_processing_regression.py::test_completion_monitoring_timeout_detection`
+      (≈61-102): it tests live `_find_new_completed_files`. Drop only
+      the `check_for_completed_downloads` call and its assertion
+      (≈99-102).
+    - Delete `test_stuck_processing_regression.py::test_fix_should_process_existing_files`
+      (≈162-185): its whole body depends on the removed method's result.
+    - `test_download_detection_regression.py::test_file_processing_pipeline`:
+      this tests `wait_for_download_to_start` and
+      `clean_downloaded_filename`. Drop the "Step 3" comment, call and
+      assertion (≈122-124); nothing later uses `completed_files`. Also
+      drop the `'check_for_completed_downloads'` entry in the
+      method-name list (≈141).
+    - Delete only these tests, whose subject is a removed method:
+      - `test_completion_debug.py::test_completion_detection` (17). The
+        four `test_monitor_progress_*` tests in that file stay.
+      - `test_download_cleanup.py::test_download_cleanup` (33) and
+        `::test_cleanup_patterns` (100).
+        `test_wait_for_download_readiness_uses_modal_text_not_page_source`
+        (167) stays.
+      - The `test_song_folders.py` test around 211-252. It is marked
+        `live`, so the deselected count drops.
+      - `test_unit_comprehensive.py:138-181`.
+      Trim each file's `__main__` runner of the deleted names.
+    - `test_dependency_injection.py`: remove the
+      `check_for_completed_downloads` stub method (≈485) inside the kept
+      `test_file_manager_interface_abstract_methods`. No test there is
+      deleted.
 - **`click_handlers.py`:** `safe_click_with_scroll`, its
   `utils/__init__.py` re-export and its tests in `test_click_handlers.py`.
   Its now-unused imports go; `WEBDRIVER_BRIEF_TIMEOUT` itself stays (it
@@ -306,8 +331,12 @@ reference.
   `YAMLWriter.from_match_results`. They have no tests.
 - **Session docs:** these describe `load_session` restoring a pickle with
   a 24-hour expiry, which never ran in production.
-  - `README.md:209-211`: rewrite the bullets to say the login persists
-    through Chrome's profile in `chrome_profile/`.
+  - `README.md` § "Session Persistence" (≈204-222, the intro sentence at
+    ≈205 and the bullets at ≈207-210 included): rewrite it in one
+    pass so it says the login persists through Chrome's profile in
+    `chrome_profile/`. It may still say `.cache/session_data.pkl` is
+    written, because `save_session` is kept, but not that it is read or
+    expires.
   - `docs/architecture.md:183`: delete the "Session cache … 24-hour
     expiry" bullet.
 
