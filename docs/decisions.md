@@ -26,3 +26,23 @@ Context: `docs/plans/2026-12-19-REVIEW_PLAN.md`. Approved by the user.
    real folder or, with the user's OK, a throwaway folder inside `~/Dropbox`. Why: moving a folder out
    of a synced Dropbox folder deletes it in the cloud, and the recipe's
    file-count check can't tell wrong audio from right.
+
+## 2026-12-19: Phase 2 dead-code inventory outcome
+
+Context: [`docs/investigations/2026-12-19-dead-code-inventory.md`](investigations/2026-12-19-dead-code-inventory.md)
+(review plan Phase 2). The user approved every recommendation as written.
+
+1. **Delete the baseline/A-B modes** (`--baseline-test`, `--ab-test`,
+   `--list-baselines`, `baseline_tester.py`). Why: unused, and they cannot
+   vary config (inventory § 1).
+2. **Delete `--profile`, `performance_profiler.py` and `@profile_timing`.**
+   Why: unused since 2026-05-08; Phase 5 measures from log lines.
+3. **`tools/`: keep 3, archive 11, delete 3** as listed in inventory § 2.
+   `probe_script_source.py` is archived, not fixed.
+4. **Delete the unreferenced functions and constants** in inventory § 3,
+   with their tests, including `clear_song_folder` and the
+   `clear_existing`/`cleanup_existing` parameters.
+5. **Hand on:** `final_cleanup_pass` to Phase 3 concern 3 (default delete
+   if that review agrees); `packages/di/` removal to Phase 4.
+6. All approved deletions and archives ship as one plan and one PR through
+   both review gates, with `--help` exiting 0 and a live smoke run.
