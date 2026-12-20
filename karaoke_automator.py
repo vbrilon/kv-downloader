@@ -64,6 +64,7 @@ class KaraokeVersionAutomator:
         self.progress = ProgressTracker(show_display=show_progress) if show_progress else None
         self.stats = StatsReporter()  # Always track stats
         self.failed_downloads = []  # Track failures for retry
+        self._song_tracks = []  # (song, tracks) checked again at end of run
 
         # Get the global profiler (will be enabled if --profile flag was used)
         self.profiler = get_profiler()
@@ -203,6 +204,8 @@ class KaraokeVersionAutomator:
             if self.failed_downloads:
                 self._retry_all_failures()
 
+            self._flag_missing_track_files()
+
             # Display failure summary
             self._display_failure_summary()
 
@@ -273,6 +276,7 @@ class KaraokeVersionAutomator:
         self._setup_mixer_controls(song, song_key)
         self._prepare_song_folder(song)
         self._download_all_tracks(song, tracks, song_key)
+        self._queue_missing_track_files(song, tracks)
 
         # Tier 1: Retry any failures for this song
         self._retry_song_failures(song)
@@ -311,14 +315,9 @@ class KaraokeVersionAutomator:
     
     def _download_all_tracks(self, song, tracks, song_key):
         """Download all tracks for the song (or limited by max_tracks_per_song)"""
-        # Limit tracks if max_tracks_per_song is specified
-        if self.max_tracks_per_song is not None:
-            limited_tracks = tracks[:self.max_tracks_per_song]
-            if len(limited_tracks) < len(tracks):
-                logging.info(f"📊 Limiting to {self.max_tracks_per_song} tracks (of {len(tracks)} available) for faster profiling")
-            tracks_to_process = limited_tracks
-        else:
-            tracks_to_process = tracks
+        tracks_to_process = self._limit_tracks(tracks)
+        if len(tracks_to_process) < len(tracks):
+            logging.info(f"📊 Limiting to {self.max_tracks_per_song} tracks (of {len(tracks)} available) for faster profiling")
 
         if self.direct_api:
             self._download_all_tracks_direct_api(song, tracks_to_process, song_key)
@@ -687,6 +686,50 @@ class KaraokeVersionAutomator:
             'reason': reason
         })
         logging.info(f"📋 Queued for retry: {track['name']} (reason: {reason})")
+
+    def _limit_tracks(self, tracks):
+        """The tracks this run handles: all of them, or the first
+        max_tracks_per_song."""
+        if self.max_tracks_per_song is None:
+            return tracks
+        return tracks[:self.max_tracks_per_song]
+
+    def _missing_track_files(self, song, tracks):
+        """Tracks without a final <track>.mp3 that aren't already queued
+        for retry or marked failed."""
+        failed = {f['track']['index'] for f in self.failed_downloads
+                  if f['song']['url'] == song['url']}
+        return [t for t in self._limit_tracks(tracks)
+                if t['index'] not in failed
+                and not self._track_file_already_exists(song, self.sanitize_filename(t['name']))]
+
+    def _queue_missing_track_files(self, song, tracks):
+        """Queue tracks counted as downloaded whose final .mp3 isn't on disk.
+
+        A finished file can be renamed back to its .part/.crdownload temp
+        name after the download code has moved on (2026-12-19; see
+        docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md).
+        Queuing it hands it to the Tier 1 retry. The song is remembered so
+        _flag_missing_track_files can check it again at the end of the run.
+        """
+        self._song_tracks.append((song, tracks))
+        for track in self._missing_track_files(song, tracks):
+            logging.warning(f"⚠️ {track['name']} has no .mp3 in the song folder after downloading")
+            self._record_failed_download(song, track, "Final .mp3 missing after download")
+
+    def _flag_missing_track_files(self):
+        """End of run: any track of any song still without its .mp3 is a
+        permanent failure, so the failure summary names it. Catches files
+        renamed back after their song's own check."""
+        for song, tracks in self._song_tracks:
+            for track in self._missing_track_files(song, tracks):
+                logging.error(f"❌ {track['name']} ({song['name']}) has no .mp3 at the end of the run")
+                self.failed_downloads.append({
+                    'song': song,
+                    'track': track,
+                    'attempt': 3,
+                    'reason': "Final .mp3 missing at end of run",
+                })
 
     def _attempt_track_download(self, song, track, song_key):
         """Attempt to download a track without recording failure

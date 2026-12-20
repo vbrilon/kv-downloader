@@ -416,8 +416,9 @@ class TestKaraokeVersionAutomatorWorkflow:
         self.automator._setup_mixer_controls = Mock()
         self.automator._prepare_song_folder = Mock()
         self.automator._download_all_tracks = Mock()
+        self.automator._queue_missing_track_files = Mock()
         self.automator._finish_song_processing = Mock()
-        
+
         # Act
         with patch('logging.info') as mock_log_info:
             self.automator._process_song_with_tracks(song, tracks, 2)
@@ -428,8 +429,9 @@ class TestKaraokeVersionAutomatorWorkflow:
         self.automator._setup_mixer_controls.assert_called_once_with(song, 2)
         self.automator._prepare_song_folder.assert_called_once_with(song)
         self.automator._download_all_tracks.assert_called_once_with(song, tracks, 2)
+        self.automator._queue_missing_track_files.assert_called_once_with(song, tracks)
         self.automator._finish_song_processing.assert_called_once_with(song)
-    
+
     def test_process_single_song_with_tracks(self):
         """Test processing a single song that has tracks available"""
         # Arrange
