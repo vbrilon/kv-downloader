@@ -2,15 +2,18 @@
 
 Routed from `docs/plans/2026-12-19-REVIEW_PLAN.md` § Phase 3 and the findings
 doc `docs/investigations/2026-12-19-codebase-review-findings.md` § "Proposed
-fix order" item 2. Approved by the user 2026-12-20. Deleted when the fix
-merges (plan § Phase 3). Implementation plan:
+fix order" item 2. Approved by the user 2026-12-20; items marked
+**executor's call** were refined after approval (gate 1 review) and are
+listed first in the PR for the user to check. Deleted when the fix merges
+(plan § Phase 3). Implementation plan:
 [`2026-12-20-direct-api-safety.md`](2026-12-20-direct-api-safety.md).
 
 ## Intent
 
 A direct-API track is reported downloaded only when a real MP3 of the
 requested track is on disk; nothing the downloader does destroys an earlier
-finished file; a network error fails one track, never the whole song or run.
+finished file; a network error fails one track, or moves the song to the
+browser when a render may be in flight, never the whole song or run.
 
 ## Scope
 
@@ -37,35 +40,54 @@ leftovers and the other fix-3 file-safety items; a changed `key` (fix 4).
 
 ## Decisions
 
-1. **F5.** After a 200, reject the MP3 when: the body is empty; its size
-   differs from `Content-Length` (when present and no `Content-Encoding`);
-   `Content-Type` contains `text/html`; or its first bytes are not an MP3
-   header (`ID3`, or a frame sync `0xFF` + top three bits of the next byte
-   set). A Fastly challenge body raises `BotChallengeError` (run stops, as
-   for other challenges); any other rejection raises `MP3FetchError`
-   (retried by `_fetch_mp3_with_retry`).
+1. **F5.** After a 200, reject the MP3 when: `Content-Type` contains
+   `text/html`; the body is empty; its size differs from `Content-Length`
+   (when present and no `Content-Encoding`); it is shorter than the
+   256 KiB track floor (**executor's call**: without it a short body with
+   no `Content-Length` passes); or its first bytes are not an MP3 header
+   (`ID3`, or frame sync `0xFF` + top three bits of the next byte set). A
+   Fastly challenge body raises `BotChallengeError`; any other rejection
+   raises `MP3FetchError` (retried by `_fetch_mp3_with_retry`).
 2. **F6.** `_last_hash`/`_last_filename` advance as soon as polling accepts
-   a render, before the fetch.
+   a render, before the fetch. **Executor's call:** if the fetch raises
+   `BotChallengeError`, they are restored, so the orchestrator's one
+   challenge retry accepts the render that is already there (today's
+   behaviour); whether an identical `basket.php` yields a new hash is not
+   documented.
 3. **F11.** As above, with a numeric suffix if `.leftover` exists; logged
-   with name and size.
-4. **F2/F30.** `basket.php`: a `requests.ConnectTimeout` (never reached the
-   server) raises `BasketUpdateError` (that track fails); every other
-   `requests.RequestException` raises `BasketTimeoutError` (the request may
-   have reached the server, so the rest of the song goes to the browser,
-   as for a 503). **Executor's call, refining the approved design** (which
-   said "read timeout → 503, anything else fails the track"): a connection
-   reset after the request was sent is just as ambiguous as a read
-   timeout, and `requests` can't tell the two apart, so the safe side wins.
-   `begin_download.html`: a `RequestException` or a non-200 status raises
-   a new `DirectAPIRequestError` (track fails). The 503 message gains
-   elapsed seconds and a 200-char body excerpt.
-5. **F18.** `DownloadResult.verified: bool`; the log line says
+   with name and size. Set aside before anything that can raise.
+4. **F2/F30, `basket.php`** (**executor's call**, refining "read timeout →
+   503, anything else fails the track"): a request that provably never
+   left (`requests.ConnectTimeout`, or a `ConnectionError` wrapping
+   `MaxRetryError(NewConnectionError)`: refused or DNS) raises
+   `BasketUpdateError` (that track fails). Every other
+   `requests.RequestException` (read timeout, reset after send, TLS)
+   raises `BasketTimeoutError`: the request may have reached the server,
+   so the rest of the song goes to the browser, as for a 503. Verified
+   locally 2026-12-20: refused → `ConnectionError(MaxRetryError(NewConnectionError))`;
+   reset after send → `ConnectionError(ProtocolError)`. The 503 message
+   gains elapsed seconds and a 200-char body excerpt.
+5. **F2/F30, `begin_download.html`** (**executor's call**, gate 1): a
+   network error or non-200 on one poll is tolerated and polling goes on to
+   the deadline (reads may retry); at the deadline, if any poll failed and
+   no render was accepted, `DirectAPIRequestError` is raised. A failed
+   baseline snapshot raises it at once. The orchestrator treats
+   `DirectAPIRequestError` like a 503 (rest of the song to the browser),
+   because a render may be in flight. A `MixGenTimeout` whose last
+   response had no MP3 URL carries a body excerpt (possible expired
+   session).
+6. **F18.** `DownloadResult.verified: bool`; the log line says
    `verified '<label>'` only when true, else
-   `UNVERIFIED (hash-only; server label '<label>')`.
-6. **F12.** A track file counts as present only when it is ≥ 256 KiB and
-   starts with an MP3 header. Measured: all 633 library tracks are ≥ 3 MB
-   and 400 of 400 sampled start with `ID3`. Before a download, an unusable
-   `X.mp3` is set aside as `X.mp3.leftover` and logged.
-7. **Minors 1–7** as the dated handoff lists them; minor 1 logs the
+   `UNVERIFIED (hash-only; server label '<label>')` or
+   `UNVERIFIED (no server label)`.
+7. **F12.** A track file counts as present only when it is ≥ 256 KiB and
+   starts with an MP3 header. Measured 2026-12-20 over the whole library:
+   633 `.mp3`, smallest 5,659,670 bytes, 633 of 633 start with `ID3`.
+   Before a download, an `X.mp3` that was read and found junk is set aside
+   as `X.mp3.leftover` and logged. **Executor's call (gate 1):** a file
+   that can't be read (an `OSError` other than not-found) is never moved;
+   the error propagates and the song fails honestly.
+8. **Minors 1–7** as the dated handoff lists them; minor 1 logs the
    printed summary at INFO (file only) instead of ERROR when it was
-   printed; minor 3 names "before the first song" in the abort reason.
+   printed; minor 3's abort reason says "before any song's tracks were
+   listed; nothing downloaded".
