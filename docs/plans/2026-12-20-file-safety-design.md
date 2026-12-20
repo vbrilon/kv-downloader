@@ -30,14 +30,13 @@ that could rename finished files goes.
    library cost up to 60 s at every exit and twice per headless CAPTCHA
    swap; a live Chrome download keeps writing, while a revert is a rename,
    which keeps the old mtime (checked on macOS 2026-12-20), so a track that
-   reverts during this run in this very folder no longer stalls exit either
+   reverts during this run in this very folder stalls exit by at most 30 s
    (gate 1 design review I3). Residual: if the CDP call fails, Chrome may
    download into the library root, which `quit()` no longer watches; that
    is legacy-path only and goes to fix 6.
 3. **F21, song folder can't be created:** `setup_song_folder` raises instead
    of returning the library root. Why: writing into the root overwrites
-   same-named tracks of other songs; the song failing is honest (the
-   per-song handler records it).
+   same-named tracks of other songs; failing is honest (direct-API: the per-song handler records a song failure; legacy: the per-track handler fails the track).
 4. **F22:** delete `final_cleanup_pass`, `_needs_cleanup`,
    `_extract_track_name` and the call in `_finish_run`. Reviewers agreed
    (findings F22); the Phase 2 default was "delete if Phase 3 agrees"
