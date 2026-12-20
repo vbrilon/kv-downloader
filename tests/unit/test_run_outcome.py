@@ -6,7 +6,7 @@ Plan: docs/plans/2026-12-20-honest-reporting.md (findings F1-F4, F13, F24,
 F25 in docs/investigations/2026-12-19-codebase-review-findings.md).
 """
 
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowException
@@ -371,3 +371,47 @@ def test_successful_retry_removes_entry(automator, tier, attempt):
         automator._retry_all_failures()
 
     assert automator.failed_downloads == []
+
+
+# --- Task 5: exit code and Ctrl-C --------------------------------------------
+
+
+def test_interrupt_handler_raises_keyboard_interrupt():
+    import karaoke_automator as ka
+
+    with pytest.raises(KeyboardInterrupt):
+        ka._interrupt_handler(15, None)
+
+
+def test_ignore_signals_sets_sig_ign():
+    import signal
+
+    import karaoke_automator as ka
+
+    with patch("karaoke_automator.signal.signal") as set_handler:
+        ka._ignore_signals()
+
+    set_handler.assert_any_call(signal.SIGINT, signal.SIG_IGN)
+    set_handler.assert_any_call(signal.SIGTERM, signal.SIG_IGN)
+
+
+def test_exit_codes():
+    from karaoke_automator import exit_code_for
+
+    assert exit_code_for(True, False) == 0
+    assert exit_code_for(False, False) == 1
+    assert exit_code_for(None, False) == 1
+    assert exit_code_for(False, True) == 130
+
+
+def test_keyboard_interrupt_prints_summary_once_then_propagates(automator):
+    _stub_run(automator, [SONG, SONG2])
+    automator._process_single_song = Mock(side_effect=KeyboardInterrupt)
+    automator._display_failure_summary = Mock(return_value=False)
+
+    with pytest.raises(KeyboardInterrupt):
+        automator.run_automation()
+
+    automator._display_failure_summary.assert_called_once()
+    automator._generate_final_reports.assert_called_once_with(failed=True)
+    assert automator._abort_reason.startswith("interrupted")

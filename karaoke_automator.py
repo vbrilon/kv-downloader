@@ -36,6 +36,26 @@ CHROME_GONE = (InvalidSessionIdException, NoSuchWindowException)
 # Errors that end the batch instead of just the current song.
 RUN_STOPPERS = (*CHROME_GONE, BotChallengeError)
 
+
+def _interrupt_handler(signum, frame):
+    """SIGINT/SIGTERM: unwind like Ctrl-C, so the run prints its summary and
+    the __main__ cleanup quits Chrome."""
+    raise KeyboardInterrupt
+
+
+def _ignore_signals():
+    """Set while cleaning up, so a second Ctrl-C can't abandon Chrome's quit."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+
+def exit_code_for(ok, interrupted):
+    """0 clean run, 1 anything missing or failed (or an exception, ok=None),
+    130 interrupted."""
+    if interrupted:
+        return 130
+    return 0 if ok is True else 1
+
 # Setup logging (will be reconfigured based on debug mode)
 logging.basicConfig(
     level=logging.INFO,
@@ -202,6 +222,13 @@ class KaraokeVersionAutomator:
             # Tier 2: Final retry for any remaining failures
             if self.failed_downloads and not self._run_stopped:
                 self._retry_all_failures()
+        except KeyboardInterrupt:
+            logging.warning("🛑 Interrupted: printing what was reached, then stopping")
+            self._finish_run(
+                failed=True,
+                abort_reason="interrupted (Ctrl-C/SIGTERM); later songs not attempted",
+            )
+            raise
         except Exception as e:
             logging.error(f"Automation failed: {e}")
             return self._finish_run(failed=True, abort_reason=f"run failed: {e}")
@@ -1041,30 +1068,13 @@ if __name__ == "__main__":
     # Initialize automator with appropriate mode
     automator = None
     
-    # Setup signal handler for graceful shutdown
-    def signal_handler(signum, frame):
-        logging.info(f"🛑 Received signal {signum}, initiating graceful shutdown...")
-        if automator:
-            try:
-                # Only use chrome_manager.quit() to avoid duplicate cleanup
-                if hasattr(automator, 'chrome_manager') and automator.chrome_manager:
-                    logging.info("🧹 Shutting down Chrome manager...")
-                    automator.chrome_manager.quit()
-                elif hasattr(automator, 'driver') and automator.driver:
-                    logging.info("🧹 Shutting down browser driver...")
-                    try:
-                        automator.driver.quit()
-                    except Exception as e:
-                        if "connection refused" not in str(e).lower():
-                            logging.debug(f"Signal cleanup error: {e}")
-            except Exception as e:
-                logging.error(f"⚠️ Error during signal cleanup: {e}")
-        sys.exit(0)
-    
-    # Register signal handlers
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
-    
+    # Ctrl-C / SIGTERM unwind as KeyboardInterrupt: run_automation prints the
+    # summary, and the finally block below quits Chrome.
+    signal.signal(signal.SIGINT, _interrupt_handler)
+    signal.signal(signal.SIGTERM, _interrupt_handler)
+    ok = None
+    interrupted = False
+
     try:
         automator = KaraokeVersionAutomator(
             headless=headless_mode,
@@ -1086,14 +1096,18 @@ if __name__ == "__main__":
             automator.run_automation = run_with_force_login
         
         # Run the automation
-        automator.run_automation()
-        
+        ok = automator.run_automation()
+
     except KeyboardInterrupt:
+        interrupted = True
         logging.info("🛑 Automation interrupted by user")
     except Exception as e:
         logging.error(f"💥 Fatal error during automation: {e}")
         sys.exit(1)
     finally:
+        # A second Ctrl-C must not abandon Chrome's quit (it can wait up to
+        # 60 s for downloads); defaults come back once cleanup is done.
+        _ignore_signals()
         # Comprehensive cleanup - ensure browser resources are properly closed
         if automator:
             try:
@@ -1131,3 +1145,9 @@ if __name__ == "__main__":
             except Exception as cleanup_error:
                 logging.error(f"⚠️ Error during resource cleanup: {cleanup_error}")
                 # Don't raise - we don't want cleanup errors to mask the original error
+        # A hung exit (a non-daemon download monitor can run up to 90 s) can
+        # still be interrupted.
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+    sys.exit(exit_code_for(ok, interrupted))
