@@ -134,54 +134,6 @@ class TestTrackManager(unittest.TestCase):
                 self.assertEqual(result, expected_path)
                 self.assertTrue(expected_path.exists())
                 self.assertTrue(expected_path.is_dir())
-    
-    def test_cleanup_existing_downloads(self):
-        """Test download cleanup functionality"""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_path = Path(temp_dir)
-            
-            # Create test files that match cleanup criteria
-            test_files = [
-                "track_test.mp3",  # Should match "track_test" track name
-                "test_track_old.mp3",  # Should match "track_test" via word matching
-                "custom_backing_track.mp3"  # Should match backing track suffix
-            ]
-            
-            for filename in test_files:
-                (temp_path / filename).write_text("test")
-            
-            # Test cleanup
-            with patch('time.time', return_value=1000):  # Mock current time
-                # Set file times to old enough to be removed (>30 seconds)
-                for filename in test_files:
-                    file_path = temp_path / filename
-                    os.utime(file_path, (950, 950))  # 50 seconds old (>30 threshold)
-                
-                file_manager = FileManager()
-                file_manager.cleanup_existing_downloads("track_test", temp_path)
-            
-            # Check results
-            remaining_files = list(temp_path.glob("*.mp3"))
-            self.assertEqual(len(remaining_files), 0)  # All should be removed
-    
-    def test_cleanup_preserves_old_files(self):
-        """Test that cleanup preserves old files"""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            temp_path = Path(temp_dir)
-            
-            # Create old file
-            old_file = temp_path / "old_important.mp3"
-            old_file.write_text("important old file")
-            
-            with patch('time.time', return_value=10000):  # Mock current time
-                # Set file time to old (should be preserved)
-                os.utime(old_file, (1000, 1000))  # 9000 seconds old (2.5 hours)
-                
-                file_manager = FileManager()
-                file_manager.cleanup_existing_downloads("test", temp_path)
-            
-            # Old file should still exist
-            self.assertTrue(old_file.exists())
 
 class TestKaraokeVersionAutomator(unittest.TestCase):
     """Unit tests for main automator class"""

@@ -482,9 +482,6 @@ class TestInterfaces(TestCase):
             def wait_for_download_to_start(self, track_name: str, song_path, track_index=None):
                 return True
 
-            def check_for_completed_downloads(self, song_path, track_name):
-                return []
-
             def clean_downloaded_filename(self, file_path, track_name=None):
                 return file_path
 
@@ -520,15 +517,14 @@ class TestConfigImplementation(TestCase):
     @patch('packages.configuration.DOWNLOAD_FOLDER', '/test/downloads')
     @patch('packages.configuration.USERNAME', 'test_user')
     @patch('packages.configuration.PASSWORD', 'test_pass')
-    @patch('packages.configuration.SOLO_ACTIVATION_DELAY', 5.0)
     def test_config_from_existing_config(self):
         """Test Config.from_existing_config() loads from configuration"""
         config = Config.from_existing_config()
-        
+
         self.assertEqual(config.get_download_folder(), '/test/downloads')
         self.assertEqual(config.get_username(), 'test_user')
         self.assertEqual(config.get_password(), 'test_pass')
-        self.assertEqual(config.get_solo_activation_delay(), 5.0)
+        self.assertEqual(config.get_solo_activation_delay(), 2.0)
     
     def test_config_direct_instantiation(self):
         """Test Config direct instantiation with parameters"""

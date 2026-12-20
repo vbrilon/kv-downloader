@@ -107,7 +107,7 @@ class TestDownloadDetectionRegression(TestCase):
             self.fail(f"REGRESSION: Download detection failed even though file exists: {downloaded_file}")
     
     def test_file_processing_pipeline(self):
-        """Test the complete file processing pipeline: detection -> completion monitoring -> renaming"""
+        """Test the file processing pipeline: detection -> renaming"""
         track_name = "Intro Count (Click + Key)"
         
         # Step 1: Create downloaded file (simulating successful download)
@@ -119,11 +119,7 @@ class TestDownloadDetectionRegression(TestCase):
             detection_result = self.adapter.wait_for_download_to_start(track_name, self.song_folder, 0)
         
         if detection_result:
-            # Step 3: Test completion monitoring (check for completed downloads)  
-            completed_files = self.adapter.check_for_completed_downloads(self.song_folder, track_name)
-            self.assertGreater(len(completed_files), 0, "Should find completed download files")
-            
-            # Step 4: Test file cleaning/renaming
+            # Step 3: Test file cleaning/renaming
             cleaned_path = self.adapter.clean_downloaded_filename(downloaded_file, track_name)
             self.assertIsNotNone(cleaned_path, "clean_downloaded_filename should return a path")
             self.assertNotEqual(str(cleaned_path), str(downloaded_file), "Cleaned path should be different from original")
@@ -138,7 +134,6 @@ class TestDownloadDetectionRegression(TestCase):
             '_is_audio_file',
             '_matches_karaoke_patterns',
             'wait_for_download_to_start',
-            'check_for_completed_downloads',
             'clean_downloaded_filename'
         ]
         

@@ -81,12 +81,6 @@ class FileManagerAdapter(IFileManager):
         # Fallback: basic karaoke pattern detection
         karaoke_keywords = ['backing', 'track', 'karaoke', 'instrumental', 'custom']
         return any(keyword in filename_lower for keyword in karaoke_keywords)
-    
-    def check_for_completed_downloads(self, song_path, track_name):
-        """Check for completed downloads - forward to wrapped file manager"""
-        if hasattr(self._file_manager, 'check_for_completed_downloads'):
-            return self._file_manager.check_for_completed_downloads(song_path, track_name)
-        return []  # Fallback for compatibility
 
 
 class ChromeManagerAdapter(IChromeManager):

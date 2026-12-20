@@ -858,67 +858,6 @@ class DownloadManager:
             # Fallback to basic string containment
             return track_name.lower() in filename.lower()
     
-    def _handle_download_popup(self):
-        """Handle download popup windows that appear after clicking download"""
-        try:
-            original_window = self.driver.window_handles[0]
-            
-            # Get all windows and find the new one
-            all_windows = self.driver.window_handles
-            new_windows = [w for w in all_windows if w != original_window]
-            
-            for new_window in new_windows:
-                try:
-                    self.driver.switch_to.window(new_window)
-                    logging.info(f"📄 Popup window title: {self.driver.title}")
-                    logging.info(f"📄 Popup window URL: {self.driver.current_url}")
-                    
-                    # Look for download-related content
-                    page_text = self.driver.page_source.lower()
-                    has_download_content = any(phrase in page_text for phrase in [
-                        'download', 'generating', 'preparing', 'your file', 'custom backing track'
-                    ])
-                    
-                    if has_download_content:
-                        logging.info("🎵 Download generation page detected!")
-                        
-                        # Wait a bit for download to initialize, then close popup
-                        try:
-                            WebDriverWait(self.driver, WEBDRIVER_SHORT_TIMEOUT).until(
-                                lambda driver: True  # Brief wait for initialization
-                            )
-                        except TimeoutException:
-                            pass
-                        
-                        # Close the popup
-                        self.driver.close()
-                        logging.info("🗂️ Closed download popup window")
-                    else:
-                        logging.info("📄 Popup doesn't appear to be download-related")
-                        # Close it anyway to avoid interference
-                        self.driver.close()
-                        logging.info("🗂️ Closed non-download popup window")
-                
-                except Exception as e:
-                    logging.warning(f"Error handling popup window: {e}")
-                    try:
-                        self.driver.close()  # Try to close problematic popup
-                    except:
-                        pass
-            
-            # Ensure we're back on the main window
-            self.driver.switch_to.window(original_window)
-            return True
-            
-        except Exception as e:
-            logging.error(f"Error in popup handling: {e}")
-            try:
-                # Try to get back to main window
-                self.driver.switch_to.window(self.driver.window_handles[0])
-            except:
-                pass
-            return False
-    
     def _check_and_handle_inline_popups(self):
         """Check for and handle inline popups that don't create new windows"""
         try:

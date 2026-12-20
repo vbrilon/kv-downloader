@@ -140,36 +140,3 @@ class ArtistNormalizer:
         if lookup_key in self.abbreviations:
             return self.abbreviations[lookup_key]
         return artist.strip()
-
-    def get_search_variants(self, artist: str) -> list:
-        """
-        Get search variants for an artist name
-
-        Args:
-            artist: Artist name to generate variants for
-
-        Returns:
-            List of search variants to try
-        """
-        variants = [self.normalize(artist)]
-
-        # Add original if different from normalized
-        if artist != variants[0]:
-            variants.append(artist)
-
-        # Handle "The" prefix
-        if variants[0].startswith('The '):
-            variants.append(variants[0][4:])
-        elif not variants[0].startswith('The '):
-            # Try with "The" prefix for bands
-            variants.append(f"The {variants[0]}")
-
-        # Remove duplicates while preserving order
-        seen = set()
-        unique_variants = []
-        for v in variants:
-            if v.lower() not in seen:
-                seen.add(v.lower())
-                unique_variants.append(v)
-
-        return unique_variants

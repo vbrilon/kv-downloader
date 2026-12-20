@@ -95,16 +95,10 @@ class TestStuckProcessingRegression(TestCase):
         
         # Verify the file actually exists and should be processed
         self.assertTrue(downloaded_file.exists(), "Test file should exist")
-        
-        # Test that regular check_for_completed_downloads would find it
-        completed_files = self.adapter.check_for_completed_downloads(self.song_folder, 'Bass')
-        self.assertGreater(len(completed_files), 0, 
-            "check_for_completed_downloads should find the existing file")
-        
+
         print("✅ FIX VALIDATED: completion monitoring now works correctly")
         print(f"   - Existing file: {downloaded_file.name}")
         print(f"   - Found for processing: {len(new_files)} files")
-        print(f"   - Total processable: {len(completed_files)} files")
     
     def test_completion_monitoring_finds_files_quickly(self):
         """Test that completion monitoring finds existing files quickly after the fix"""
@@ -158,31 +152,6 @@ class TestStuckProcessingRegression(TestCase):
         
         print(f"✅ FIX VALIDATED: Completion monitoring finds file in {elapsed_time:.1f}s")
         print("   No longer hangs indefinitely - system works correctly")
-    
-    def test_fix_should_process_existing_files(self):
-        """Test what the fix should do - process existing files even if not 'new'"""
-        
-        # Create file that already exists
-        downloaded_file = self.song_folder / self.downloaded_filename
-        downloaded_file.write_text("existing mp3 content")
-        
-        # Simulate what the fix should do: check for completed downloads regardless of "new" status
-        completed_files = self.adapter.check_for_completed_downloads(self.song_folder, 'Bass')
-        
-        self.assertGreater(len(completed_files), 0, 
-            "Fix should find existing completed files")
-        
-        # Test that file can be cleaned
-        if completed_files:
-            original_path = completed_files[0]
-            cleaned_path = self.adapter.clean_downloaded_filename(original_path, 'Bass')
-            
-            self.assertNotEqual(cleaned_path.name, original_path.name,
-                "Fix should be able to clean existing file names")
-            
-            print("✅ FIX VALIDATION: Can process existing files")
-            print(f"   - Found: {len(completed_files)} completed files")
-            print(f"   - Cleaned: {original_path.name} → {cleaned_path.name}")
     
     def test_fix_handles_existing_unprocessed_files(self):
         """Test that the fix correctly identifies existing files that need processing"""

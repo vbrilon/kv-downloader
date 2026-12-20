@@ -14,12 +14,6 @@ DOWNLOAD_BUTTON_SELECTORS = [
     "//a[contains(text(), 'MP3')]",       # Last-resort text
 ]
 
-# Login-related selectors (kept for future migrations)
-LOGIN_STATUS_SELECTORS = [
-    ("xpath", "//a[contains(text(), 'Log out')]"),
-    ("xpath", "//a[contains(text(), 'Log in')]")
-]
-
 # Track/mixer selectors
 #
 # karaoke-version.com renders the mixer in TWO different markup variants and

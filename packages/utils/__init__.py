@@ -1,10 +1,8 @@
 """Utility functions package for karaoke automation"""
 
-from .click_handlers import js_click_with_scroll, safe_click, safe_click_with_scroll
+from .click_handlers import js_click_with_scroll, safe_click
 from .error_handling import (
     ErrorContext,
-    file_operation_safe,
-    retry_on_failure,
     selenium_safe,
     validation_safe,
 )
@@ -14,12 +12,9 @@ from .solo_state import ACTIVE_SOLO_CLASS_TOKENS, is_solo_button_active
 __all__ = [
     'setup_logging',
     'safe_click',
-    'safe_click_with_scroll',
     'js_click_with_scroll',
     'selenium_safe',
     'validation_safe',
-    'file_operation_safe',
-    'retry_on_failure',
     'ErrorContext',
     'ACTIVE_SOLO_CLASS_TOKENS',
     'is_solo_button_active'

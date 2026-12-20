@@ -129,8 +129,8 @@ def test_configuration_validation():
     }
 
     # Test valid configuration
-    from packages.configuration import load_songs_config
-    songs = load_songs_config()
+    from packages.configuration import ConfigurationManager
+    songs = ConfigurationManager().load_songs_config()
     if songs:
         print("✅ Valid configuration loaded")
         edge_case_results['valid_config'] = True

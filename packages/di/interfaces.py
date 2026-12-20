@@ -38,11 +38,6 @@ class IFileManager(ABC):
         pass
 
     @abstractmethod
-    def check_for_completed_downloads(self, song_path, track_name):
-        """Return a list of completed file paths for the song path."""
-        pass
-
-    @abstractmethod
     def clean_downloaded_filename(self, file_path, track_name=None):
         """Normalize/clean the filename for a downloaded file; returns new Path."""
         pass

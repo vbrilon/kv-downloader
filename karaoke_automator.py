@@ -159,15 +159,7 @@ class KaraokeVersionAutomator:
     def load_songs_config(self):
         """Load songs from configuration"""
         return self.config_manager.load_songs_config()
-    
-    def validate_configuration(self):
-        """Validate the configuration file"""
-        return self.config_manager.validate_configuration_file()
-    
-    def get_configuration_summary(self):
-        """Get configuration summary"""
-        return self.config_manager.get_configuration_summary()
-    
+
     def sanitize_filename(self, filename):
         """Clean filename for saving"""
         return self.download_manager.sanitize_filesystem_name(filename)

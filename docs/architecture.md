@@ -34,9 +34,8 @@ packages/
 
 - **`config.py`**: centralized constants — WebDriver timeouts
   (`WEBDRIVER_DEFAULT_TIMEOUT`, …), sleep intervals
-  (`PROGRESS_UPDATE_INTERVAL`, `CLICK_HANDLER_DELAY`, …), retry limits
-  and polling intervals (`TRACK_SELECTION_MAX_RETRIES`,
-  `DOWNLOAD_MAX_WAIT`, …), file-match ratios, UI constants.
+  (`PROGRESS_UPDATE_INTERVAL`, …), retry limits and polling intervals
+  (`DOWNLOAD_MAX_WAIT`, …), file-match ratios, UI constants.
 - **`config_manager.py`**: `songs.yaml` parsing + validation.
 - **`selectors.py`**: site CSS/XPath selectors (single source of truth;
   see `docs/site-flow/selectors.md`).
@@ -60,8 +59,6 @@ packages/
 Decorators for consistent failure modes:
 - **`@selenium_safe`** — Selenium operations
 - **`@validation_safe`** — bool-returning validation methods
-- **`@file_operation_safe`** — file-system operations
-- **`@retry_on_failure`** — exponential-backoff retry
 - **`ErrorContext`** — context manager for compound operations
 
 ---
@@ -162,7 +159,6 @@ a 30 s server-generation buffer before active monitoring kicks in.
 ## Authentication & session (`packages/authentication/`)
 
 - **Chrome profile reuse** via `chrome_profile/` — persistent login.
-- **Session cache**: `.cache/session_data.pkl` with 24-hour expiry.
 - Subsequent runs skip the full login path and resume in 2-3 s
   (vs 4-14 s cold).
 
