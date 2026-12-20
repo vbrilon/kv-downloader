@@ -31,8 +31,8 @@ class TestAttributeStructure(unittest.TestCase):
         """Clean up automator"""
         try:
             cls.automator.driver.quit()
-        except:
-            pass
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
     
     def test_main_manager_attributes_exist(self):
         """Test that all main manager attributes exist with correct names"""

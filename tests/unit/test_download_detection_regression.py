@@ -309,7 +309,7 @@ class TestDownloadDetectionRegression(TestCase):
                                f"File {downloaded_filename} should be identified for cleanup")
                 
                 # Test cleanup
-                cleaned_paths = download_manager._clean_downloaded_files(
+                download_manager._clean_downloaded_files(
                     files_needing_cleanup, track_name
                 )
                 

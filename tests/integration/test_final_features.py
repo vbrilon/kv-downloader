@@ -50,8 +50,8 @@ def test_headless_mode():
     finally:
         try:
             automator_headless.driver.quit()
-        except:
-            pass
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
 
 def test_visible_mode():
     """Test visible browser mode functionality"""
@@ -79,9 +79,9 @@ def test_visible_mode():
         return False
     finally:
         try:
-            automator_visible.driver.quit() 
-        except:
-            pass
+            automator_visible.driver.quit()
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
 
 def test_optimized_login():
     """Test optimized login that skips if already logged in"""
@@ -137,8 +137,8 @@ def test_optimized_login():
     finally:
         try:
             automator.driver.quit()
-        except:
-            pass
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
 
 def test_complete_workflow_with_features():
     """Test complete workflow using new features"""
@@ -202,8 +202,8 @@ def test_complete_workflow_with_features():
     finally:
         try:
             automator.driver.quit()
-        except:
-            pass
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
 
 if __name__ == "__main__":
     print("🚀 TESTING FINAL FEATURES")

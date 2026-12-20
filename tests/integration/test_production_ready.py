@@ -146,8 +146,8 @@ def test_production_ready_system():
     finally:
         try:
             automator.driver.quit()
-        except:
-            pass
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
 
 def test_usage_examples():
     """Test usage examples for documentation"""
@@ -192,8 +192,8 @@ def test_usage_examples():
     finally:
         try:
             automator.driver.quit()
-        except:
-            pass
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
 
 if __name__ == "__main__":
     print("🏁 FINAL PRODUCTION VALIDATION")

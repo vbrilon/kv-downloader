@@ -87,7 +87,7 @@ class TestChromeManager(unittest.TestCase):
             mock_options = Mock()
             mock_options_class.return_value = mock_options
 
-            options = manager._configure_chrome_options()
+            manager._configure_chrome_options()
 
             # Verify headless arguments were added (production uses Chrome's "new" headless mode)
             mock_options.add_argument.assert_any_call("--headless=new")
@@ -103,7 +103,7 @@ class TestChromeManager(unittest.TestCase):
             mock_options = Mock()
             mock_options_class.return_value = mock_options
 
-            options = manager._configure_chrome_options()
+            manager._configure_chrome_options()
 
             # Verify headless arguments were NOT added
             mock_options.add_argument.assert_any_call("--disable-blink-features=AutomationControlled")
@@ -121,7 +121,7 @@ class TestChromeManager(unittest.TestCase):
             mock_options = Mock()
             mock_options_class.return_value = mock_options
 
-            options = self.chrome_manager._configure_chrome_options()
+            self.chrome_manager._configure_chrome_options()
 
             # Verify binary location was set
             expected_path = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -159,7 +159,7 @@ class TestChromeManager(unittest.TestCase):
             mock_service_instance = Mock()
             mock_service.return_value = mock_service_instance
 
-            service = self.chrome_manager._get_chrome_service()
+            self.chrome_manager._get_chrome_service()
 
             mock_manager.install.assert_called_once()
             mock_service.assert_called_once_with("/downloaded/chromedriver", port=9515)

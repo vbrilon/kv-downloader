@@ -282,7 +282,7 @@ class TestStatsReporter(unittest.TestCase):
             mock_file_data.update(data)
         
         with patch('builtins.open', mock_open()) as mock_file:
-            with patch('json.dump', side_effect=mock_json_dump) as mock_json:
+            with patch('json.dump', side_effect=mock_json_dump):
                 result = self.stats_reporter.save_detailed_report("test_stats.json")
         
         self.assertTrue(result)

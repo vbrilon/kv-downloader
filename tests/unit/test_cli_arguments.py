@@ -73,7 +73,7 @@ class TestCLIArguments(unittest.TestCase):
     def test_help_argument(self):
         """Test that help argument works (should exit with code 0)"""
         with self.assertRaises(SystemExit) as context:
-            with patch('sys.stdout', new_callable=StringIO) as mock_stdout:
+            with patch('sys.stdout', new_callable=StringIO):
                 self.parser.parse_args(['--help'])
         
         self.assertEqual(context.exception.code, 0)
@@ -97,7 +97,7 @@ class TestCLIArguments(unittest.TestCase):
         # Import and execute the main section
         import importlib.util
         spec = importlib.util.spec_from_file_location("karaoke_automator", "karaoke_automator.py")
-        module = importlib.util.module_from_spec(spec)
+        importlib.util.module_from_spec(spec)
         
         # This is tricky to test since it's in __main__ block
         # Instead, let's test the logic components directly

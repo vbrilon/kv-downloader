@@ -201,7 +201,7 @@ class TestKaraokeVersionAutomatorWorkflow:
         self.automator.track_manager.ensure_intro_count_enabled.return_value = False
         
         # Act
-        with patch('logging.info') as mock_log_info, \
+        with patch('logging.info'), \
              patch('logging.warning') as mock_log_warning:
             self.automator._setup_mixer_controls(song, 0)
         
@@ -216,7 +216,7 @@ class TestKaraokeVersionAutomatorWorkflow:
         self.automator.track_manager.adjust_key.return_value = False
         
         # Act
-        with patch('logging.info') as mock_log_info, \
+        with patch('logging.info'), \
              patch('logging.warning') as mock_log_warning:
             self.automator._setup_mixer_controls(song, -2)
         
