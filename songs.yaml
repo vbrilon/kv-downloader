@@ -9,7 +9,13 @@ songs:
     
 
 songs:
-- url: "https://www.karaoke-version.com/custombackingtrack/electric-light-orchestra/don-t-bring-me-down.html"
+- url: "https://www.karaoke-version.com/custombackingtrack/no-doubt/just-a-girl.html"
+- url: "https://www.karaoke-version.com/custombackingtrack/blondie/one-way-or-another.html"
+- url: "https://www.karaoke-version.com/custombackingtrack/creedence-clearwater-revival/fortunate-son.html"
+- url: "https://www.karaoke-version.com/custombackingtrack/neil-young/rockin-in-the-free-world.html"
+- url: "https://www.karaoke-version.com/custombackingtrack/stone-temple-pilots/plush.html"
+- url: "https://www.karaoke-version.com/custombackingtrack/zz-top/tush.html"
+
 
 # Configuration Notes:
 # - URLs should be direct links to individual song pages on Karaoke-Version.com
