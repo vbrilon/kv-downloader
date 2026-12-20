@@ -58,11 +58,13 @@ a = ka.KaraokeVersionAutomator(
     headless=True, show_progress=True, config_file=sys.argv[1],
     direct_api=not os.environ.get("SMOKE_BROWSER_ONLY"),
 )
+ok = None
 try:
-    a.run_automation()
+    ok = a.run_automation()
 finally:
     if a.chrome_manager:
         a.chrome_manager.quit()
+sys.exit(ka.exit_code_for(ok, False))
 ```
 
 Download the song whole, so no folder is left half-filled. Run it in the
@@ -77,7 +79,8 @@ overwrites it.
 > through the browser. Expect that when several runs come close together.
 
 **Pass:**
-- the song summary shows N/N;
+- the song summary shows N/N, the run prints `✅ All tracks downloaded
+  successfully!`, and the runner exits 0;
 - at least 60 s after the run ends, the folder holds N `.mp3` files and no
   `.part`/`.crdownload` (reverts came up to 40 s late, see
   `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`);

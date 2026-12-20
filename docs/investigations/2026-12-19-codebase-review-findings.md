@@ -79,8 +79,9 @@ The 503 hypotheses and the conditions for staying on direct-API after a
 Critical first, then by how often the path runs. Each item is one plan,
 both gates, TDD, one PR and a smoke run (plan § Phase 3).
 
-1. **Honest reporting** (F1–F4, F24): every run. `karaoke_automator.py`,
-   `stats_reporter.py` (F13 fits here too).
+1. **Honest reporting** (F1–F4, F13, F24, F25): every run.
+   `karaoke_automator.py`, `stats_reporter.py`. F2's wrapping of raw
+   `requests` errors as direct-API failures is left to item 2.
 2. **Direct-API safety** (F5, F6, F11, F18, F30): every run.
    `direct_downloader.py`.
 3. **File safety** (F10, F17, F21, F22, F23): `file_manager.py`,
@@ -88,7 +89,7 @@ both gates, TDD, one PR and a smoke run (plan § Phase 3).
 4. **Mixer state after reload** (F9, F19): only matters with `key` set or
    precount off; current `songs.yaml` sets no key.
 5. **F7** waits on the hypotheses doc's live experiment.
-6. **Legacy path** (F8, F14–F16, F20, F25–F29, F33): waits for the Phase 4
+6. **Legacy path** (F8, F14–F16, F20, F26–F29, F33): waits for the Phase 4
    decision, per the plan. F8 is Critical: its fix is the first concern-4
    item whatever Phase 4 picks, unless the path is removed.
 7. **F12**: size/header floor with item 2. Key change: the user decided a
