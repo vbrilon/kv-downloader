@@ -2,6 +2,12 @@
 
 This directory contains development and debugging tools that are separate from the main test suite.
 
+## Verification
+
+- `audio_check.py` - checks downloaded tracks hold the right audio (`match` against a
+  reference folder, `dupes` within one folder). Usage: `docs/validation/smoke-test-recipe.md`
+  § "Audio check".
+
 ## Inspection Tools (`/inspection/`)
 
 These are standalone scripts for inspecting and debugging the Karaoke-Version.com website:
