@@ -7,7 +7,19 @@ to improve code maintainability and testability.
 
 from unittest.mock import Mock, call, patch
 
+import pytest
+
 from packages.configuration.config import BETWEEN_TRACKS_PAUSE
+
+
+@pytest.fixture(autouse=True)
+def _scratch_download_folder(tmp_path, monkeypatch):
+    """Tests here call the real _download_single_track, which reads (and,
+    since fix 2, may set aside) files in DOWNLOAD_FOLDER. The .env default
+    points at the user's library: never touch it from a test."""
+    import packages.configuration.config as cfg
+
+    monkeypatch.setattr(cfg, "DOWNLOAD_FOLDER", str(tmp_path))
 
 
 class TestKaraokeVersionAutomatorWorkflow:

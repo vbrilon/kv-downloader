@@ -104,7 +104,7 @@ download manager. ~2× faster per track than the legacy path.
 | Module | Role |
 |---|---|
 | `trackslevels.py` | Pure functions for the `trackslevels` query param. Bare-numeric edges (precount flag) preserved verbatim — changing them returns HTTP 500. |
-| `direct_downloader.py` | `DirectDownloader.download_track()`. Calls `basket.php` with new trackslevels, polls `begin_download.html` until the CDN URL hash flips, fetches MP3. Maintains `_last_hash` so subsequent calls skip the re-snapshot. 3× retry with exponential backoff on transient CDN failures. |
+| `direct_downloader.py` | `DirectDownloader.download_track()`. Calls `basket.php` with new trackslevels, polls `begin_download.html` until the CDN URL hash flips, fetches MP3. Maintains `_last_hash` so subsequent calls skip the re-snapshot. 3× retry with exponential backoff on transient CDN failures. Rejects a fetched body that isn't a whole MP3 (HTML, empty, short of `Content-Length`, under the track floor, no MP3 header); sets an existing `.part` aside as `.part.leftover` first. |
 | `session_capture.py` | `capture_session(driver, song_url)` reads cookies, UA, and the basket template from the page's inline `mixer.setLevels` script. Pure parser is unit-tested; Selenium glue is verified by smoke runs. |
 
 ### Reliability: the fallback chain
@@ -121,7 +121,22 @@ its reason is noted for the summary; next track continues
    │ N consecutive failures
    ▼
 cascade abort: the song's remaining tracks are skipped
+
+direct-API attempt
+   │ BasketTimeoutError / DirectAPIRequestError (a render may be in flight)
+   ▼
+this track and the rest of the song go through the browser
 ```
+
+What sends the rest of a song to the browser (a request the server may
+still render late, shifting later tracks by one): a basket.php 503; a
+basket.php `requests` error other than one that provably never left
+(connect timeout, refused, DNS: those fail only the track as
+`BasketUpdateError`); and `DirectAPIRequestError`, i.e. begin_download.html
+unreachable or non-200 on the baseline snapshot, or on any poll when no
+render was accepted by the deadline (polling goes on after a failed poll;
+it may have hidden the render). Why:
+`docs/decisions.md`, "2026-12-20: direct-API safety".
 
 The Tier 1 (same song) and Tier 2 (end of run) legacy retries in
 `karaoke_automator` take legacy-path failures, plus any track counted as
@@ -134,12 +149,21 @@ queue only when its retry succeeds.
 The failure summary does not trust what the download code recorded. At the
 end of the run `_flag_missing_track_files` checks every expected track
 (every track of every song that reached track processing, within
-`--max-tracks`) for `<sanitized name>.mp3`, and `_display_failure_summary`
+`--max-tracks`) for a usable `<sanitized name>.mp3`, and `_display_failure_summary`
 lists each missing one with the last reason noted for it, plus the songs
 that failed as a whole (no tracks found, re-login failed, an error in the
 song). The success line prints only when both lists are empty, the check
 itself ran, and the run wasn't cut short. Stats keep one entry per track,
 and tracks found missing are counted failed there too.
+
+**Usable track file** (`packages/utils/track_files.py`): at least
+`MIN_TRACK_BYTES` and starting with an MP3 header. The same test decides the
+re-run skip. Before any download, a `<name>.mp3` that was read and isn't
+usable is set aside as `<name>.mp3.leftover` (then `.leftover.1`, …) so the
+new download can take the name; the direct-API fetch does the same to an
+existing `<name>.mp3.part`. Nothing is deleted or overwritten, and a file
+that can't be read is never moved (the song fails instead). Why and the
+measured floor: `docs/decisions.md`, "2026-12-20: direct-API safety".
 
 One song's unexpected error is recorded and the run moves on. Two errors
 stop the run: Chrome gone (`CHROME_GONE`) and an unsolved Fastly CAPTCHA
@@ -166,7 +190,8 @@ without `template_params` direct-API can't run at all.
 ### Fallback: legacy Selenium (`download_manager.py`)
 
 Active when `--legacy-selenium-download` is passed, when
-`capture_session` raises, for the rest of a song after a basket.php 503,
+`capture_session` raises, for the rest of a song after a basket.php 503 or
+another request that may still render (§ "Reliability: the fallback chain"),
 and for the rest of the run when Fastly blocks the HTTP calls (see
 CLAUDE.md § Core facts).
 

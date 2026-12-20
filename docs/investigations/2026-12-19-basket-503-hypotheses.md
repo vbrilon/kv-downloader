@@ -26,6 +26,7 @@ position within a song should look geometric (it was 2nd to 11th).
 
 H1 with H2 are the most likely. Logging elapsed time and `body[:200]` on the
 503 (findings F30) is the cheapest step and separates most of these in one run.
+Done in fix 2 (2026-12-20): the 503 message carries both.
 
 ## Can a song stay on direct-API after a 503?
 

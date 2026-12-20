@@ -19,6 +19,7 @@ cookies. Every call thereafter is just-HTTP — no Selenium.
 from unittest.mock import MagicMock
 
 import pytest
+from requests.structures import CaseInsensitiveDict
 
 from packages.download_management.direct_api.direct_downloader import (
     BasketTimeoutError,
@@ -31,6 +32,7 @@ from packages.download_management.direct_api.direct_downloader import (
     url_hash,
 )
 from packages.download_management.direct_api.trackslevels import MixerTrack
+from tests.automator_helpers import FAKE_MP3
 
 # Real basket-template params captured 2026-05-08 from
 # bryan-adams/18-til-i-die. trackslevels here is the static-script
@@ -121,10 +123,11 @@ class TestExtractMp3Url:
 # ----------------------------------------------------------------------
 
 
-def _mock_response(status_code=200, text="", content=b""):
+def _mock_response(status_code=200, text="", content=b"", headers=None):
     r = MagicMock()
     r.status_code = status_code
     r.text = text
+    r.headers = CaseInsensitiveDict(headers or {})
     r.content = content
     r.raise_for_status = (
         MagicMock(side_effect=Exception(f"HTTP {status_code}"))
@@ -153,7 +156,7 @@ class TestDirectDownloaderHappyPath:
         #   2. call basket.php → 200
         #   3. poll begin_download until hash flips (HASH_NEW)
         #   4. fetch the MP3 bytes
-        mp3_bytes = b"\xff\xfb\x90\x00fake-mp3-data" * 100
+        mp3_bytes = FAKE_MP3
         session.get.side_effect = [
             _mock_response(200, _begin_download_html(CDN_URL_OLD)),
             _mock_response(200, "ok"),
@@ -180,7 +183,7 @@ class TestDirectDownloaderHappyPath:
             _mock_response(200, _begin_download_html(CDN_URL_OLD)),
             _mock_response(200, "ok"),
             _mock_response(200, _begin_download_html(CDN_URL_NEW)),
-            _mock_response(200, content=b"mp3"),
+            _mock_response(200, content=FAKE_MP3),
         ]
         dl = _make_dl(session)
         dl.download_track(target_index=3, dest=tmp_path / "t.mp3", poll_interval=0.0)
@@ -201,7 +204,7 @@ class TestDirectDownloaderHappyPath:
             _mock_response(200, _begin_download_html(CDN_URL_OLD)),
             _mock_response(200, "ok"),
             _mock_response(200, _begin_download_html(CDN_URL_NEW)),
-            _mock_response(200, content=b"mp3"),
+            _mock_response(200, content=FAKE_MP3),
         ]
         dl = _make_dl(session)
         dl.download_track(target_index=3, dest=tmp_path / "t.mp3", poll_interval=0.0)
@@ -350,7 +353,7 @@ class TestRetryBehavior:
             _mock_response(200, _begin_download_html(CDN_URL_NEW)),
             ConnectionError("transient 1"),
             ConnectionError("transient 2"),
-            _mock_response(200, content=b"mp3-success"),
+            _mock_response(200, content=FAKE_MP3),
         ]
         dl = _make_dl(session)
         result = dl.download_track(
@@ -359,8 +362,8 @@ class TestRetryBehavior:
             poll_interval=0.0,
             fetch_retry_backoff=0.0,
         )
-        assert result.size_bytes == len(b"mp3-success")
-        assert (tmp_path / "t.mp3").read_bytes() == b"mp3-success"
+        assert result.size_bytes == len(FAKE_MP3)
+        assert (tmp_path / "t.mp3").read_bytes() == FAKE_MP3
 
     def test_mp3_fetch_gives_up_after_max_retries(self, tmp_path):
         session = MagicMock()
@@ -388,7 +391,7 @@ class TestRetryBehavior:
             _mock_response(200, "ok"),
             _mock_response(200, _begin_download_html(CDN_URL_NEW)),
             _mock_response(503, "Service Unavailable"),
-            _mock_response(200, content=b"mp3-ok"),
+            _mock_response(200, content=FAKE_MP3),
         ]
         dl = _make_dl(session)
         dl.download_track(
@@ -397,7 +400,7 @@ class TestRetryBehavior:
             poll_interval=0.0,
             fetch_retry_backoff=0.0,
         )
-        assert (tmp_path / "t.mp3").read_bytes() == b"mp3-ok"
+        assert (tmp_path / "t.mp3").read_bytes() == FAKE_MP3
 
 
 class TestStateAcrossCalls:
@@ -411,19 +414,19 @@ class TestStateAcrossCalls:
             _mock_response(200, _begin_download_html(CDN_URL_OLD)),    # snapshot
             _mock_response(200, "ok"),                                  # basket #1
             _mock_response(200, _begin_download_html(CDN_URL_NEW)),    # poll #1
-            _mock_response(200, content=b"mp3-1"),                     # fetch #1
+            _mock_response(200, content=FAKE_MP3 + b"1"),                     # fetch #1
             _mock_response(200, "ok"),                                  # basket #2
             _mock_response(200, _begin_download_html(CDN_URL_NEW)),    # poll #2 (stale)
             _mock_response(200, _begin_download_html(CDN_URL_NEWER)),  # poll #2 (fresh)
-            _mock_response(200, content=b"mp3-2"),                     # fetch #2
+            _mock_response(200, content=FAKE_MP3 + b"2"),                     # fetch #2
         ]
 
         dl = _make_dl(session)
         dl.download_track(target_index=3, dest=tmp_path / "t1.mp3", poll_interval=0.0)
         dl.download_track(target_index=4, dest=tmp_path / "t2.mp3", poll_interval=0.0)
 
-        assert (tmp_path / "t1.mp3").read_bytes() == b"mp3-1"
-        assert (tmp_path / "t2.mp3").read_bytes() == b"mp3-2"
+        assert (tmp_path / "t1.mp3").read_bytes() == FAKE_MP3 + b"1"
+        assert (tmp_path / "t2.mp3").read_bytes() == FAKE_MP3 + b"2"
         assert dl._last_hash == HASH_NEWER
 
 
@@ -584,14 +587,15 @@ class TestTrackIdentityVerification:
             _mock_response(200, _begin_download_html(_cdn(HASH_OLD, "Bass"))),
             _mock_response(200, "ok"),
             _mock_response(200, _begin_download_html(good)),
-            _mock_response(200, content=b"mp3-bytes"),
+            _mock_response(200, content=FAKE_MP3),
         ]
         dl = _make_dl(session)
         dest = tmp_path / "lead.mp3"
         result = dl.download_track(target_index=10, dest=dest, poll_interval=0.0)
 
         assert result.url == good
-        assert dest.read_bytes() == b"mp3-bytes"
+        assert dest.read_bytes() == FAKE_MP3
+        assert result.verified is True
 
     def test_mismatch_reissues_basket_once_then_self_heals(self, tmp_path):
         """On the first fresh mismatch the cart update is re-sent — if it was
@@ -605,7 +609,7 @@ class TestTrackIdentityVerification:
             _mock_response(200, _begin_download_html(wrong)),
             _mock_response(200, "ok"),          # re-issued basket.php
             _mock_response(200, _begin_download_html(good)),
-            _mock_response(200, content=b"mp3"),
+            _mock_response(200, content=FAKE_MP3),
         ]
         dl = _make_dl(session)
         dest = tmp_path / "lead.mp3"
@@ -647,7 +651,7 @@ class TestTrackIdentityVerification:
             _mock_response(200, _begin_download_html(first)),
             _mock_response(200, "ok"),
             _mock_response(200, _begin_download_html(first)),
-            _mock_response(200, content=b"mp3"),
+            _mock_response(200, content=FAKE_MP3),
         ]
         dl = _make_dl(session)
         dl._last_filename = f"{SONG}(Zither_Custom_Backing_Track).mp3"
@@ -658,39 +662,326 @@ class TestTrackIdentityVerification:
                               max_wait=0.0, poll_interval=0.0)
 
 
+def _stream_then(exc):
+    """A downloader whose MP3 fetch sends a few bytes, then raises `exc`."""
+    def iter_content(chunk_size):
+        yield FAKE_MP3[:10]
+        raise exc
+    r = _mock_response(200)
+    r.iter_content = iter_content
+    session = MagicMock()
+    session.get.return_value = r
+    return _make_dl(session)
+
+
 class TestAtomicMp3Write:
     """A partially-written .mp3 must never appear at `dest`: re-runs skip any
     track whose .mp3 exists, so a truncated file would never be re-fetched."""
 
-    def _stream_then(self, exc):
-        def iter_content(chunk_size):
-            yield b"partial-bytes"
-            raise exc
-        r = _mock_response(200)
-        r.iter_content = iter_content
-        session = MagicMock()
-        session.get.return_value = r
-        return _make_dl(session)
-
     def test_success_leaves_only_dest(self, tmp_path):
         session = MagicMock()
-        session.get.return_value = _mock_response(200, content=b"mp3-bytes")
+        session.get.return_value = _mock_response(200, content=FAKE_MP3)
         dest = tmp_path / "t.mp3"
-        assert _make_dl(session)._fetch_mp3(CDN_URL_NEW, dest) == 9
-        assert dest.read_bytes() == b"mp3-bytes"
+        assert _make_dl(session)._fetch_mp3(CDN_URL_NEW, dest) == len(FAKE_MP3)
+        assert dest.read_bytes() == FAKE_MP3
         assert [p.name for p in tmp_path.iterdir()] == ["t.mp3"]
 
     def test_network_error_mid_stream_leaves_nothing(self, tmp_path):
-        dl = self._stream_then(ConnectionError("reset"))
+        dl = _stream_then(ConnectionError("reset"))
         with pytest.raises(MP3FetchError):
             dl._fetch_mp3(CDN_URL_NEW, tmp_path / "t.mp3")
         assert list(tmp_path.iterdir()) == []
 
     def test_interrupt_mid_stream_leaves_nothing(self, tmp_path):
-        dl = self._stream_then(KeyboardInterrupt())
+        dl = _stream_then(KeyboardInterrupt())
         with pytest.raises(KeyboardInterrupt):
             dl._fetch_mp3(CDN_URL_NEW, tmp_path / "t.mp3")
         assert list(tmp_path.iterdir()) == []
+
+
+CHALLENGE = '<html><script src="/_fs-ch-abc/x.js"></script></html>'
+HTML = {"Content-Type": "text/html; charset=utf-8"}
+
+
+class TestHashAndVerification:
+    """F6: the accepted render's hash is recorded before the fetch, so a
+    failed fetch can't make the next track mistake it for fresh. F18: each
+    result says whether the server's label was checked."""
+
+    def _first_track(self, fetch_responses):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            _mock_response(200, _begin_download_html(_cdn(HASH_NEW, label="Bass"))),
+            *fetch_responses,
+        ]
+        return _make_dl(session), session
+
+    def test_failed_fetch_still_advances_last_hash(self, tmp_path):
+        dl, _ = self._first_track([ConnectionError("1"), ConnectionError("2"),
+                                   ConnectionError("3")])
+        with pytest.raises(MP3FetchError):
+            dl.download_track(target_index=2, dest=tmp_path / "t.mp3",
+                              poll_interval=0.0, fetch_retry_backoff=0.0)
+        assert dl._last_hash == HASH_NEW
+
+    def test_retry_after_fetch_challenge_needs_a_new_render(self, tmp_path):
+        from packages.utils.bot_challenge import BotChallengeError
+
+        newer = _cdn("ddd0000000000001", label="Bass")
+        dl, session = self._first_track(
+            [_mock_response(200, headers=HTML, text=CHALLENGE)])
+        with pytest.raises(BotChallengeError):
+            dl.download_track(target_index=2, dest=tmp_path / "t.mp3",
+                              poll_interval=0.0, fetch_retry_backoff=0.0)
+        assert dl._last_hash == HASH_NEW
+
+        session.get.side_effect = [
+            _mock_response(200, "ok"),
+            _mock_response(200, _begin_download_html(_cdn(HASH_NEW, label="Bass"))),
+            _mock_response(200, _begin_download_html(newer)),
+            _mock_response(200, content=FAKE_MP3),
+        ]
+        result = dl.download_track(target_index=2, dest=tmp_path / "t.mp3",
+                                   poll_interval=0.0)
+        assert "ddd0000000000001" in result.url
+
+    def test_result_verified_false_on_hash_only(self, tmp_path):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            _mock_response(200, _begin_download_html(CDN_URL_NEW)),
+            _mock_response(200, content=FAKE_MP3),
+        ]
+        result = _make_dl(session).download_track(
+            target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+        assert result.verified is False
+        assert result.server_label is None
+
+
+def _refused():
+    import requests
+    import urllib3
+
+    return requests.ConnectionError(urllib3.exceptions.MaxRetryError(
+        None, "u", urllib3.exceptions.NewConnectionError(None, "refused")))
+
+
+class TestRequestErrors:
+    """F2/F30: requests errors become direct-API errors. A basket.php
+    request that provably never left fails only the track; one that may
+    have reached the server is treated like a 503 (rest of song to the
+    browser). begin_download.html polls tolerate failures to the deadline."""
+
+    def _basket_raises(self, exc, tmp_path):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            exc,
+        ]
+        _make_dl(session).download_track(
+            target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+
+    def test_basket_connect_timeout_is_a_track_failure(self, tmp_path):
+        import requests
+
+        with pytest.raises(BasketUpdateError) as err:
+            self._basket_raises(requests.ConnectTimeout("x"), tmp_path)
+        assert not isinstance(err.value, BasketTimeoutError)
+
+    def test_basket_refused_is_a_track_failure(self, tmp_path):
+        with pytest.raises(BasketUpdateError):
+            self._basket_raises(_refused(), tmp_path)
+
+    def test_basket_read_timeout_counts_as_503(self, tmp_path):
+        import requests
+
+        with pytest.raises(BasketTimeoutError):
+            self._basket_raises(requests.ReadTimeout("x"), tmp_path)
+
+    def test_basket_reset_after_send_counts_as_503(self, tmp_path):
+        import requests
+        import urllib3
+
+        with pytest.raises(BasketTimeoutError):
+            self._basket_raises(
+                requests.ConnectionError(urllib3.exceptions.ProtocolError("reset")),
+                tmp_path)
+
+    def test_bare_connection_error_counts_as_503(self, tmp_path):
+        import requests
+
+        with pytest.raises(BasketTimeoutError):
+            self._basket_raises(requests.ConnectionError(), tmp_path)
+
+    def test_basket_503_message_has_elapsed_and_body(self, tmp_path):
+        with pytest.raises(BasketTimeoutError) as err:
+            self._basket_raises(_mock_response(503, "first byte timeout"), tmp_path)
+        assert "s; body:" in str(err.value)
+        assert "first byte timeout" in str(err.value)
+
+    def test_baseline_network_error_raises_request_error(self, tmp_path):
+        import requests
+
+        from packages.download_management.direct_api.direct_downloader import (
+            DirectAPIRequestError,
+        )
+
+        session = MagicMock()
+        session.get.side_effect = [requests.ConnectionError("down")]
+        with pytest.raises(DirectAPIRequestError):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+
+    def test_one_failed_poll_then_success(self, tmp_path):
+        import requests
+
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            requests.ConnectionError("blip"),
+            _mock_response(500, "oops"),
+            _mock_response(200, _begin_download_html(_cdn(HASH_NEW, label="Bass"))),
+            _mock_response(200, content=FAKE_MP3),
+        ]
+        result = _make_dl(session).download_track(
+            target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+        assert result.verified is True
+
+    def test_polls_failing_to_deadline_raise_request_error(self, tmp_path):
+        import requests
+
+        from packages.download_management.direct_api.direct_downloader import (
+            DirectAPIRequestError,
+        )
+
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            requests.ConnectionError("down"),
+        ]
+        with pytest.raises(DirectAPIRequestError, match="1 of 1 polls failed"):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3",
+                max_wait=0.0, poll_interval=0.0)
+
+    def test_one_failed_poll_then_stale_raises_request_error(self, tmp_path, monkeypatch):
+        # A failed poll may have hidden the render: at the deadline that is a
+        # request error (song to browser), not a plain stall.
+        import requests
+
+        import packages.download_management.direct_api.direct_downloader as dd
+
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            requests.ConnectionError("blip"),
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+        ]
+        # The deadline passes once the second poll has been made.
+        monkeypatch.setattr(dd.time, "monotonic",
+                            lambda: 10.0 if session.get.call_count >= 4 else 0.0)
+        with pytest.raises(dd.DirectAPIRequestError, match="1 of 2 polls failed"):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3",
+                max_wait=5.0, poll_interval=0.0)
+
+    def test_stall_with_no_url_names_the_body(self, tmp_path):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            _mock_response(200, "<html>please log in</html>"),
+        ]
+        with pytest.raises(MixGenTimeout, match="please log in"):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3",
+                max_wait=0.0, poll_interval=0.0)
+
+
+class TestFetchedBodyIsAnMp3:
+    """A 200 is not enough: the body must be a whole MP3 (finding F5), and
+    an existing .part, maybe a reverted finished track, is kept (F11)."""
+
+    def _fetch(self, tmp_path, **response):
+        session = MagicMock()
+        session.get.return_value = _mock_response(200, **response)
+        return _make_dl(session)._fetch_mp3(CDN_URL_NEW, tmp_path / "t.mp3")
+
+    def test_empty_body_is_rejected(self, tmp_path):
+        with pytest.raises(MP3FetchError):
+            self._fetch(tmp_path, content=b"")
+        assert list(tmp_path.iterdir()) == []
+
+    def test_html_content_type_is_rejected(self, tmp_path):
+        with pytest.raises(MP3FetchError, match="text/html"):
+            self._fetch(tmp_path, headers=HTML, text="<html>login</html>",
+                        content=FAKE_MP3)
+        assert not (tmp_path / "t.mp3").exists()
+
+    def test_challenge_page_raises_bot_challenge(self, tmp_path):
+        from packages.utils.bot_challenge import BotChallengeError
+
+        with pytest.raises(BotChallengeError):
+            self._fetch(tmp_path, headers=HTML, text=CHALLENGE)
+
+        session = MagicMock()
+        session.get.return_value = _mock_response(200, headers=HTML, text=CHALLENGE)
+        with pytest.raises(BotChallengeError):
+            _make_dl(session)._fetch_mp3_with_retry(
+                CDN_URL_NEW, tmp_path / "t.mp3", 3, 0.0)
+        assert session.get.call_count == 1
+
+    def test_short_read_against_content_length_is_rejected(self, tmp_path):
+        with pytest.raises(MP3FetchError) as err:
+            self._fetch(tmp_path, headers={"Content-Length": "999999"},
+                        content=FAKE_MP3)
+        assert "999999" in str(err.value)
+        assert str(len(FAKE_MP3)) in str(err.value)
+
+    def test_short_body_without_content_length_is_rejected(self, tmp_path):
+        with pytest.raises(MP3FetchError):
+            self._fetch(tmp_path, content=FAKE_MP3[:1000])
+
+    def test_content_length_ignored_when_encoded(self, tmp_path):
+        # Guard: passes before and after the fix.
+        size = self._fetch(
+            tmp_path, headers={"Content-Length": "5", "Content-Encoding": "gzip"},
+            content=FAKE_MP3)
+        assert size == len(FAKE_MP3)
+
+    def test_non_mp3_bytes_are_rejected(self, tmp_path):
+        from packages.utils.track_files import MIN_TRACK_BYTES
+
+        with pytest.raises(MP3FetchError) as err:
+            self._fetch(tmp_path,
+                        content=b"<!DOCTYPE html>" + b"\x00" * MIN_TRACK_BYTES)
+        assert repr(b"<!D") in str(err.value)
+
+    def test_existing_part_is_set_aside_not_destroyed(self, tmp_path):
+        (tmp_path / "t.mp3.part").write_bytes(b"OLD")
+        with pytest.raises(MP3FetchError):
+            _stream_then(ConnectionError("reset"))._fetch_mp3(
+                CDN_URL_NEW, tmp_path / "t.mp3")
+        assert (tmp_path / "t.mp3.part.leftover").read_bytes() == b"OLD"
+        assert not (tmp_path / "t.mp3.part").exists()
+
+    def test_existing_part_is_set_aside_on_success(self, tmp_path):
+        (tmp_path / "t.mp3.part").write_bytes(b"OLD")
+        self._fetch(tmp_path, content=FAKE_MP3)
+        assert (tmp_path / "t.mp3").read_bytes() == FAKE_MP3
+        assert (tmp_path / "t.mp3.part.leftover").read_bytes() == b"OLD"
+
+    def test_existing_part_survives_html_response(self, tmp_path):
+        (tmp_path / "t.mp3.part").write_bytes(b"OLD")
+        with pytest.raises(MP3FetchError):
+            self._fetch(tmp_path, headers=HTML, text="<html>login</html>")
+        assert (tmp_path / "t.mp3.part.leftover").read_bytes() == b"OLD"
 
 
 class TestStepTiming:
@@ -713,7 +1004,7 @@ class TestStepTiming:
         dl = _make_dl(MagicMock())
         dl._last_hash = HASH_OLD  # skip the first-call baseline snapshot
         monkeypatch.setattr(dl, "_call_basket", advance(0.5))
-        monkeypatch.setattr(dl, "_poll_for_fresh_url", advance(6.0, CDN_URL_NEW))
+        monkeypatch.setattr(dl, "_poll_for_fresh_url", advance(6.0, (CDN_URL_NEW, True)))
         monkeypatch.setattr(dl, "_fetch_mp3_with_retry", advance(300.0, 123))
 
         result = dl.download_track(target_index=3, dest=tmp_path / "t.mp3")

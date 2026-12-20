@@ -4,7 +4,7 @@ three HTTP calls (basket.php → begin_download.html polling → MP3 fetch).
 Lifecycle:
     dl = DirectDownloader(session, template_params, mixer_tracks, song_url)
     for K in range(len(mixer_tracks)):
-        result = dl.download_track(target_index=K, dest=Path(...), max_wait=60)
+        result = dl.download_track(target_index=K, dest=Path(...), max_wait=25)
 
 The instance maintains `_last_hash` across calls so repeat downloads only
 need to wait for the CDN URL hash to flip — no extra round-trips.
@@ -35,7 +35,11 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import unquote, urlencode
 
+import requests
+import urllib3
+
 from ...utils.bot_challenge import BotChallengeError, is_challenge_html
+from ...utils.track_files import MIN_TRACK_BYTES, has_mp3_header, set_aside
 from .trackslevels import MixerTrack, build_trackslevels
 
 logger = logging.getLogger(__name__)
@@ -47,11 +51,15 @@ logger = logging.getLogger(__name__)
 
 
 class BasketUpdateError(RuntimeError):
-    """basket.php returned a non-200 response. Includes URL + body excerpt."""
+    """basket.php failed in a way that leaves no render behind: the request
+    never reached the server (connect timeout, refused, DNS), or a non-200
+    other than 503. Includes a body excerpt when there is one."""
 
 
 class BasketTimeoutError(RuntimeError):
-    """basket.php returned 503 (Fastly "first byte timeout").
+    """basket.php returned 503 (Fastly "first byte timeout"), or a request
+    error after which the server may have the request (read timeout, reset
+    after send).
 
     The origin may still process the request and render it late. On
     2026-10-13 every direct-API track downloaded after such a 503 in the
@@ -62,13 +70,23 @@ class BasketTimeoutError(RuntimeError):
     """
 
 
+class DirectAPIRequestError(RuntimeError):
+    """begin_download.html was unreachable or answered non-200: on the
+    baseline snapshot, or on any poll when no render was accepted by the
+    deadline (a failed poll may have hidden the render). A render
+    may be in flight, so the orchestrator moves the rest of the song to the
+    browser, as for BasketTimeoutError."""
+
+
 class MixGenTimeout(TimeoutError):
     """begin_download.html never reported a fresh CDN URL hash within the
     allotted time. Means server-side mix-gen is stalled or never fired."""
 
 
 class MP3FetchError(RuntimeError):
-    """The CDN MP3 GET failed (network error or 5xx)."""
+    """The CDN MP3 GET failed: network error, non-200, or a body that isn't
+    a whole MP3 (empty, HTML, short of Content-Length, under the track
+    floor, or no MP3 header)."""
 
 
 class InvalidMP3UrlError(ValueError):
@@ -227,6 +245,9 @@ class DownloadResult:
     # The server's own label for what it rendered, or None when the
     # filename carried no resolvable label (hash-only fallback).
     server_label: Optional[str] = None
+    # True only when the server's label named the requested track; False on
+    # the hash-only fallback, even if a (non-matching) label was present.
+    verified: bool = False
     # Per-step wall time, so a slow track shows where the time went.
     # basket_s includes the first call's baseline begin_download snapshot.
     basket_s: float = 0.0
@@ -251,6 +272,7 @@ class DirectDownloader:
         self.song_url = song_url
         self._last_hash: Optional[str] = None
         self._last_filename: Optional[str] = None
+        self._last_begin_body = ""
         # Per-session tallies so a run can report how many tracks were
         # actually identity-verified vs accepted on the hash-only fallback.
         self.label_verified = 0
@@ -289,10 +311,13 @@ class DirectDownloader:
 
         # 3. Poll begin_download.html until the server reports a fresh
         #    render that it identifies as the track we asked for.
-        new_url = self._poll_for_fresh_url(
+        new_url, verified = self._poll_for_fresh_url(
             max_wait, poll_interval, target_index, new_levels
         )
-        new_hash = url_hash(new_url)
+        # Record the accepted render before the fetch: if the fetch fails,
+        # the next track must not mistake this render for a fresh one.
+        self._last_hash = url_hash(new_url)
+        self._last_filename = extract_filename(new_url)
         t_render = time.monotonic()
 
         # 4. Fetch the MP3 to disk (with transient-failure retries).
@@ -302,14 +327,13 @@ class DirectDownloader:
 
         t_done = time.monotonic()
 
-        self._last_hash = new_hash
-        self._last_filename = extract_filename(new_url)
         return DownloadResult(
             path=dest,
             url=new_url,
             size_bytes=size,
             elapsed_s=t_done - t0,
             server_label=extract_track_label(new_url),
+            verified=verified,
             basket_s=t_basket - t0,
             render_s=t_render - t_basket,
             transfer_s=t_done - t_render,
@@ -321,9 +345,35 @@ class DirectDownloader:
         """One GET against begin_download.html; return the embedded MP3
         URL (or None if absent)."""
         url = self._build_begin_url()
-        r = self.session.get(url, timeout=30)
+        try:
+            r = self.session.get(url, timeout=30)
+        except requests.RequestException as e:
+            raise DirectAPIRequestError(
+                f"begin_download.html request failed: {e}") from e
         self._raise_if_challenged(r, "begin_download.html")
-        return extract_mp3_url(r.text)
+        body = r.text or ""
+        if r.status_code != 200:
+            raise DirectAPIRequestError(
+                f"begin_download.html returned {r.status_code}; "
+                f"body: {body[:200]!r}"
+            )
+        self._last_begin_body = body[:200]
+        return extract_mp3_url(body)
+
+    @staticmethod
+    def _never_sent(e: requests.RequestException) -> bool:
+        """True when the request provably never reached the server: a
+        connect timeout, or a refused/DNS-failed connection (urllib3 wraps
+        those as MaxRetryError(NewConnectionError); a reset after the
+        request was sent arrives as ProtocolError instead)."""
+        if isinstance(e, requests.ConnectTimeout):
+            return True
+        if isinstance(e, requests.ConnectionError) and e.args:
+            inner = e.args[0]
+            return (isinstance(inner, urllib3.exceptions.MaxRetryError)
+                    and isinstance(inner.reason,
+                                   urllib3.exceptions.NewConnectionError))
+        return False
 
     @staticmethod
     def _raise_if_challenged(response, endpoint: str) -> None:
@@ -345,11 +395,23 @@ class DirectDownloader:
         params = dict(self.template_params)
         params["trackslevels"] = trackslevels
         url = self.BASKET_URL + "?" + urlencode(params, safe=",.-")
-        r = self.session.get(url, timeout=30)
+        t0 = time.monotonic()
+        try:
+            r = self.session.get(url, timeout=30)
+        except requests.RequestException as e:
+            if self._never_sent(e):
+                raise BasketUpdateError(f"basket.php unreachable: {e}") from e
+            raise BasketTimeoutError(
+                f"basket.php request failed after "
+                f"{time.monotonic() - t0:.1f}s; it may have reached the "
+                f"server: {e}"
+            ) from e
         self._raise_if_challenged(r, "basket.php")
         if r.status_code == 503:
             raise BasketTimeoutError(
-                f"basket.php returned 503 for trackslevels={trackslevels[:80]!r}"
+                f"basket.php returned 503 for trackslevels={trackslevels[:80]!r} "
+                f"after {time.monotonic() - t0:.1f}s; "
+                f"body: {(r.text or '')[:200]!r}"
             )
         if r.status_code != 200:
             body = (r.text or "")[:200]
@@ -364,7 +426,7 @@ class DirectDownloader:
         poll_interval: float,
         target_index: int,
         trackslevels: str,
-    ) -> str:
+    ) -> tuple[str, bool]:
         """Poll until the server reports a render that is BOTH fresh (hash
         differs from the last download) AND identified as `target_index`.
 
@@ -377,6 +439,8 @@ class DirectDownloader:
         polling the cart still holds the PREVIOUS track's render; judging
         those by label would flag every ordinary slow render as a mismatch
         and destroy the stall/mismatch distinction.
+
+        Returns (url, verified): verified is True only on a label match.
         """
         deadline = time.monotonic() + max_wait
         attempt = 0
@@ -384,10 +448,21 @@ class DirectDownloader:
         mismatch_label = None
         rebasket_sent = False
         warned_unknown = False
+        poll_failures = 0
+        last_poll_error = None
+        no_url_body = None
 
         while True:
             attempt += 1
-            url = self._begin_download_url()
+            # One failed poll is not a failed render: keep polling to the
+            # deadline (the render may still land).
+            try:
+                url = self._begin_download_url()
+                no_url_body = None if url else self._last_begin_body
+            except DirectAPIRequestError as e:
+                poll_failures += 1
+                last_poll_error = e
+                url = None
             if url:
                 last_seen_url = url
                 this_hash = url_hash(url)
@@ -400,7 +475,7 @@ class DirectDownloader:
 
                     if identified == target_index:
                         self.label_verified += 1
-                        return url
+                        return url, True
 
                     if identified is not None:
                         # Fresh render of a DIFFERENT track — the bug.
@@ -421,14 +496,14 @@ class DirectDownloader:
                             self._warn_unverified(warned_unknown, label)
                             warned_unknown = True
                             self.label_unverified += 1
-                            return url
+                            return url, False
                     else:
                         # No label at all — legacy/unknown filename shape.
                         # Fall back to hash-only (previous behaviour).
                         self._warn_unverified(warned_unknown, None)
                         warned_unknown = True
                         self.label_unverified += 1
-                        return url
+                        return url, False
 
             if time.monotonic() >= deadline:
                 # Record what we last saw, so the NEXT track cannot mistake
@@ -442,9 +517,19 @@ class DirectDownloader:
                         f"({attempt} polls, {max_wait}s); refusing to save "
                         f"wrong-track audio"
                     )
+                if poll_failures:
+                    raise DirectAPIRequestError(
+                        f"{poll_failures} of {attempt} polls failed; "
+                        f"last: {last_poll_error}"
+                    )
+                detail = (
+                    f"; last response had no MP3 URL, body: {no_url_body!r}"
+                    if no_url_body is not None else ""
+                )
                 raise MixGenTimeout(
                     f"begin_download.html did not return a fresh hash within "
                     f"{max_wait}s ({attempt} polls); last_url={last_seen_url!r}"
+                    f"{detail}"
                 )
             if poll_interval > 0:
                 time.sleep(poll_interval)
@@ -497,30 +582,68 @@ class DirectDownloader:
             "Referer": "https://www.karaoke-version.com/",
             "Accept": "*/*",
         }
+        # Write to a sibling .part file and rename only when complete:
+        # re-runs skip any existing .mp3, so a truncated one left by an
+        # interrupted run would never be re-fetched.
+        part = dest.with_name(dest.name + ".part")
         try:
             with self.session.get(
                 url, headers=headers, stream=True, timeout=180
             ) as r:
+                # An existing .part may be a finished track that reverted to
+                # its temp name (docs/investigations/2026-12-19-finished-
+                # tracks-reverted-to-temp-names.md): keep it, before anything
+                # below can fail.
+                if part.exists():
+                    set_aside(part)
                 if r.status_code != 200:
                     raise MP3FetchError(
                         f"CDN returned {r.status_code} for {url!r}"
                     )
+                content_type = r.headers.get("Content-Type") or ""
+                if "text/html" in content_type.lower():
+                    if is_challenge_html(r.text):
+                        raise BotChallengeError(
+                            "MP3 fetch returned a Fastly bot challenge"
+                        )
+                    raise MP3FetchError(
+                        f"CDN returned {content_type!r}, not audio, for {url!r}"
+                    )
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                # Write to a sibling .part file and rename only when complete:
-                # re-runs skip any existing .mp3, so a truncated one left by an
-                # interrupted run would never be re-fetched.
-                part = dest.with_name(dest.name + ".part")
                 try:
                     size = 0
                     with open(part, "wb") as f:
                         for chunk in r.iter_content(1 << 16):
                             f.write(chunk)
                             size += len(chunk)
+                    self._check_mp3_body(r, part, size, url)
                     os.replace(part, dest)
                 finally:
                     part.unlink(missing_ok=True)
                 return size
-        except MP3FetchError:
+        except (MP3FetchError, BotChallengeError):
             raise
         except Exception as e:
             raise MP3FetchError(f"fetching {url!r} failed: {e}") from e
+
+    @staticmethod
+    def _check_mp3_body(r, part: Path, size: int, url: str) -> None:
+        """Raise MP3FetchError unless `part` holds a whole MP3."""
+        if size == 0:
+            raise MP3FetchError(f"empty body for {url!r}")
+        expected = r.headers.get("Content-Length")
+        if expected is not None and not r.headers.get("Content-Encoding"):
+            if int(expected) != size:
+                raise MP3FetchError(
+                    f"short read: got {size} of {expected} bytes for {url!r}"
+                )
+        if size < MIN_TRACK_BYTES:
+            raise MP3FetchError(
+                f"body of {size} bytes is too small for a track, for {url!r}"
+            )
+        with open(part, "rb") as f:
+            head = f.read(3)
+        if not has_mp3_header(head):
+            raise MP3FetchError(
+                f"body does not start with an MP3 header ({head!r}) for {url!r}"
+            )

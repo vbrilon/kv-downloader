@@ -50,9 +50,10 @@ staging too.
 **Source:** gate 1 review of the Phase 3 fix 1 plan, 2026-12-20
 (`docs/decisions.md`, "honest end-of-run reporting").
 
-- A `.mp3` left by an earlier run counts as present, as the re-run skip
-  already assumes. A changed `key` is fix 4's (decision "Phase 3 review
-  outcome" #2).
+- A usable `.mp3` left by an earlier run counts as present whatever its
+  content (`docs/architecture.md` § "End of run"): a changed `key` is fix
+  4's (decision "Phase 3 review outcome" #2), and two songs with the same
+  `name` share a folder, so the second is skipped as already downloaded.
 - Never expected, so never listed: a track that `discover_tracks` drops on
   an element error (`track_manager.py:151-153`), and a `songs.yaml` entry
   the config manager rejects (`config_manager.py:96-97`).
@@ -64,11 +65,35 @@ staging too.
   (`@validation_safe` catches every exception), and a dead chromedriver
   reads "unexpected error" per song, instead of stopping the run. Both end
   unclean.
+- Ctrl-C and SIGTERM are ignored from the first Ctrl-C until cleanup ends:
+  while the summary prints and while `chrome_manager.quit()` runs (up to
+  60 s waiting on `.crdownload` files).
 - After Ctrl-C during a browser download, exit can lag up to
   `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
-- A raw `requests` error from basket.php or begin_download fails the whole
-  song (its remaining tracks are listed) until Phase 3 fix 2 wraps it as a
-  direct-API failure.
+
+## Direct-API safety limits (fix 2)
+
+**Severity:** Low.
+
+**Source:** gate 2 review of Phase 3 fix 2, 2026-12-20
+(`docs/decisions.md`, "2026-12-20: direct-API safety").
+
+**Fix sketch:** list set-aside paths in the end-of-run summary; apply the
+basket.php never-sent test to begin_download errors so a dead network fails
+the track instead.
+
+- `.leftover` files (set-aside junk `.mp3` or a kept `.part`) are only
+  logged, as a WARNING mid-run that the progress display can scroll away;
+  the summary doesn't list them. They pile up one per run for a track that
+  keeps downloading junk. Check with the `find` in
+  `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`.
+- After a bot check on the MP3 fetch, the retry can't succeed for a track
+  whose server label names no known track (hash-only fallback): the same
+  filename never counts as fresh, so it ends as `MixGenTimeout` after 25 s.
+  Needs label drift and a CDN challenge together; neither seen.
+- With the network down mid-song, polls failing to the deadline (or a failed
+  baseline snapshot) send the rest of the song to the browser, the slowest
+  route, rather than failing fast into the cascade abort.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 
@@ -87,9 +112,8 @@ added afterwards (PR #5).
 
 **Fix sketch:** once a slow line confirms `transfer` dominates, add a total
 deadline (e.g. 60 s) to the streaming loop in `_fetch_mp3` that raises
-`MP3FetchError` so `_fetch_mp3_with_retry` reconnects. While there, compare
-the bytes written to the response's `Content-Length` — nothing checks for a
-short read today.
+`MP3FetchError` so `_fetch_mp3_with_retry` reconnects. (A short read against
+`Content-Length` is already rejected, since fix 2.)
 
 ---
 

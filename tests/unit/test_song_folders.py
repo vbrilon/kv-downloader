@@ -14,6 +14,7 @@ import pytest
 sys.path.append(str(Path(__file__).parent.parent))
 from karaoke_automator import KaraokeVersionAutomator
 from packages.configuration import DOWNLOAD_FOLDER
+from tests.automator_helpers import write_track
 
 
 @pytest.mark.live
@@ -320,10 +321,12 @@ def test_track_file_already_exists(tmp_path, monkeypatch):
 
     song = {'name': 'Test Song', 'url': 'https://example.com/song'}
     (tmp_path / "Test Song").mkdir()
-    (tmp_path / "Test Song" / "Bass.mp3").write_bytes(b"x" * 100)
+    write_track(tmp_path / "Test Song" / "Bass.mp3")
+    (tmp_path / "Test Song" / "Click.mp3").write_bytes(b"x" * 100)  # junk: not present
 
     assert automator._track_file_already_exists(song, "Bass") is True
     assert automator._track_file_already_exists(song, "Drum Kit") is False
+    assert automator._track_file_already_exists(song, "Click") is False
 
 
 if __name__ == "__main__":

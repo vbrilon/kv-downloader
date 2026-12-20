@@ -86,14 +86,15 @@ overwrites it.
 - the song summary shows N/N, the run prints `✅ All tracks downloaded
   successfully!`, and the runner exits 0;
 - at least 60 s after the run ends, the folder holds N `.mp3` files and no
-  `.part`/`.crdownload` (reverts came up to 40 s late, see
+  `.part`/`.crdownload`/`.leftover` (reverts came up to 40 s late, see
   `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`);
 - in scratch-folder mode, the audio check against the user's finished folder
   passes (§ "Audio check" below).
 
 Report how many tracks went direct-API (`✅ direct-API:` lines) and how many
 through the browser (`Clicking download button`), and the basket.php 503
-count (`switching the rest`). A 503 in a one-song run is normal (every song
+count (`switching the rest`; since fix 2 this also counts basket.php request
+errors and `DirectAPIRequestError`, so read the line's reason). A 503 in a one-song run is normal (every song
 hit one on 2026-12-19); "direct-API exercised" means at least one
 `✅ direct-API:` line.
 

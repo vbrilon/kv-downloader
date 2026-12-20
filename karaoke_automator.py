@@ -29,6 +29,7 @@ from packages.utils.bot_challenge import (
     notify_user,
     wait_for_clearance,
 )
+from packages.utils.track_files import is_usable_track, set_aside
 
 # Chrome died: nothing else in the run can work. Re-raised past the
 # per-track `except Exception` handlers so the run stops.
@@ -223,11 +224,16 @@ class KaraokeVersionAutomator:
             if self.failed_downloads and not self._run_stopped:
                 self._retry_all_failures()
         except KeyboardInterrupt:
+            # A second Ctrl-C must not cut the summary short; main's finally
+            # restores the defaults after Chrome quits.
+            _ignore_signals()
             logging.warning("🛑 Interrupted: printing what was reached, then stopping")
-            self._finish_run(
-                failed=True,
-                abort_reason="interrupted (Ctrl-C/SIGTERM); later songs not attempted",
-            )
+            if self._song_tracks or self._song_failures:
+                reason = "interrupted (Ctrl-C/SIGTERM); later songs not attempted"
+            else:
+                reason = ("interrupted (Ctrl-C/SIGTERM) before any song's tracks "
+                          "were listed; nothing downloaded")
+            self._finish_run(failed=True, abort_reason=reason)
             raise
         except Exception as e:
             logging.error(f"Automation failed: {e}")
@@ -398,6 +404,7 @@ class KaraokeVersionAutomator:
 
         from packages.download_management.direct_api.direct_downloader import (
             BasketTimeoutError,
+            DirectAPIRequestError,
             DirectDownloader,
         )
         from packages.download_management.direct_api.session_capture import (
@@ -472,9 +479,11 @@ class KaraokeVersionAutomator:
                     song, track, song_key, downloader, song_path, session,
                     max_wait=DIRECT_API_MAX_WAIT_S,
                 )
-            except BasketTimeoutError as e:
-                # The 503'd request may still render late and shift every
-                # later fast-path track in this song by one (2026-10-13).
+            except (BasketTimeoutError, DirectAPIRequestError) as e:
+                # A request that may still render late (a 503, a basket
+                # request that may have reached the server, or begin_download
+                # failing with a render in flight) can shift every later
+                # fast-path track in this song by one (2026-10-13).
                 logging.warning(
                     f"⚠️  {e} — the site may render it late and shift later "
                     f"tracks; switching the rest of '{song['name']}' to "
@@ -593,6 +602,7 @@ class KaraokeVersionAutomator:
 
         track_name = self.sanitize_filename(track['name'])
 
+        self._set_aside_unusable_track(song, track_name)
         if self._track_file_already_exists(song, track_name):
             return self._record_skip_existing(song, track, track_name)
 
@@ -606,10 +616,12 @@ class KaraokeVersionAutomator:
             result = downloader.download_track(
                 target_index=data_index, dest=dest, max_wait=max_wait,
             )
-            verified = (
-                f"verified '{result.server_label}'" if result.server_label
-                else "UNVERIFIED (no server label)"
-            )
+            if result.verified:
+                verified = f"verified '{result.server_label}'"
+            elif result.server_label:
+                verified = f"UNVERIFIED (hash-only; server label '{result.server_label}')"
+            else:
+                verified = "UNVERIFIED (no server label)"
             logging.info(
                 f"✅ direct-API: {track_name} → {result.size_bytes:,} bytes "
                 f"in {result.elapsed_s:.1f}s (basket {result.basket_s:.1f}s, "
@@ -663,6 +675,7 @@ class KaraokeVersionAutomator:
         # pass uses this fast path; the retry tier (_attempt_track_download)
         # always tries the actual download because something must have failed
         # for it to reach the retry queue.
+        self._set_aside_unusable_track(song, track_name)
         if self._track_file_already_exists(song, track_name):
             return self._record_skip_existing(song, track, track_name)
 
@@ -705,18 +718,30 @@ class KaraokeVersionAutomator:
 
         return success
 
-    def _track_file_already_exists(self, song, track_name):
-        """True if `<song folder>/<track_name>.mp3` is already on disk.
-
-        Used to make re-runs idempotent: tracks that finished in a prior run
-        get skipped instead of redownloaded.
-        """
+    def _track_path(self, song, track_name):
+        """`<song folder>/<track_name>.mp3` in the download folder."""
         # Read fresh from the config module each call (like file_manager._download_folder)
         # so tests that monkeypatch packages.configuration.config.DOWNLOAD_FOLDER work.
         from packages.configuration import config as _config
-        DOWNLOAD_FOLDER = _config.DOWNLOAD_FOLDER
         song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
-        return (Path(DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3").exists()
+        return Path(_config.DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3"
+
+    def _track_file_already_exists(self, song, track_name):
+        """True if `<song folder>/<track_name>.mp3` is a usable MP3
+        (packages/utils/track_files.py). Never moves files.
+
+        Used to make re-runs idempotent: tracks that finished in a prior run
+        get skipped instead of redownloaded. An unreadable file raises.
+        """
+        return is_usable_track(self._track_path(song, track_name))
+
+    def _set_aside_unusable_track(self, song, track_name):
+        """Before a download: move a junk `<track>.mp3` (read, and too small or
+        not an MP3) to `.leftover`, so the new download can take its name.
+        An unreadable file raises and stays where it is."""
+        path = self._track_path(song, track_name)
+        if path.is_file() and not is_usable_track(path):
+            set_aside(path)
 
     def _record_skip_existing(self, song, track, track_name):
         """Mark an already-on-disk track as completed in stats/progress.
@@ -785,21 +810,14 @@ class KaraokeVersionAutomator:
     def _is_downloaded(self, song, track):
         return (song['url'], track['index']) in self._downloaded
 
-    def _missing_track_files(self, song, tracks, downloaded_only=True):
-        """Tracks without their final <track>.mp3 in the song folder.
-
-        downloaded_only=True (the per-song check that feeds the Tier 1
-        retry): only tracks counted as downloaded and not already queued.
-        Direct-API failures and cascade-aborted tracks are left alone there:
-        they are deliberately not retried via the browser path (see
-        _download_single_track_direct_api).
-
-        downloaded_only=False (the end-of-run check): every expected track,
-        whatever the code recorded about it.
+    def _missing_track_files(self, song, tracks):
+        """Tracks counted as downloaded, not already queued, and without a
+        usable <track>.mp3 in the song folder: the per-song check that feeds
+        the Tier 1 retry. Direct-API failures and cascade-aborted tracks are
+        left alone: they are deliberately not retried via the browser path
+        (see _download_single_track_direct_api). The end-of-run check, over
+        every expected track, is _flag_missing_track_files.
         """
-        if not downloaded_only:
-            return [t for t in self._limit_tracks(tracks)
-                    if not self._track_file_already_exists(song, self.sanitize_filename(t['name']))]
         failed = {f['track']['index'] for f in self.failed_downloads
                   if f['song']['url'] == song['url']}
         return [t for t in self._limit_tracks(tracks)
@@ -825,9 +843,15 @@ class KaraokeVersionAutomator:
         not what the download code recorded, is the summary's truth."""
         self._final_missing = []
         for song, tracks in self._song_tracks:
-            for track in self._missing_track_files(song, tracks, downloaded_only=False):
-                reason = self._track_reasons.get(
-                    (song['url'], track['index']), "no .mp3 at end of run")
+            for track in self._limit_tracks(tracks):
+                # One unreadable file must not stop the check for the rest.
+                try:
+                    if self._track_file_already_exists(song, self.sanitize_filename(track['name'])):
+                        continue
+                    reason = self._track_reasons.get(
+                        (song['url'], track['index']), "no .mp3 at end of run")
+                except OSError as e:
+                    reason = f"existing .mp3 unreadable: {e}"
                 logging.error(f"❌ {track['name']} ({song['name']}) has no .mp3 at the end of the run: {reason}")
                 self._final_missing.append((song, track, reason))
                 self.stats.mark_track_failed(
@@ -848,6 +872,7 @@ class KaraokeVersionAutomator:
         """
         track_name = self.sanitize_filename(track['name'])
         success = False
+        self._set_aside_unusable_track(song, track_name)
 
         if self.progress:
             self.progress.update_track_status(track['index'], 'isolating')
@@ -942,11 +967,12 @@ class KaraokeVersionAutomator:
             try:
                 success = self._attempt_track_download(song, track, song.get('key', 0))
             except RUN_STOPPERS as e:
-                note = ("not retried (bot check)" if isinstance(e, BotChallengeError)
-                        else "not retried (browser closed)")
+                cause = "bot check" if isinstance(e, BotChallengeError) else "browser closed"
                 logging.error(f"🛑 Stopping the final retry pass: {e}")
-                for left in remaining_failures[position:]:
-                    self._note_track_failure(left['song'], left['track'], note)
+                self._note_track_failure(song, track, f"retry stopped ({cause})")
+                for left in remaining_failures[position + 1:]:
+                    self._note_track_failure(left['song'], left['track'],
+                                             f"not retried ({cause})")
                 self._run_stopped = True
                 return
             except Exception as e:
@@ -994,8 +1020,11 @@ class KaraokeVersionAutomator:
             print(f"\n{'='*60}")
             print("\n".join(lines))
             print(f"{'='*60}\n")
+        # Printed already: log to the file only (the console handler shows
+        # WARNING and up), so the summary isn't shown twice.
+        log = logging.info if self.show_progress else logging.error
         for line in lines:
-            logging.error(line)
+            log(line)
         return False
 
     def _finish_song_processing(self, song):
