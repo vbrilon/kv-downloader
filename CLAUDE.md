@@ -48,6 +48,7 @@ setup, direct-HTTP per-track downloads.
 | Building or parsing a `trackslevels` query value | [`docs/site-flow/trackslevels-format.md`](docs/site-flow/trackslevels-format.md) |
 | Why same-input MP3 renders produce different SHA-256s (don't write equality tests) | [`docs/site-flow/mp3-encoder-nondeterminism.md`](docs/site-flow/mp3-encoder-nondeterminism.md) |
 | Looking for known-but-deferred work / open issues | [`docs/known-issues.md`](docs/known-issues.md) |
+| Why something was decided (review ground rules, accepted trade-offs); recording a new decision | [`docs/decisions.md`](docs/decisions.md) |
 | Investigating a past bug — has someone already chased this? | [`docs/investigations/`](docs/investigations/) |
 | A track's audio is a *different* track, comparing MP3 audio (sample-level vs loudness-envelope correlation), parsing the server's track label from the CDN filename | [`docs/investigations/2026-07-30-wrong-track-audio.md`](docs/investigations/2026-07-30-wrong-track-audio.md) |
 | Where the last session left off | `HANDOFF.md` when present (archive: `docs/handoff-*.md`) |
