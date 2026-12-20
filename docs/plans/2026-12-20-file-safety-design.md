@@ -23,12 +23,17 @@ that could rename finished files goes.
    browser path's download detection and `quit()`'s wait. The method keeps
    its name (`cleanup_partial_downloads`; the DI interface uses it).
 2. **F17, `quit()` wait:** wait only on `.crdownload` files directly in the
-   folder last passed to `ChromeManager.set_download_path` (the current
-   song), not a recursive glob of the library; no wait when none was set.
-   Why: a reverted track anywhere in the library cost up to 60 s at every
-   exit and twice per headless CAPTCHA swap. With decision 1, leftovers
-   from earlier runs are set aside at song start, so the current folder
-   holds only this run's downloads.
+   folder last passed to `ChromeManager.set_download_path` (the last browser
+   download's song folder; none on a direct-API-only run), not a recursive
+   glob of the library, and only while one of them was modified in the last
+   `DOWNLOAD_ACTIVE_WINDOW_S` (30 s). Why: a reverted track anywhere in the
+   library cost up to 60 s at every exit and twice per headless CAPTCHA
+   swap; a live Chrome download keeps writing, while a revert is a rename,
+   which keeps the old mtime (checked on macOS 2026-12-20), so a track that
+   reverts during this run in this very folder no longer stalls exit either
+   (gate 1 design review I3). Residual: if the CDP call fails, Chrome may
+   download into the library root, which `quit()` no longer watches; that
+   is legacy-path only and goes to fix 6.
 3. **F21, song folder can't be created:** `setup_song_folder` raises instead
    of returning the library root. Why: writing into the root overwrites
    same-named tracks of other songs; the song failing is honest (the
