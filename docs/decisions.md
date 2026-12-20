@@ -174,8 +174,8 @@ follows the findings' own proposal or a gate 1 review finding.
 3. **A song folder that can't be created raises** (F21) instead of using
    the library root, where tracks would overwrite other songs' tracks.
 4. **`final_cleanup_pass`, its helpers and the `__main__` `*.crdownload`
-   glob are deleted** (F22, F23). This settles the Phase 2 hand-on (#5 of
-   "Phase 2 outcome"): the reviewers agreed it was dead and could only
+   glob are deleted** (F22, F23). This settles hand-on #5 of "2026-12-19: Phase 2
+   dead-code inventory outcome": the reviewers agreed it was dead and could only
    rename finished files.
 5. **Accepted:** `.crdownload.leftover` files from interrupted browser
    downloads now pile up like fix 2's `.leftover` files
