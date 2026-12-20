@@ -57,9 +57,6 @@ DOWNLOAD_COMPLETION_TIMEOUT = 60
 # scan (2s TTL) so the cost is negligible.
 DOWNLOAD_CHECK_INTERVAL = 1
 
-# Session Constants
-SESSION_MAX_AGE_SECONDS = 24 * 60 * 60  # 24 hours
-
 # UI Constants
 PROGRESS_BAR_WIDTH = 20
 LOG_INTERVAL_SECONDS = 10

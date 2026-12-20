@@ -941,8 +941,6 @@ if __name__ == "__main__":
                        help='Run in debug mode with visible browser and detailed file logging')
     parser.add_argument('--force-login', action='store_true',
                        help='Force fresh login instead of using saved session')
-    parser.add_argument('--clear-session', action='store_true',
-                       help='Clear saved session data and exit')
     parser.add_argument('--max-tracks', type=int, default=None,
                        help='Maximum tracks per song to process (default: all tracks)')
     parser.add_argument('--legacy-selenium-download', action='store_true',
@@ -951,17 +949,6 @@ if __name__ == "__main__":
                             'A/B comparison or if the site changes the inline mixer init script.')
     args = parser.parse_args()
 
-    # Handle session clearing
-    if args.clear_session:
-        from packages.authentication import LoginManager
-        # Create a temporary login manager just to clear session
-        temp_login = LoginManager(None, None)
-        if temp_login.clear_session():
-            print("✅ Saved session data cleared successfully")
-        else:
-            print("❌ Could not clear session data")
-        exit(0)
-    
     # Setup logging based on debug mode
     setup_logging(args.debug)
     

@@ -55,3 +55,26 @@ archive (7 tier-2 probes, 3 mixer-state probes, `probe_script_source.py`,
 `inspect_selectors.py` and `verify_solo_button_detection.py`), and all 13
 went to `tools/archive/` (index: `tools/archive/README.md`). Why: the table
 is what the user approved; "11" was a miscount. Keep 3 and delete 3 stand.
+
+## 2026-12-19: remove the write-only session file and `--clear-session`
+
+PR #29. A follow-up to Phase 2, approved by the user.
+
+1. **What:** delete `LoginManager.save_session` and its two calls,
+   `LoginManager.clear_session`, the `session_file` parameter (and the
+   `.cache/` it created), `SESSION_MAX_AGE_SECONDS`, and the
+   `--clear-session` CLI flag, with their tests and docs.
+2. **Why:** no reader. At `cba4726`, `grep -rn -e 'pickle.load' -e
+   'session_file' --include=*.py packages` found no `pickle.load`. The only
+   uses of `session_file` were `__init__` (`login_manager.py:30-44`), the
+   writer (`:409`) and the unlink (`:422-423`). Login persists via
+   `chrome_profile/`.
+   `--clear-session` only deleted that file, so it never logged anyone out.
+   `SESSION_MAX_AGE_SECONDS` had no reader since PR #27.
+3. **The flag:** the user chose to drop `--clear-session` rather than keep
+   it pointing at nothing. `--force-login` stays.
+4. **The file already on disk:** the primary checkout's
+   `.cache/session_data.pkl` (session cookies, mode 644) is no longer
+   written. The user approved deleting it and the then-empty `.cache/` by
+   hand after the merge. `.gitignore` keeps its `.cache` and
+   `session_data.pkl` lines.

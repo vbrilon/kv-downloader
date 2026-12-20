@@ -17,10 +17,10 @@ and to smoke-test a feature branch from its worktree before merge.
 runner in the scratchpad.
 
 - **cwd is always the primary checkout** (the repo root, never a worktree):
-  `chrome_profile/`, `.cache/` and `logs/` are cwd-relative.
+  `chrome_profile/` and `logs/` are cwd-relative.
 - **`PYTHONPATH`** is the code under test: the primary checkout for `main`,
-  or the worktree path for a branch (worktrees have no `.env`, Chrome
-  profile or session cache, and the branch must never be checked out in the
+  or the worktree path for a branch (worktrees have no `.env` or Chrome
+  profile, and the branch must never be checked out in the
   primary).
 - **`.env` is not cwd-relative**: `config.py` calls `load_dotenv()` with no
   path, which searches upward from `config.py`'s own folder, so a worktree's

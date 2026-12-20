@@ -7,9 +7,7 @@ logout fallbacks, form field discovery, and cookie management to prevent
 regressions in the critical authentication system.
 """
 
-import pickle
 import sys
-import tempfile
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, call, patch
@@ -32,31 +30,12 @@ class TestLoginManagerInitialization(TestCase):
         self.mock_driver = Mock()
         self.mock_wait = Mock()
     
-    def test_initialization_with_default_session_file(self):
-        """Test LoginManager initializes with default session file path"""
+    def test_initialization(self):
+        """Test LoginManager stores its driver and wait"""
         manager = LoginManager(self.mock_driver, self.mock_wait)
-        
+
         self.assertEqual(manager.driver, self.mock_driver)
         self.assertEqual(manager.wait, self.mock_wait)
-        self.assertEqual(str(manager.session_file), ".cache/session_data.pkl")
-    
-    def test_initialization_with_custom_session_file(self):
-        """Test LoginManager initializes with custom session file path"""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            custom_path = f"{temp_dir}/session.pkl"
-            manager = LoginManager(self.mock_driver, self.mock_wait, custom_path)
-            
-            self.assertEqual(str(manager.session_file), custom_path)
-    
-    @patch('pathlib.Path.mkdir')
-    def test_initialization_creates_session_directory(self, mock_mkdir):
-        """Test LoginManager creates session directory on initialization"""
-        with tempfile.TemporaryDirectory() as temp_dir:
-            session_file = f"{temp_dir}/cache/session.pkl"
-            LoginManager(self.mock_driver, self.mock_wait, session_file)
-            
-            # Verify directory creation was attempted
-            mock_mkdir.assert_called_once_with(parents=True, exist_ok=True)
 
 
 class TestLoginStatusChecking(TestCase):
@@ -278,17 +257,14 @@ class TestLoginFlow(TestCase):
         self.manager = LoginManager(self.mock_driver, self.mock_wait)
     
     @patch.object(LoginManager, 'is_logged_in')
-    @patch.object(LoginManager, 'save_session')
     @patch.object(LoginManager, 'click_login_link')
-    def test_login_already_logged_in(self, mock_click_link, mock_save, mock_is_logged_in):
+    def test_login_already_logged_in(self, mock_click_link, mock_is_logged_in):
         """Test login short-circuits when already logged in"""
         mock_is_logged_in.return_value = True
 
         result = self.manager.login("user", "pass")
 
         self.assertTrue(result)
-        # Already-logged-in path returns immediately without re-saving or re-entering flow
-        mock_save.assert_not_called()
         mock_click_link.assert_not_called()
     
     @patch.object(LoginManager, 'is_logged_in')
@@ -301,12 +277,11 @@ class TestLoginFlow(TestCase):
         mock_click_link.return_value = True
         mock_fill_form.return_value = True
         
-        with patch.object(self.manager, 'save_session'):
-            result = self.manager.login("user", "pass")
-            
-            self.assertTrue(result)
-            mock_click_link.assert_called_once()
-            mock_fill_form.assert_called_once_with("user", "pass")
+        result = self.manager.login("user", "pass")
+
+        self.assertTrue(result)
+        mock_click_link.assert_called_once()
+        mock_fill_form.assert_called_once_with("user", "pass")
     
     @patch.object(LoginManager, 'is_logged_in')
     @patch.object(LoginManager, 'click_login_link')
@@ -326,63 +301,9 @@ class TestLoginFlow(TestCase):
 
         with patch.object(self.manager, 'click_login_link', return_value=True):
             with patch.object(self.manager, 'fill_login_form', return_value=True):
-                with patch.object(self.manager, 'save_session'):
-                    result = self.manager.login("user", "pass", force_relogin=True)
+                result = self.manager.login("user", "pass", force_relogin=True)
 
-                    self.assertTrue(result)
-
-
-class TestSessionPersistence(TestCase):
-    """Test session saving"""
-    
-    def setUp(self):
-        """Set up LoginManager with temporary session file"""
-        self.mock_driver = Mock()
-        # Driver attributes that get pickled need real values, not Mock objects
-        self.mock_driver.current_url = "https://www.karaoke-version.com"
-        self.mock_driver.execute_script.return_value = {}
-        self.mock_driver.get_window_size.return_value = {"width": 1280, "height": 800}
-        self.mock_wait = Mock()
-        self.temp_dir = tempfile.mkdtemp()
-        self.session_file = Path(self.temp_dir) / "test_session.pkl"
-        self.manager = LoginManager(self.mock_driver, self.mock_wait, str(self.session_file))
-
-    def tearDown(self):
-        """Clean up temporary files"""
-        if self.session_file.exists():
-            self.session_file.unlink()
-        Path(self.temp_dir).rmdir()
-
-    def test_save_session_creates_file(self):
-        """Test save_session creates session file with cookies"""
-        # Use simple dict data that can be pickled, not Mock objects
-        simple_cookies = [
-            {"name": "session_id", "value": "abc123"},
-            {"name": "user_pref", "value": "dark_mode"}
-        ]
-        self.mock_driver.get_cookies.return_value = simple_cookies
-
-        result = self.manager.save_session()
-
-        self.assertTrue(result)
-        self.assertTrue(self.session_file.exists())
-
-        # Verify session data was saved
-        with open(self.session_file, 'rb') as f:
-            saved_data = pickle.load(f)
-
-        self.assertIn('cookies', saved_data)
-        self.assertIn('timestamp', saved_data)
-        self.assertEqual(saved_data['cookies'], simple_cookies)
-
-    @patch('packages.authentication.login_manager.logging.info')
-    def test_save_session_logging(self, mock_log):
-        """Test save_session logs success message"""
-        self.mock_driver.get_cookies.return_value = []
-
-        self.manager.save_session()
-
-        mock_log.assert_called_with(f"💾 Session data saved to {self.session_file}")
+                self.assertTrue(result)
 
 
 class TestCookieManagement(TestCase):
@@ -472,21 +393,9 @@ class TestAuthenticationIntegration(TestCase):
     def setUp(self):
         """Set up LoginManager with mock dependencies"""
         self.mock_driver = Mock()
-        # Driver attributes that get pickled need real values, not Mock objects
-        self.mock_driver.current_url = "https://www.karaoke-version.com"
-        self.mock_driver.execute_script.return_value = {}
-        self.mock_driver.get_window_size.return_value = {"width": 1280, "height": 800}
         self.mock_wait = Mock()
-        self.temp_dir = tempfile.mkdtemp()
-        self.session_file = Path(self.temp_dir) / "integration_session.pkl"
-        self.manager = LoginManager(self.mock_driver, self.mock_wait, str(self.session_file))
-    
-    def tearDown(self):
-        """Clean up temporary files"""
-        if self.session_file.exists():
-            self.session_file.unlink()
-        Path(self.temp_dir).rmdir()
-    
+        self.manager = LoginManager(self.mock_driver, self.mock_wait)
+
     def test_complete_login_logout_cycle(self):
         """Test complete login followed by logout"""
         # Mock successful login

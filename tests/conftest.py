@@ -367,10 +367,7 @@ def mock_login_manager(mock_webdriver, mock_webdriver_wait):
     login_manager.login.return_value = True
     login_manager.is_logged_in.return_value = True
     login_manager.logout.return_value = True
-    
-    # Session persistence
-    login_manager.save_session.return_value = True
-    
+
     return login_manager
 
 

@@ -18,13 +18,13 @@ setup, direct-HTTP per-track downloads.
   link, Homebrew removed that formula: rebuild the venv (README setup).
   Never use plain `venv .` or `--clear` here: the env dir is the repo
   root, so the first overwrites `.gitignore` and the second wipes the repo.
-- **Tests**: `bin/python -m pytest tests/unit/` — 482 tests as of
+- **Tests**: `bin/python -m pytest tests/unit/` — 475 tests as of
   2026-12-19.
 - **Lint/format**: `bin/ruff check .` and `bin/ruff format --check .`
   (`.pre-commit-config.yaml` also lists black, but pre-commit isn't
   installed in the venv).
 - **Auth**: `KV_USERNAME`/`KV_PASSWORD` in the gitignored `.env`, Chrome
-  profile in `chrome_profile/` + session cache in `.cache/session_data.pkl`.
+  profile in `chrome_profile/`.
   All of these are secrets (global rules): never print, commit or copy them.
 - **Downloads land in**: `~/Dropbox/New_Song_Tracks/<song folder>/`
   (resolved by `packages/file_operations/file_manager._download_folder`).

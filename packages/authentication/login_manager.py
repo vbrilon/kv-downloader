@@ -1,9 +1,6 @@
 """Login management for Karaoke-Version.com authentication"""
 
 import logging
-import pickle
-import time
-from pathlib import Path
 
 from selenium.common.exceptions import (
     ElementClickInterceptedException,
@@ -27,22 +24,17 @@ from packages.utils import selenium_safe, validation_safe
 class LoginManager:
     """Handles all login-related functionality for Karaoke-Version.com"""
     
-    def __init__(self, driver, wait, session_file=".cache/session_data.pkl"):
+    def __init__(self, driver, wait):
         """
         Initialize login manager
-        
+
         Args:
             driver: Selenium WebDriver instance
             wait: WebDriverWait instance
-            session_file: Path to file for storing session data (cookies, etc.)
         """
         self.driver = driver
         self.wait = wait
-        self.session_file = Path(session_file)
-        
-        # Create session storage directory if it doesn't exist
-        self.session_file.parent.mkdir(parents=True, exist_ok=True)
-    
+
     @validation_safe(return_value=False, operation_name="login status check")
     def is_logged_in(self):
         """Check if user is currently logged in"""
@@ -355,76 +347,9 @@ class LoginManager:
         # Verify login success
         if self.is_logged_in():
             logging.info("✅ Login successful!")
-            # Save session data for future use
-            self.save_session()
             return True
         else:
             logging.error("❌ Login failed - verification unsuccessful")
-            return False
-    
-    def save_session(self):
-        """Save current browser session data (cookies, localStorage, etc.) to file"""
-        try:
-            session_data = {
-                'cookies': self.driver.get_cookies(),
-                'url': self.driver.current_url,
-                'timestamp': time.time(),
-                'user_agent': self.driver.execute_script("return navigator.userAgent"),
-                'window_size': self.driver.get_window_size()
-            }
-            
-            # Try to get localStorage data (actual key-value pairs only)
-            try:
-                local_storage_script = """
-                var storage = {};
-                for (var i = 0; i < localStorage.length; i++) {
-                    var key = localStorage.key(i);
-                    storage[key] = localStorage.getItem(key);
-                }
-                return storage;
-                """
-                local_storage = self.driver.execute_script(local_storage_script)
-                session_data['localStorage'] = local_storage
-            except Exception as e:
-                logging.debug(f"Could not save localStorage: {e}")
-                session_data['localStorage'] = {}
-            
-            # Try to get sessionStorage data (actual key-value pairs only)
-            try:
-                session_storage_script = """
-                var storage = {};
-                for (var i = 0; i < sessionStorage.length; i++) {
-                    var key = sessionStorage.key(i);
-                    storage[key] = sessionStorage.getItem(key);
-                }
-                return storage;
-                """
-                session_storage = self.driver.execute_script(session_storage_script)
-                session_data['sessionStorage'] = session_storage
-            except Exception as e:
-                logging.debug(f"Could not save sessionStorage: {e}")
-                session_data['sessionStorage'] = {}
-            
-            # Save to file
-            with open(self.session_file, 'wb') as f:
-                pickle.dump(session_data, f)
-            
-            logging.info(f"💾 Session data saved to {self.session_file}")
-            return True
-            
-        except Exception as e:
-            logging.warning(f"⚠️ Could not save session data: {e}")
-            return False
-    
-    def clear_session(self):
-        """Clear saved session data"""
-        try:
-            if self.session_file.exists():
-                self.session_file.unlink()
-                logging.info("🗑️ Cleared saved session data")
-            return True
-        except Exception as e:
-            logging.warning(f"⚠️ Could not clear session data: {e}")
             return False
     
     def login_with_session_persistence(self, username=None, password=None, force_relogin=False):
@@ -453,8 +378,6 @@ class LoginManager:
             if self.is_logged_in():
                 logging.info("🎉 Already logged in via Chrome's persistent session!")
                 logging.info("⚡ Login skipped - using Chrome's native session persistence")
-                # Still save session data for our tracking
-                self.save_session()
                 return True
             else:
                 logging.info("💡 Chrome's native session not logged in")
