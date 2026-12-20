@@ -120,6 +120,10 @@ track if one turns up.
   server renders for such a song is unknown (none seen).
 - The retry tiers record their own reason ("browser retry failed"); the
   `🎛️ mixer state` log lines name the cause.
+- Songs with a `key` other than 0 download only through the browser
+  (~3x slower per track) until a direct-API render at a changed key is
+  verified: run one keyed song with the key gate lifted in a scratch
+  folder and check the pitch by ear.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 

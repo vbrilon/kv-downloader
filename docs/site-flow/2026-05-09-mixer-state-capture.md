@@ -99,6 +99,15 @@ silently downloaded tracks without a precount click — the
 `session_capture._read_live_precount` reads
 `window.mixer.parameters.precount` and overrides the static value.
 
+Since fix 4 (2026-12-20) the orchestrator no longer relies on that
+read: a page reload after the click (e.g. `capture_session` navigating
+when the URL string differs, finding F19) resets the live value too.
+`_download_all_tracks_direct_api` always sends `precount=1`, the way it
+sends `pitch`, and logs a warning when the captured value differed. The
+browser path reads `parameters.precount` and `mixer.pitch` live before
+every download (`TrackManager.read_mixer_state`; `docs/decisions.md`,
+"2026-12-20: mixer state after reload").
+
 **Rule of thumb:** if a value can be changed without reloading the
 page, read it live. Add a `_read_live_<param>` helper that prefers the
 live JS read and falls back to the static value only when the live

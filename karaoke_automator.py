@@ -419,9 +419,15 @@ class KaraokeVersionAutomator:
         if len(tracks_to_process) < len(tracks):
             logging.info(f"📊 Limiting to {self.max_tracks_per_song} tracks (of {len(tracks)} available) per --max-tracks")
 
-        if self.direct_api:
+        key = song.get('key', 0)
+        if self.direct_api and key == 0:
             self._download_all_tracks_direct_api(song, tracks_to_process, song_key)
             return
+        if self.direct_api:
+            # No live direct-API render at a changed key has been verified
+            # (docs/decisions.md, "mixer state after reload"); the browser path
+            # checks the key on the page before every download.
+            logging.info(f"🎵 key {key:+d}: browser downloads (direct-API not verified at a changed key)")
 
         for track in tracks_to_process:
             self._download_single_track(song, track, song_key)
@@ -455,10 +461,17 @@ class KaraokeVersionAutomator:
                 time.sleep(BETWEEN_TRACKS_PAUSE)
             return
 
-        # User-supplied key adjustment overrides the captured static default.
-        # The static script always has setPitch("0"); ensure_intro_count_enabled
-        # already ran (precount=1).
+        # The render follows these params, not the page: send the song's key
+        # and the intro count ourselves. A reload after the intro count was set
+        # (capture_session navigates when the URL string differs) leaves the
+        # page default, often "0" (finding F19).
         ctx.template_params['pitch'] = str(song_key)
+        if ctx.template_params.get('precount') != "1":
+            logging.warning(
+                f"⚠️ page intro count was {ctx.template_params.get('precount')!r}; "
+                f"sending precount=1"
+            )
+        ctx.template_params['precount'] = "1"
         logging.info(
             f"🎯 direct-API capture: prodid={ctx.template_params['prodid']}, "
             f"s={ctx.template_params['s']}, pitch={ctx.template_params['pitch']}, "

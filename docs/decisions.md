@@ -195,3 +195,11 @@ Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
    reload resets both, and before this the browser path saved such tracks
    at key 0 or without the count-in as success (F9). A page without the
    intro-count checkbox skips the intro-count part.
+2. **The direct path sends `precount=1` itself, and songs with a key ≠ 0
+   download only through the browser** until a direct-API render at a
+   changed key is verified live. Why: the render follows basket.php's
+   params, and a reload can leave the page's intro count off (F19); no
+   live evidence shows that basket.php renders `pitch` ≠ 0, or how the
+   server names such a file, while the browser path checks the key on the
+   page. Costs keyed songs the direct path's speed; no song sets a key
+   today.

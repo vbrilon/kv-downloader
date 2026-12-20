@@ -69,3 +69,47 @@ def test_request_error_moves_song_to_browser():
     assert [c.args[1]["name"] for c in a._download_single_track.call_args_list] == [
         "Drum Kit", "Bass"
     ]
+
+
+# --- fix 4: the direct path sends the intro count itself (F19) --------------
+
+
+def _capture_and_build(a, template_params):
+    """Run the direct path with a captured template; return the params the
+    DirectDownloader was built with."""
+    a._download_single_track_direct_api = Mock(return_value=True)
+    ctx = Mock(template_params=dict(template_params), cookies={}, ua="UA", mixer_tracks=[])
+    with patch("packages.download_management.direct_api.session_capture.capture_session",
+               return_value=ctx), \
+         patch("packages.download_management.direct_api.direct_downloader.DirectDownloader") as dl_cls, \
+         patch("karaoke_automator.time.sleep"):
+        dl_cls.return_value.label_unverified = 0
+        a._download_all_tracks_direct_api(SONG, TRACKS, 0)
+    return dl_cls.call_args.args[1]
+
+
+def test_precount_off_is_sent_as_on():
+    # A reload after the intro count was set (capture_session navigates when
+    # the URL string differs) leaves the page default, often "0".
+    params = _capture_and_build(_automator(), {"prodid": "1", "s": "2", "precount": "0"})
+    assert params["precount"] == "1"
+
+
+def test_precount_on_unchanged():
+    # Regression guard: passes before and after fix 4.
+    params = _capture_and_build(_automator(), {"prodid": "1", "s": "2", "precount": "1"})
+    assert params["precount"] == "1"
+
+
+def test_keyed_song_uses_browser():
+    # No live direct-API render at a changed key has been verified; the
+    # browser path is the one that checks the key on the page.
+    a = _automator()
+    a._download_all_tracks_direct_api = Mock()
+    song = {"name": "Tush", "url": "https://example.com/tush.html", "key": 2}
+    with patch("karaoke_automator.time.sleep"):
+        a._download_all_tracks(song, TRACKS, 2)
+    a._download_all_tracks_direct_api.assert_not_called()
+    assert [c.args[1]["name"] for c in a._download_single_track.call_args_list] == [
+        "Click", "Drum Kit", "Bass"
+    ]
