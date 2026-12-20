@@ -44,6 +44,7 @@ setup, direct-HTTP per-track downloads.
 | How basket.php params are captured from the page (direct-API foundation) | [`docs/site-flow/2026-05-09-mixer-state-capture.md`](docs/site-flow/2026-05-09-mixer-state-capture.md) |
 | Fastly bot-check CAPTCHA ("Client Challenge"), "No tracks found" on every song, direct-API "Fastly bot challenge", runs switching to browser downloads | [`docs/site-flow/2026-10-13-fastly-bot-challenge.md`](docs/site-flow/2026-10-13-fastly-bot-challenge.md) |
 | Legacy/browser downloads produce no file (modal shows, then `success=False`), Chrome download-folder permissions | [`docs/investigations/2026-10-13-legacy-download-external-volume.md`](docs/investigations/2026-10-13-legacy-download-external-volume.md) |
+| A run reports success but a track has no `.mp3`; leftover `.part`/`.crdownload` files in a song folder | [`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`](docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md) |
 | Building or parsing a `trackslevels` query value | [`docs/site-flow/trackslevels-format.md`](docs/site-flow/trackslevels-format.md) |
 | Why same-input MP3 renders produce different SHA-256s (don't write equality tests) | [`docs/site-flow/mp3-encoder-nondeterminism.md`](docs/site-flow/mp3-encoder-nondeterminism.md) |
 | Looking for known-but-deferred work / open issues | [`docs/known-issues.md`](docs/known-issues.md) |

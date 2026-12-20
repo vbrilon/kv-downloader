@@ -78,6 +78,10 @@ to the download folder's volume — see
   `verify_song_access` catches it.
 - `capture_session` navigates on its own only if not already on the song
   page (normally it is, right after `verify_song_access`).
+- A `CaptureError` on the first song page right after a solved CAPTCHA was
+  transient on 2026-12-19 (rerun was clean); see
+  `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
+  § "Also seen".
 
 ## Related: `503 first byte timeout` from basket.php
 
