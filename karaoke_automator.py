@@ -61,6 +61,13 @@ class KaraokeVersionAutomator:
         self.failed_downloads = []  # Track failures for retry
         self._song_tracks = []  # (song, tracks) checked again at end of run
         self._downloaded = set()  # (song url, track index) counted as downloaded
+        # End-of-run reporting: the summary's truth is the song folder.
+        self._track_reasons = {}  # (song url, track index) -> last failure reason
+        self._final_missing = []  # (song, track, reason) without .mp3 at end of run
+        self._song_failures = []  # (song, reason) for songs not (fully) processed
+        self._flag_error = None  # the end-of-run check itself failed
+        self._abort_reason = None  # the run ended early (exception, interrupt)
+        self._run_stopped = False  # Chrome gone or CAPTCHA unsolved: no more songs
 
         # Initialize browser manager
         self.chrome_manager = ChromeManager(headless=headless)
@@ -258,6 +265,7 @@ class KaraokeVersionAutomator:
         logging.info(f"Found {len(tracks)} tracks for {song['name']}")
         
         self._start_song_tracking(song, tracks)
+        self._register_song_tracks(song, tracks)
         self._setup_mixer_controls(song, song_key)
         self._prepare_song_folder(song)
         self._download_all_tracks(song, tracks, song_key)
@@ -474,19 +482,19 @@ class KaraokeVersionAutomator:
                 return None
 
     def _record_skip_due_to_cascade_abort(self, song, track):
-        """Mark a track as failed without attempting it — used after the
-        direct-API path has hit the consecutive-failure cap for a song."""
+        """Skip a track without attempting it — used after the direct-API
+        path has hit the consecutive-failure cap for a song. A track already
+        on disk (from an earlier run) still counts as present."""
         track_name = self.sanitize_filename(track['name'])
-        logging.warning(
-            f"⏭️  Skipping {track_name}: aborted after consecutive "
-            f"direct-API failures"
-        )
+        if self._track_file_already_exists(song, track_name):
+            self._record_skip_existing(song, track, track_name)
+            return
+        reason = "skipped after consecutive direct-API failures"
+        logging.warning(f"⏭️  Skipping {track_name}: {reason}")
         if self.progress:
             self.progress.update_track_status(track['index'], 'failed')
-        self.stats.record_track_completion(
-            song['name'], track_name, success=False,
-            error_message="skipped due to direct-API cascade abort",
-        )
+        self._note_track_failure(song, track, reason)
+        self.stats.mark_track_failed(song['name'], track_name, track['index'], reason)
 
     def _download_single_track_direct_api(self, song, track, song_key,
                                           downloader, song_path,
@@ -553,6 +561,7 @@ class KaraokeVersionAutomator:
             logging.error(
                 f"❌ direct-API wrong-track render for {track_name}: {e}"
             )
+            self._note_track_failure(song, track, f"direct-API wrong-track render: {e}")
             if self.progress:
                 self.progress.update_track_status(track['index'], 'failed')
             self.stats.record_track_completion(
@@ -562,6 +571,7 @@ class KaraokeVersionAutomator:
             return False
         except (BasketUpdateError, MixGenTimeout, MP3FetchError, InvalidPositionError) as e:
             logging.error(f"❌ direct-API failed for {track_name}: {e}")
+            self._note_track_failure(song, track, f"direct-API: {e}")
             if self.progress:
                 self.progress.update_track_status(track['index'], 'failed')
             self.stats.record_track_completion(
@@ -675,7 +685,20 @@ class KaraokeVersionAutomator:
             'attempt': 1,
             'reason': reason
         })
+        self._note_track_failure(song, track, reason)
         logging.info(f"📋 Queued for retry: {track['name']} (reason: {reason})")
+
+    def _note_track_failure(self, song, track, reason):
+        """Remember why a track failed, for the end-of-run summary. The last
+        reason wins. Only a track whose .mp3 is missing at the end is listed,
+        so a reason left over from a failure that a retry fixed never shows."""
+        self._track_reasons[(song['url'], track['index'])] = reason
+
+    def _register_song_tracks(self, song, tracks):
+        """Expect every (limited) track of this song on disk at the end of the
+        run. Registered before downloading, so a song that raises mid-way is
+        still checked."""
+        self._song_tracks.append((song, tracks))
 
     def _limit_tracks(self, tracks):
         """The tracks this run handles: all of them, or the first
@@ -690,14 +713,21 @@ class KaraokeVersionAutomator:
     def _is_downloaded(self, song, track):
         return (song['url'], track['index']) in self._downloaded
 
-    def _missing_track_files(self, song, tracks):
-        """Tracks counted as downloaded that have no final <track>.mp3 and
-        aren't already queued for retry or marked failed.
+    def _missing_track_files(self, song, tracks, downloaded_only=True):
+        """Tracks without their final <track>.mp3 in the song folder.
 
-        Tracks that never counted as downloaded (direct-API failures,
-        cascade-aborted tracks) are left alone: they are deliberately not
-        retried via the browser path (see _download_single_track_direct_api).
+        downloaded_only=True (the per-song check that feeds the Tier 1
+        retry): only tracks counted as downloaded and not already queued.
+        Direct-API failures and cascade-aborted tracks are left alone there:
+        they are deliberately not retried via the browser path (see
+        _download_single_track_direct_api).
+
+        downloaded_only=False (the end-of-run check): every expected track,
+        whatever the code recorded about it.
         """
+        if not downloaded_only:
+            return [t for t in self._limit_tracks(tracks)
+                    if not self._track_file_already_exists(song, self.sanitize_filename(t['name']))]
         failed = {f['track']['index'] for f in self.failed_downloads
                   if f['song']['url'] == song['url']}
         return [t for t in self._limit_tracks(tracks)
@@ -711,27 +741,25 @@ class KaraokeVersionAutomator:
         A finished file can be renamed back to its .part/.crdownload temp
         name after the download code has moved on (2026-12-19; see
         docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md).
-        Queuing it hands it to the Tier 1 retry. The song is remembered so
-        _flag_missing_track_files can check it again at the end of the run.
+        Queuing it hands it to the Tier 1 retry.
         """
-        self._song_tracks.append((song, tracks))
         for track in self._missing_track_files(song, tracks):
             logging.warning(f"⚠️ {track['name']} has no .mp3 in the song folder after downloading")
             self._record_failed_download(song, track, "Final .mp3 missing after download")
 
     def _flag_missing_track_files(self):
-        """End of run: any track of any song still without its .mp3 is a
-        permanent failure, so the failure summary names it. Catches files
-        renamed back after their song's own check."""
+        """End of run: every expected track of every song reached that has no
+        .mp3 is listed in the summary and counted failed in the stats. This,
+        not what the download code recorded, is the summary's truth."""
+        self._final_missing = []
         for song, tracks in self._song_tracks:
-            for track in self._missing_track_files(song, tracks):
-                logging.error(f"❌ {track['name']} ({song['name']}) has no .mp3 at the end of the run")
-                self.failed_downloads.append({
-                    'song': song,
-                    'track': track,
-                    'attempt': 3,
-                    'reason': "Final .mp3 missing at end of run",
-                })
+            for track in self._missing_track_files(song, tracks, downloaded_only=False):
+                reason = self._track_reasons.get(
+                    (song['url'], track['index']), "no .mp3 at end of run")
+                logging.error(f"❌ {track['name']} ({song['name']}) has no .mp3 at the end of the run: {reason}")
+                self._final_missing.append((song, track, reason))
+                self.stats.mark_track_failed(
+                    song['name'], self.sanitize_filename(track['name']), track['index'], reason)
 
     def _attempt_track_download(self, song, track, song_key):
         """Attempt to download a track without recording failure
@@ -852,33 +880,38 @@ class KaraokeVersionAutomator:
                 logging.info(f"✅ Final retry successful for {track_name}")
 
     def _display_failure_summary(self):
-        """Display summary of permanently failed downloads
-
-        Shows minimal info for each failure: track name and song URL
-        for easy manual recovery.
-        """
-        # Get permanent failures (attempt=3)
-        permanent_failures = [f for f in self.failed_downloads if f['attempt'] == 3]
-
-        if not permanent_failures:
+        """Print the end-of-run summary. Returns True only when every expected
+        track is on disk, no song failed, and the run wasn't cut short."""
+        clean = not (self._final_missing or self._song_failures
+                     or self._flag_error or self._abort_reason)
+        if clean:
             if self.show_progress:
                 print("\n✅ All tracks downloaded successfully!")
             else:
                 logging.info("All tracks downloaded successfully!")
-            return
+            return True
 
-        # Display failure summary
+        lines = []
+        if self._final_missing:
+            lines.append(f"❌ MISSING TRACKS ({len(self._final_missing)}):")
+            lines += [f"  - {track['name']} ({song['name']}): {reason}"
+                      for song, track, reason in self._final_missing]
+        if self._song_failures:
+            lines.append(f"❌ FAILED SONGS ({len(self._song_failures)}):")
+            lines += [f"  - {song['name']} ({song['url']}): {reason}"
+                      for song, reason in self._song_failures]
+        if self._flag_error:
+            lines.append(f"❌ COULD NOT CHECK FILES: {self._flag_error}")
+        if self._abort_reason:
+            lines.append(f"❌ RUN STOPPED EARLY: {self._abort_reason}")
+
         if self.show_progress:
             print(f"\n{'='*60}")
-            print(f"❌ FAILED DOWNLOADS ({len(permanent_failures)} track(s)):")
-            print(f"{'='*60}")
-            for f in permanent_failures:
-                print(f"  - {f['track']['name']} ({f['song']['url']})")
+            print("\n".join(lines))
             print(f"{'='*60}\n")
-        else:
-            logging.error(f"Failed downloads ({len(permanent_failures)} tracks):")
-            for f in permanent_failures:
-                logging.error(f"  - {f['track']['name']} ({f['song']['url']})")
+        for line in lines:
+            logging.error(line)
+        return False
 
     def _finish_song_processing(self, song):
         """Complete song processing and cleanup"""

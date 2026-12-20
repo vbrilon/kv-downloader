@@ -13,12 +13,8 @@ from unittest.mock import MagicMock, Mock
 
 import pytest
 
-from karaoke_automator import KaraokeVersionAutomator
 from packages.download_management.direct_api.direct_downloader import MP3FetchError
-
-SONG = {"name": "Test Song", "url": "https://example.com/test-song", "key": 0}
-DRUMS = {"name": "Drum Kit", "index": 1}
-BASS = {"name": "Bass", "index": 2}
+from tests.automator_helpers import BASS, DRUMS, SONG, make_automator
 
 
 @pytest.fixture
@@ -33,17 +29,7 @@ def song_dir(tmp_path, monkeypatch):
 
 @pytest.fixture
 def automator():
-    # Full init wants a real driver; build only what these methods use.
-    a = KaraokeVersionAutomator.__new__(KaraokeVersionAutomator)
-    a.download_manager = MagicMock()
-    a.download_manager.sanitize_filesystem_name.side_effect = lambda n: n
-    a.failed_downloads = []
-    a.max_tracks_per_song = None
-    a._song_tracks = []
-    a._downloaded = set()
-    a.progress = None
-    a.stats = MagicMock()
-    return a
+    return make_automator()
 
 
 def _queued(a, attempt):
@@ -95,7 +81,7 @@ def test_only_tracks_within_max_tracks_are_checked(automator, song_dir):
 
 
 def test_tracks_are_remembered_for_the_end_of_run_check(automator, song_dir):
-    automator._queue_missing_track_files(SONG, [DRUMS])
+    automator._register_song_tracks(SONG, [DRUMS])
 
     assert automator._song_tracks == [(SONG, [DRUMS])]
 
@@ -104,6 +90,7 @@ def test_check_runs_after_downloads_and_before_tier1_retry(automator):
     calls = []
     for step in (
         "_start_song_tracking",
+        "_register_song_tracks",
         "_setup_mixer_controls",
         "_prepare_song_folder",
         "_download_all_tracks",
@@ -186,7 +173,7 @@ def test_still_missing_at_end_of_run_is_a_permanent_failure(automator, song_dir)
 
     automator._flag_missing_track_files()
 
-    assert _queued(automator, 3) == ["Bass"]
+    assert [t["name"] for _s, t, _r in automator._final_missing] == ["Bass"]
 
 
 def test_permanent_failure_is_not_flagged_twice(automator, song_dir):
@@ -198,6 +185,7 @@ def test_permanent_failure_is_not_flagged_twice(automator, song_dir):
 
     automator._flag_missing_track_files()
 
+    assert [t["name"] for _s, t, _r in automator._final_missing] == ["Bass"]
     assert _queued(automator, 3) == ["Bass"]
 
 
