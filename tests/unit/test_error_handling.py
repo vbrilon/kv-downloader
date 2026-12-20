@@ -382,7 +382,7 @@ class TestErrorContext(TestCase):
         """Test context manager with successful operation"""
         
         with ErrorContext("test_operation") as ctx:
-            result = "success"
+            pass  # a successful operation
         
         self.assertIsNone(ctx.exception)
         
@@ -460,7 +460,7 @@ class TestErrorContext(TestCase):
         cleanup_mock = Mock()
         
         with ErrorContext("test_operation", cleanup_func=cleanup_mock):
-            result = "success"
+            pass  # a successful operation
         
         cleanup_mock.assert_not_called()
 
