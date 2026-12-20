@@ -503,3 +503,24 @@ class TestStatsReporter(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+def test_restart_then_mark_failed_adds_no_stale_time():
+    import itertools
+
+    # start_song, track start 100 s, success at 105 s, then later calls.
+    clock = itertools.chain([100.0, 100.0, 105.0], itertools.repeat(200.0))
+    with patch("packages.progress.stats_reporter.time.time", lambda: next(clock)):
+        r = StatsReporter()
+        r.start_song("S", "u", 1)
+        r.record_track_start("S", "Bass", 2)
+        r.record_track_completion("S", "Bass", success=True)
+        r.record_track_start("S", "Bass", 2)
+        r.mark_track_failed("S", "Bass", 2, "no .mp3 at end of run")
+    assert r.total_download_time == 0
+
+
+def test_report_shows_song_failure():
+    r = StatsReporter()
+    r.start_song("S", "u", 1)
+    r.mark_song_failed("S", "u", "re-login failed")
+    assert "Song failure: re-login failed" in r.generate_final_report()

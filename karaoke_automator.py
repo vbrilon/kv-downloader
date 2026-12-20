@@ -224,11 +224,16 @@ class KaraokeVersionAutomator:
             if self.failed_downloads and not self._run_stopped:
                 self._retry_all_failures()
         except KeyboardInterrupt:
+            # A second Ctrl-C must not cut the summary short; main's finally
+            # restores the defaults after Chrome quits.
+            _ignore_signals()
             logging.warning("🛑 Interrupted: printing what was reached, then stopping")
-            self._finish_run(
-                failed=True,
-                abort_reason="interrupted (Ctrl-C/SIGTERM); later songs not attempted",
-            )
+            if self._song_tracks or self._song_failures:
+                reason = "interrupted (Ctrl-C/SIGTERM); later songs not attempted"
+            else:
+                reason = ("interrupted (Ctrl-C/SIGTERM) before any song's tracks "
+                          "were listed; nothing downloaded")
+            self._finish_run(failed=True, abort_reason=reason)
             raise
         except Exception as e:
             logging.error(f"Automation failed: {e}")
@@ -963,11 +968,12 @@ class KaraokeVersionAutomator:
             try:
                 success = self._attempt_track_download(song, track, song.get('key', 0))
             except RUN_STOPPERS as e:
-                note = ("not retried (bot check)" if isinstance(e, BotChallengeError)
-                        else "not retried (browser closed)")
+                cause = "bot check" if isinstance(e, BotChallengeError) else "browser closed"
                 logging.error(f"🛑 Stopping the final retry pass: {e}")
-                for left in remaining_failures[position:]:
-                    self._note_track_failure(left['song'], left['track'], note)
+                self._note_track_failure(song, track, f"retry stopped ({cause})")
+                for left in remaining_failures[position + 1:]:
+                    self._note_track_failure(left['song'], left['track'],
+                                             f"not retried ({cause})")
                 self._run_stopped = True
                 return
             except Exception as e:
@@ -1015,8 +1021,11 @@ class KaraokeVersionAutomator:
             print(f"\n{'='*60}")
             print("\n".join(lines))
             print(f"{'='*60}\n")
+        # Printed already: log to the file only (the console handler shows
+        # WARNING and up), so the summary isn't shown twice.
+        log = logging.info if self.show_progress else logging.error
         for line in lines:
-            logging.error(line)
+            log(line)
         return False
 
     def _finish_song_processing(self, song):

@@ -65,6 +65,9 @@ staging too.
   (`@validation_safe` catches every exception), and a dead chromedriver
   reads "unexpected error" per song, instead of stopping the run. Both end
   unclean.
+- Ctrl-C and SIGTERM are ignored from the first Ctrl-C until cleanup ends:
+  while the summary prints and while `chrome_manager.quit()` runs (up to
+  60 s waiting on `.crdownload` files).
 - After Ctrl-C during a browser download, exit can lag up to
   `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
 - A raw `requests` error from basket.php or begin_download fails the whole

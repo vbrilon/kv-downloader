@@ -11,12 +11,24 @@ from unittest.mock import Mock, patch
 import pytest
 from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowException
 
+import karaoke_automator
 from packages.download_management.direct_api.direct_downloader import MixGenTimeout
 from packages.progress.stats_reporter import StatsReporter
 from packages.utils.bot_challenge import BotChallengeError
 from tests.automator_helpers import BASS, DRUMS, FAKE_MP3, SONG, make_automator, write_track
 
 SUCCESS = "All tracks downloaded successfully"
+
+_REAL_IGNORE_SIGNALS = karaoke_automator._ignore_signals
+
+
+@pytest.fixture(autouse=True)
+def _keep_pytest_interruptible(monkeypatch):
+    """run_automation ignores SIGINT/SIGTERM once interrupted; in a test that
+    would make the pytest process itself ignore Ctrl-C."""
+    ignore = Mock()
+    monkeypatch.setattr(karaoke_automator, "_ignore_signals", ignore)
+    return ignore
 
 
 @pytest.fixture
@@ -346,6 +358,7 @@ def test_tier2_stops_on_a_run_stopper(automator, stopper):
 
     assert automator._attempt_track_download.call_count == 1
     assert automator._run_stopped is True
+    assert automator._track_reasons[(SONG["url"], DRUMS["index"])].startswith("retry stopped (")
     assert automator._track_reasons[(SONG["url"], BASS["index"])].startswith("not retried (")
 
 
@@ -386,10 +399,9 @@ def test_interrupt_handler_raises_keyboard_interrupt():
 def test_ignore_signals_sets_sig_ign():
     import signal
 
-    import karaoke_automator as ka
 
     with patch("karaoke_automator.signal.signal") as set_handler:
-        ka._ignore_signals()
+        _REAL_IGNORE_SIGNALS()
 
     set_handler.assert_any_call(signal.SIGINT, signal.SIG_IGN)
     set_handler.assert_any_call(signal.SIGTERM, signal.SIG_IGN)
@@ -440,3 +452,59 @@ def test_progress_display_stops_before_the_summary(automator, error):
 
     assert automator.progress._stop_display is True
     assert not automator.progress._display_thread.is_alive()
+
+
+# --- fix 1's deferred minors (fix 2) -----------------------------------------
+
+
+def _one_song_failure(automator):
+    automator._song_failures.append((SONG, "re-login failed"))
+
+
+def test_printed_summary_is_not_logged_at_error(automator, caplog):
+    import logging
+
+    _one_song_failure(automator)
+    with caplog.at_level(logging.INFO):
+        automator._display_failure_summary()
+
+    failed_songs = [r for r in caplog.records if "FAILED SONGS" in r.getMessage()]
+    assert [r.levelno for r in failed_songs] == [logging.INFO]
+
+
+def test_unprinted_summary_is_logged_at_error(automator, caplog):
+    # Guard: passes before and after.
+    import logging
+
+    automator.show_progress = False
+    _one_song_failure(automator)
+    with caplog.at_level(logging.INFO):
+        automator._display_failure_summary()
+
+    failed_songs = [r for r in caplog.records if "FAILED SONGS" in r.getMessage()]
+    assert [r.levelno for r in failed_songs] == [logging.ERROR]
+
+
+def test_interrupt_ignores_signals_before_summary(automator, _keep_pytest_interruptible):
+    order = []
+    _keep_pytest_interruptible.side_effect = lambda: order.append("ignore")
+    _stub_run(automator, [SONG])
+    automator._process_single_song = Mock(side_effect=KeyboardInterrupt)
+    automator._display_failure_summary = Mock(
+        side_effect=lambda: order.append("summary") or False)
+
+    with pytest.raises(KeyboardInterrupt):
+        automator.run_automation()
+
+    assert order == ["ignore", "summary"]
+
+
+def test_interrupt_before_first_song_says_so(automator):
+    _stub_run(automator, [SONG])
+    automator.load_songs_config = Mock(side_effect=KeyboardInterrupt)
+    automator._display_failure_summary = Mock(return_value=False)
+
+    with pytest.raises(KeyboardInterrupt):
+        automator.run_automation()
+
+    assert "before any song's tracks were listed" in automator._abort_reason

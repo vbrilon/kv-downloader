@@ -51,6 +51,7 @@ class StatsReporter:
             self._clear_outcome(song_data, track_data)
             track_data['start_time'] = time.time()
             track_data['end_time'] = None
+            track_data['download_time'] = 0
             track_data['status'] = 'in_progress'
             return
         self._new_track_entry(song_data, track_name, track_index)
@@ -234,6 +235,8 @@ class StatsReporter:
             report_lines.append(f"   📊 Tracks: {song['completed_tracks']}/{song['track_count']} completed")
             report_lines.append(f"   ⏱️  Time: {self._format_duration(song_duration)}")
             report_lines.append(f"   🔗 URL: {song['url']}")
+            if song.get('song_failure'):
+                report_lines.append(f"   ❌ Song failure: {song['song_failure']}")
             
             # Show failed tracks if any
             failed_tracks = [t for t in song['tracks'] if t['status'] == 'failed']
