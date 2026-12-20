@@ -861,22 +861,22 @@ class KaraokeVersionAutomator:
         logging.info(f"🔄 Tier 1 Retry: {len(song_failures)} failed track(s) for {song['name']}")
 
         for failure in song_failures:
-            # Remove from list before retry
-            self.failed_downloads.remove(failure)
-
             track = failure['track']
             track_name = self.sanitize_filename(track['name'])
             logging.info(f"🔄 Retrying: {track_name}")
 
-            # Re-attempt download
+            # An entry leaves the queue only when its retry succeeds; if the
+            # retry raises, the song's error handler takes over and the entry
+            # stays (the end-of-run check lists the track anyway).
             success = self._attempt_track_download(song, track, song.get('key', 0))
 
             if not success:
                 # Still failed - mark as attempt 2 for Tier 2 retry
                 failure['attempt'] = 2
-                self.failed_downloads.append(failure)
+                self._note_track_failure(song, track, "browser retry failed")
                 logging.warning(f"⚠️ Retry failed for {track_name} - queued for final retry")
             else:
+                self.failed_downloads.remove(failure)
                 logging.info(f"✅ Retry successful for {track_name}")
 
     def _retry_all_failures(self):
@@ -896,25 +896,36 @@ class KaraokeVersionAutomator:
         print(f"🔄 FINAL RETRY PASS: {len(remaining_failures)} failed track(s)")
         print(f"{'='*60}\n")
 
-        for failure in remaining_failures:
-            # Remove from list before retry
-            self.failed_downloads.remove(failure)
-
+        for position, failure in enumerate(remaining_failures):
             song = failure['song']
             track = failure['track']
             track_name = self.sanitize_filename(track['name'])
 
             logging.info(f"🔄 Final retry: {track_name} from {song['name']}")
 
-            # Re-attempt download
-            success = self._attempt_track_download(song, track, song.get('key', 0))
+            try:
+                success = self._attempt_track_download(song, track, song.get('key', 0))
+            except RUN_STOPPERS as e:
+                note = ("not retried (bot check)" if isinstance(e, BotChallengeError)
+                        else "not retried (browser closed)")
+                logging.error(f"🛑 Stopping the final retry pass: {e}")
+                for left in remaining_failures[position:]:
+                    self._note_track_failure(left['song'], left['track'], note)
+                self._run_stopped = True
+                return
+            except Exception as e:
+                logging.error(f"❌ Final retry raised for {track_name}: {e}")
+                failure['attempt'] = 3
+                self._note_track_failure(song, track, f"retry error: {e}")
+                continue
 
             if not success:
                 # Permanent failure - mark as attempt 3
                 failure['attempt'] = 3
-                self.failed_downloads.append(failure)
+                self._note_track_failure(song, track, "browser retry failed")
                 logging.error(f"❌ Final retry failed for {track_name}")
             else:
+                self.failed_downloads.remove(failure)
                 logging.info(f"✅ Final retry successful for {track_name}")
 
     def _display_failure_summary(self):

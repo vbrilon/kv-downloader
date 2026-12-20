@@ -304,3 +304,70 @@ def test_clean_run_returns_true(automator, song_dir):
     automator._process_single_song = lambda song: automator._register_song_tracks(song, [BASS])
 
     assert automator.run_automation() is True
+
+
+# --- Task 4: the retry queue keeps an entry until its retry succeeds ---------
+
+
+def _entry(track, attempt, song=SONG):
+    return {"song": song, "track": track, "attempt": attempt, "reason": "Download failed"}
+
+
+def test_tier1_retry_that_raises_keeps_the_entry(automator):
+    entry = _entry(BASS, 1)
+    automator.failed_downloads.append(entry)
+    automator._attempt_track_download = Mock(side_effect=RuntimeError("boom"))
+
+    with pytest.raises(RuntimeError):
+        automator._retry_song_failures(SONG)
+
+    assert entry in automator.failed_downloads
+
+
+def test_tier2_retry_that_raises_moves_on(automator):
+    first, second = _entry(DRUMS, 2), _entry(BASS, 2)
+    automator.failed_downloads += [first, second]
+    automator._attempt_track_download = Mock(side_effect=[RuntimeError("x"), True])
+
+    automator._retry_all_failures()
+
+    assert automator.failed_downloads == [first]
+    assert first["attempt"] == 3
+    assert "x" in automator._track_reasons[(SONG["url"], DRUMS["index"])]
+
+
+@pytest.mark.parametrize("stopper", [InvalidSessionIdException("gone"), BotChallengeError("bot")])
+def test_tier2_stops_on_a_run_stopper(automator, stopper):
+    first, second = _entry(DRUMS, 2), _entry(BASS, 2)
+    automator.failed_downloads += [first, second]
+    automator._attempt_track_download = Mock(side_effect=stopper)
+
+    automator._retry_all_failures()
+
+    assert automator._attempt_track_download.call_count == 1
+    assert automator._run_stopped is True
+    assert automator._track_reasons[(SONG["url"], BASS["index"])].startswith("not retried (")
+
+
+def test_failed_retry_notes_reason(automator):
+    entry = _entry(BASS, 1)
+    automator.failed_downloads.append(entry)
+    automator._attempt_track_download = Mock(return_value=False)
+
+    automator._retry_song_failures(SONG)
+
+    assert entry["attempt"] == 2
+    assert automator._track_reasons[(SONG["url"], BASS["index"])] == "browser retry failed"
+
+
+@pytest.mark.parametrize("tier, attempt", [("_retry_song_failures", 1), ("_retry_all_failures", 2)])
+def test_successful_retry_removes_entry(automator, tier, attempt):
+    automator.failed_downloads.append(_entry(BASS, attempt))
+    automator._attempt_track_download = Mock(return_value=True)
+
+    if tier == "_retry_song_failures":
+        automator._retry_song_failures(SONG)
+    else:
+        automator._retry_all_failures()
+
+    assert automator.failed_downloads == []
