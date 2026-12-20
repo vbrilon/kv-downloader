@@ -5,8 +5,10 @@
 > `final_cleanup_pass` to Phase 3 concern 3 (default: delete if that review
 > agrees), `packages/di/` to Phase 4, and leftovers in
 > `docs/known-issues.md` ("Leftovers from the Phase 2 deletions"). The
-> remaining ruff codes are still to be recorded in Phase 6. **Next: Phase 3**
-> (four read-only reviewers on `main`). No open ⏸. This line is the single
+> remaining ruff codes are still to be recorded in Phase 6. **Phase 3
+> review done** (findings: `docs/investigations/2026-12-19-codebase-review-findings.md`,
+> 11 Critical). **Open ⏸:** the user approves the accepted findings and
+> fix order; then each fix goes through its own plan and gates. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.
 

@@ -50,6 +50,8 @@ setup, direct-HTTP per-track downloads.
 | Looking for known-but-deferred work / open issues | [`docs/known-issues.md`](docs/known-issues.md) |
 | Why something was decided (review ground rules, accepted trade-offs); recording a new decision | [`docs/decisions.md`](docs/decisions.md) |
 | About to delete or archive code, a tool or a CLI flag; is X still used? | [`docs/investigations/2026-12-19-dead-code-inventory.md`](docs/investigations/2026-12-19-dead-code-inventory.md) — evidence table (review plan Phase 2) |
+| Fixing a correctness bug in a download path; is X already a known finding? (Phase 3 review, severities, fix order, Phase 4 feed) | [`docs/investigations/2026-12-19-codebase-review-findings.md`](docs/investigations/2026-12-19-codebase-review-findings.md) |
+| basket.php 503 rate, or whether a song can stay on direct-API after a 503 | [`docs/investigations/2026-12-19-basket-503-hypotheses.md`](docs/investigations/2026-12-19-basket-503-hypotheses.md) |
 | Investigating a past bug — has someone already chased this? | [`docs/investigations/`](docs/investigations/) |
 | A track's audio is a *different* track, comparing MP3 audio (sample-level vs loudness-envelope correlation), parsing the server's track label from the CDN filename | [`docs/investigations/2026-07-30-wrong-track-audio.md`](docs/investigations/2026-07-30-wrong-track-audio.md) |
 | Where the last session left off | `HANDOFF.md` when present (archive: `docs/handoff-*.md`) |
