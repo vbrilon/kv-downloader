@@ -15,6 +15,8 @@ sys.path.append(str(Path(__file__).parent.parent.parent))
 
 from packages.authentication.login_manager import LoginManager
 
+TEST_CREDENTIALS = {"username": "test-user", "password": "test-pass"}
+
 
 def test_session_persistence_logic():
     """Test session persistence logic without real browser"""
@@ -126,7 +128,8 @@ def test_session_workflow():
         login_manager.save_session = Mock(return_value=True)
 
         print("1️⃣ Testing first login (no native session, no saved session)...")
-        result1 = login_manager.login_with_session_persistence()
+        # Explicit credentials: the defaults come from .env, which worktrees lack.
+        result1 = login_manager.login_with_session_persistence(**TEST_CREDENTIALS)
         assert result1, "First login should succeed"
         login_manager.login.assert_called_once()
         # is_logged_in is consulted before falling back to fresh login.
@@ -138,7 +141,7 @@ def test_session_workflow():
         login_manager.save_session.reset_mock()
         login_manager.is_logged_in = Mock(return_value=True)
 
-        result2 = login_manager.login_with_session_persistence()
+        result2 = login_manager.login_with_session_persistence(**TEST_CREDENTIALS)
         assert result2, "Native session shortcut should succeed"
         login_manager.login.assert_not_called()
         login_manager.save_session.assert_called_once()
@@ -149,7 +152,9 @@ def test_session_workflow():
         login_manager.save_session.reset_mock()
         login_manager.is_logged_in.reset_mock()
 
-        result3 = login_manager.login_with_session_persistence(force_relogin=True)
+        result3 = login_manager.login_with_session_persistence(
+            force_relogin=True, **TEST_CREDENTIALS
+        )
         assert result3, "Force relogin should succeed"
         login_manager.login.assert_called_once()
         # Force relogin must bypass the native-session shortcut entirely.
