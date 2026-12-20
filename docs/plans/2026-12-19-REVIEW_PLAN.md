@@ -254,8 +254,8 @@ recommendation (keep / archive / delete). Rows:
   them. A recommendation to remove it is a refactor plan, not a deletion.
 - `packages/csv_converter/`: used by `tools/csv_to_songs.py`, which the
   README documents, so the default is keep.
-- Other CLI flags (`--debug`, `--force-login`, `--clear-session`,
-  `--max-tracks`, `--legacy-selenium-download`) are kept and not listed.
+- Other CLI flags (`--debug`, `--force-login`, `--max-tracks`,
+  `--legacy-selenium-download`) are kept and not listed.
 
 ⏸ Present the table. The user decides. Approved deletions and archives then
 go through both gates as one plan and one PR; tests of deleted modules go

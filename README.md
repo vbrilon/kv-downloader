@@ -101,9 +101,6 @@ python karaoke_automator.py --debug
 # Force fresh login (bypass saved session)
 python karaoke_automator.py --force-login
 
-# Clear saved session and exit
-python karaoke_automator.py --clear-session
-
 # Opt out of the direct-HTTP path and use the legacy Selenium click flow
 # (slower; useful for A/B comparison or if the site changes the inline
 # mixer init script)
@@ -213,12 +210,7 @@ Your login persists through Chrome's own profile in `chrome_profile/`:
 ```bash
 # Force fresh login (ignore saved session)
 python karaoke_automator.py --force-login
-
-# Clear saved session data
-python karaoke_automator.py --clear-session
 ```
-
-**Session Data**: After each login the script also writes `.cache/session_data.pkl` (cookies, localStorage, etc.). Nothing reads it back; `--clear-session` deletes it, and it is safe to delete by hand.
 
 ---
 
@@ -252,7 +244,6 @@ python karaoke_automator.py --clear-session
 
 **"Force login not working"**
 - Update to latest version (fixed bug where `--force-login --debug` didn't properly log out)
-- Use `--clear-session` to manually clear saved session data if needed
 
 **"ERROR: string indices must be integers, not 'str'"**
 - Check `songs.yaml` for correct indentation (exactly 2 spaces per level)

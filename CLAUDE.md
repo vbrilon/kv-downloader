@@ -24,7 +24,7 @@ setup, direct-HTTP per-track downloads.
   (`.pre-commit-config.yaml` also lists black, but pre-commit isn't
   installed in the venv).
 - **Auth**: `KV_USERNAME`/`KV_PASSWORD` in the gitignored `.env`, Chrome
-  profile in `chrome_profile/` + session cache in `.cache/session_data.pkl`.
+  profile in `chrome_profile/`.
   All of these are secrets (global rules): never print, commit or copy them.
 - **Downloads land in**: `~/Dropbox/New_Song_Tracks/<song folder>/`
   (resolved by `packages/file_operations/file_manager._download_folder`).
