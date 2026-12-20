@@ -45,11 +45,7 @@ Next actions:
    duplicate-audio scan.
 4. **Execute the codebase review plan:**
    [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md).
-   Start with its Phase 0 (an adversarial review of the plan itself). It
-   doesn't depend on action 1: if the user has no new songs, go straight
-   here. Honour its ⏸ stop points, and send every major change through its
-   two gates (adversarial plan review and code review, both on Fable, else
-   Opus).
+   Follow its STATUS line. It doesn't depend on action 1.
 
 ## Repo state
 
