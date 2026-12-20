@@ -70,9 +70,6 @@ staging too.
   60 s waiting on `.crdownload` files).
 - After Ctrl-C during a browser download, exit can lag up to
   `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
-- A raw `requests` error from basket.php or begin_download fails the whole
-  song (its remaining tracks are listed) until Phase 3 fix 2 wraps it as a
-  direct-API failure.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 

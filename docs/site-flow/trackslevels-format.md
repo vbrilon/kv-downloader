@@ -131,7 +131,8 @@ _download_all_tracks_direct_api`):
   the same server-state issue affects both paths, so a retry just
   doubles the wait.
 - **Exception — basket.php 503 (2026-10-13):** a 503 moves the rest of
-  the song to legacy Selenium. Unlike a stall, a 503'd request can be
+  the song to legacy Selenium (so do other requests that may still render
+  since fix 2: `docs/architecture.md` § "Reliability: the fallback chain"). Unlike a stall, a 503'd request can be
   rendered late and shift later direct-API tracks' audio by one while
   their labels still verify; the browser path (which waits for the
   site's own ready modal) was correct every time. See

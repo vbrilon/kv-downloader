@@ -4,7 +4,7 @@ three HTTP calls (basket.php → begin_download.html polling → MP3 fetch).
 Lifecycle:
     dl = DirectDownloader(session, template_params, mixer_tracks, song_url)
     for K in range(len(mixer_tracks)):
-        result = dl.download_track(target_index=K, dest=Path(...), max_wait=60)
+        result = dl.download_track(target_index=K, dest=Path(...), max_wait=25)
 
 The instance maintains `_last_hash` across calls so repeat downloads only
 need to wait for the CDN URL hash to flip — no extra round-trips.

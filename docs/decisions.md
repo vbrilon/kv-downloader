@@ -111,3 +111,42 @@ Approved by the user; how it works: `docs/architecture.md` § "End of run".
    that is bot-checking the account.
 4. **Exit codes 0/1/130** (clean / anything missing or failed / interrupted).
    Accepted limits: `docs/known-issues.md`, "Honest-reporting limits".
+
+## 2026-12-20: direct-API safety (Phase 3 fix 2)
+
+Context: findings F2, F5, F6, F11, F12, F18, F30 in
+[`docs/investigations/2026-12-19-codebase-review-findings.md`](investigations/2026-12-19-codebase-review-findings.md),
+plus fix 1's deferred minors. The user approved the design; how it works:
+`docs/architecture.md` § "Reliability: the fallback chain" and § "End of run".
+
+1. **A basket.php request that may have reached the server sends the rest
+   of the song to the browser, like a 503.** Only a request that provably
+   never left (connect timeout, refused, DNS: urllib3's
+   `MaxRetryError(NewConnectionError)`) fails just the track. Why: a request
+   the server got can render late and shift later tracks by one
+   (2026-10-13), and `requests` can't tell a read timeout from a slow render.
+2. **begin_download.html: one failed poll is tolerated; failing to the
+   deadline sends the rest of the song to the browser.** Why: a render is in
+   flight once basket.php was sent; failing only the track would leave it
+   to land on the next track. A failed baseline snapshot (nothing in flight
+   yet) goes to the browser too, which is safe but needless: accepted to
+   keep one rule.
+3. **Files are set aside as `.leftover`, never deleted or overwritten, and a
+   file that can't be read is never moved** (the song fails instead). Why: a
+   reverted `.part` can be the only copy of a finished track (2026-12-19).
+4. **A track file counts only at 256 KiB or more with an MP3 header**, for
+   the re-run skip, the end-of-run check and a fresh fetch. Measured
+   2026-12-20 over the whole library:
+   `find -L ~/Dropbox/New_Song_Tracks -name '*.mp3' -type f | wc -l` → 633;
+   `… -exec stat -f '%z' {} + | sort -n | sed -n 1p` → 5659670;
+   `… -print0 | xargs -0 -n1 sh -c 'head -c 3 "$0" | xxd -p' | sort | uniq -c`
+   → `633 494433` (all `ID3`).
+5. **The accepted render's hash is recorded before the fetch, with no
+   exception.** Why: restoring it after a fetch-stage bot check would let
+   the retry accept the old render while the retry's own basket render
+   stays in flight (F7).
+6. **Made by the executor after the user approved the design, not yet seen
+   by them:** item 1's never-sent split (the design said "read timeout →
+   503, anything else fails the track"), item 2, item 3's unreadable-file
+   rule, the floor on a fresh fetch (item 4), and item 5. All were raised
+   by the gate 1 review and lean to the safe side.
