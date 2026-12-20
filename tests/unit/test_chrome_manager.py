@@ -1,7 +1,11 @@
 """Unit tests for Chrome browser management functionality"""
 
+import os
+import time
 import unittest
 from unittest.mock import Mock, patch
+
+import pytest
 
 from packages.browser.chrome_manager import ChromeManager
 
@@ -239,6 +243,77 @@ class TestChromeManager(unittest.TestCase):
         self.chrome_manager.quit()
         self.assertIsNone(self.chrome_manager.driver)
         self.assertIsNone(self.chrome_manager.wait)
+
+
+# --- quit() waits only on live downloads in the last download folder (F17) ---
+
+
+@pytest.fixture
+def quit_env(tmp_path, monkeypatch):
+    """A ChromeManager with a mock driver, both DOWNLOAD_FOLDER bindings on
+    tmp_path, and a fake sleep that counts calls and deletes every
+    .crdownload so a waiting implementation ends after one call."""
+    import packages.configuration as configuration
+    import packages.configuration.config as config
+
+    monkeypatch.setattr(config, "DOWNLOAD_FOLDER", str(tmp_path))
+    monkeypatch.setattr(configuration, "DOWNLOAD_FOLDER", str(tmp_path))
+    calls = []
+
+    def fake_sleep(_):
+        calls.append(1)
+        for f in tmp_path.rglob("*.crdownload"):
+            f.unlink()
+
+    monkeypatch.setattr("time.sleep", fake_sleep)
+    cm = ChromeManager(headless=True)
+    driver = Mock()
+    cm.driver = driver
+    return cm, driver, calls
+
+
+def _crdownload(path, age_s=0):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x")
+    if age_s:
+        old = time.time() - age_s
+        os.utime(path, (old, old))
+
+
+def test_quit_ignores_other_song_folders(tmp_path, quit_env):
+    cm, driver, calls = quit_env
+    _crdownload(tmp_path / "A" / "x.mp3.crdownload")
+    _crdownload(tmp_path / "B" / "sub" / "y.mp3.crdownload")
+    cm.set_download_path(tmp_path / "B")
+    cm.quit()
+    assert calls == []
+    driver.quit.assert_called_once()
+
+
+def test_quit_waits_on_live_download(tmp_path, quit_env):
+    cm, driver, calls = quit_env
+    _crdownload(tmp_path / "B" / "x.mp3.crdownload")
+    cm.set_download_path(tmp_path / "B")
+    cm.quit()
+    assert calls == [1]
+    driver.quit.assert_called_once()
+
+
+def test_quit_ignores_stale_crdownload(tmp_path, quit_env):
+    """A finished track reverted to its temp name keeps its old mtime."""
+    cm, driver, calls = quit_env
+    _crdownload(tmp_path / "B" / "x.mp3.crdownload", age_s=120)
+    cm.set_download_path(tmp_path / "B")
+    cm.quit()
+    assert calls == []
+
+
+def test_quit_without_download_path_does_not_wait(tmp_path, quit_env):
+    cm, driver, calls = quit_env
+    _crdownload(tmp_path / "x.mp3.crdownload")
+    cm.quit()
+    assert calls == []
+    driver.quit.assert_called_once()
 
 
 if __name__ == '__main__':

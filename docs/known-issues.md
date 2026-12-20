@@ -68,7 +68,9 @@ staging too.
   unclean.
 - Ctrl-C and SIGTERM are ignored from the first Ctrl-C until cleanup ends:
   while the summary prints and while `chrome_manager.quit()` runs (up to
-  60 s waiting on `.crdownload` files).
+  60 s waiting on a `.crdownload` written in the last 30 s in the last
+  browser download's folder; a track that reverted within 30 s of exit
+  holds it until 30 s old).
 - After Ctrl-C during a browser download, exit can lag up to
   `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
 
@@ -163,6 +165,11 @@ Worst case: N tracks × ~90s × 3 retry tiers = many minutes per song.
 **Why deferred:** capture rarely fails in practice. Documented because
 when it DOES fail, the user experience is bad (silent multi-minute
 hang). Pick this up the next time someone hits a slow run.
+
+**Also legacy-only (fix 6):** if Chrome's download path can't be set
+(`set_download_path` fails; the caller logs a warning and goes on), a
+download lands in the library root, which `quit()` doesn't watch since
+fix 3, so exit can close Chrome on it.
 
 ---
 
