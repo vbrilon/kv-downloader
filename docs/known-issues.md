@@ -16,21 +16,34 @@ or commit message before deleting.)
 
 ## Finished tracks can revert to temp names
 
-**Severity:** Medium. No audio is lost, but the run reports success while a
-track has no `.mp3` (5 of 58 tracks on 2026-12-19), so it goes unnoticed.
+**Severity:** Low–Medium. No audio is lost (5 of 58 tracks on 2026-12-19).
+Since 2026-12-19 a run detects it: a track counted as downloaded without
+its `.mp3` is retried, and named in the failure summary if still missing
+(`_queue_missing_track_files` / `_flag_missing_track_files`).
 
 **Source:** `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
 (evidence, the recovery used, and why Dropbox is suspected but not proven).
 
-**Fix sketch:**
-1. **Detect** (worth doing whatever the cause): after each song, check that
-   every track counted as completed has its final `<Track>.mp3`. Count a
-   missing one as failed so the existing end-of-run retry picks it up, and
-   name it in the failure summary.
-2. **Prevent**, if `fs_usage` confirms Dropbox: write direct-API `.part` files
-   to a staging dir outside the synced folder, then move the finished file
-   in (a copy, since it crosses volumes, so Dropbox never sees a rename).
-   The browser path would need Chrome's download dir pointed at staging too.
+**Gaps in the detection:**
+- A rename reverted after the end-of-run check (seen up to ~40 s after the
+  download) is still missed.
+- If a song raises mid-run, that song is never checked, and tracks still
+  queued (attempt 1–2) aren't named: the summary lists attempt 3 only.
+- The stats report still counts such a track as completed, so it can say
+  N/N while the failure summary lists the track.
+- The leftover `.part`/`.crdownload` stays in the folder after a successful
+  retry (`cleanup_partial_downloads` only removes `.crdownload`).
+- The legacy path names files `track_name.replace('_', ' ')` with spaces
+  collapsed (`file_manager.py` ~572), while the check (like the re-run skip)
+  expects the sanitized name verbatim. A track whose name has `_`, `<>:"/\|?*`
+  or double spaces would be flagged missing after every legacy download. No
+  current track names do.
+
+**Prevention, still open:** if `fs_usage` confirms Dropbox, write direct-API
+`.part` files to a staging dir outside the synced folder, then move the
+finished file in (a copy, since it crosses volumes, so Dropbox never sees a
+rename). The browser path would need Chrome's download dir pointed at
+staging too.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 
