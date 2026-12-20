@@ -32,9 +32,9 @@ Next actions:
      first in HANDOFF.md.
 2. **Act on the result:**
    - `Dropbox` did the renames: plan the prevention fix (known-issues
-     "Prevention, still open"). It touches direct-API and download code, so
-     follow TDD and get a review, then do a live smoke test
-     (`docs/validation/smoke-test-recipe.md`).
+     "Prevention, still open"). It counts as a major change, so it goes
+     through both review gates in the review plan (action 4), then TDD, then
+     a live smoke test (`docs/validation/smoke-test-recipe.md`).
    - Another process: record it in the investigation doc and rethink.
    - No leftovers: note the clean run in the investigation doc and repeat
      next batch.
@@ -43,6 +43,13 @@ Next actions:
    recover it as in that doc's § "Recovery used": compare its size with the
    logged byte count or the sibling tracks, rename it, and run the
    duplicate-audio scan.
+4. **Execute the codebase review plan:**
+   [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md).
+   Start with its Phase 0 (an adversarial review of the plan itself). It
+   doesn't depend on action 1: if the user has no new songs, go straight
+   here. Honour its ⏸ stop points, and send every major change through its
+   two gates (adversarial plan review and code review, both on Fable, else
+   Opus).
 
 ## Repo state
 
