@@ -117,7 +117,23 @@ def _direct_result():
         render_s=0.1,
         transfer_s=0.1,
         server_label="Bass",
+        verified=True,
     )
+
+
+def test_unverified_result_is_logged_unverified(automator, song_dir, caplog):
+    import logging
+
+    downloader = Mock()
+    result = _direct_result()
+    result.verified = False
+    downloader.download_track.return_value = result
+
+    with caplog.at_level(logging.INFO):
+        automator._download_single_track_direct_api(SONG, BASS, 0, downloader, song_dir)
+
+    assert "UNVERIFIED (hash-only; server label 'Bass')" in caplog.text
+    assert "verified 'Bass'" not in caplog.text
 
 
 def test_direct_api_success_counts_as_downloaded(automator, song_dir):

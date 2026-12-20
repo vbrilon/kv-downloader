@@ -230,6 +230,9 @@ class DownloadResult:
     # The server's own label for what it rendered, or None when the
     # filename carried no resolvable label (hash-only fallback).
     server_label: Optional[str] = None
+    # True only when the server's label named the requested track; False on
+    # the hash-only fallback, even if a (non-matching) label was present.
+    verified: bool = False
     # Per-step wall time, so a slow track shows where the time went.
     # basket_s includes the first call's baseline begin_download snapshot.
     basket_s: float = 0.0
@@ -292,10 +295,13 @@ class DirectDownloader:
 
         # 3. Poll begin_download.html until the server reports a fresh
         #    render that it identifies as the track we asked for.
-        new_url = self._poll_for_fresh_url(
+        new_url, verified = self._poll_for_fresh_url(
             max_wait, poll_interval, target_index, new_levels
         )
-        new_hash = url_hash(new_url)
+        # Record the accepted render before the fetch: if the fetch fails,
+        # the next track must not mistake this render for a fresh one.
+        self._last_hash = url_hash(new_url)
+        self._last_filename = extract_filename(new_url)
         t_render = time.monotonic()
 
         # 4. Fetch the MP3 to disk (with transient-failure retries).
@@ -305,14 +311,13 @@ class DirectDownloader:
 
         t_done = time.monotonic()
 
-        self._last_hash = new_hash
-        self._last_filename = extract_filename(new_url)
         return DownloadResult(
             path=dest,
             url=new_url,
             size_bytes=size,
             elapsed_s=t_done - t0,
             server_label=extract_track_label(new_url),
+            verified=verified,
             basket_s=t_basket - t0,
             render_s=t_render - t_basket,
             transfer_s=t_done - t_render,
@@ -367,8 +372,8 @@ class DirectDownloader:
         poll_interval: float,
         target_index: int,
         trackslevels: str,
-    ) -> str:
-        """Poll until the server reports a render that is BOTH fresh (hash
+    ) -> tuple[str, bool]:
+        """Return (url, verified). Poll until the server reports a render that is BOTH fresh (hash
         differs from the last download) AND identified as `target_index`.
 
         Freshness and identity are orthogonal gates and both are required:
@@ -403,7 +408,7 @@ class DirectDownloader:
 
                     if identified == target_index:
                         self.label_verified += 1
-                        return url
+                        return url, True
 
                     if identified is not None:
                         # Fresh render of a DIFFERENT track — the bug.
@@ -424,14 +429,14 @@ class DirectDownloader:
                             self._warn_unverified(warned_unknown, label)
                             warned_unknown = True
                             self.label_unverified += 1
-                            return url
+                            return url, False
                     else:
                         # No label at all — legacy/unknown filename shape.
                         # Fall back to hash-only (previous behaviour).
                         self._warn_unverified(warned_unknown, None)
                         warned_unknown = True
                         self.label_unverified += 1
-                        return url
+                        return url, False
 
             if time.monotonic() >= deadline:
                 # Record what we last saw, so the NEXT track cannot mistake

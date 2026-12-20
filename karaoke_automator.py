@@ -606,10 +606,12 @@ class KaraokeVersionAutomator:
             result = downloader.download_track(
                 target_index=data_index, dest=dest, max_wait=max_wait,
             )
-            verified = (
-                f"verified '{result.server_label}'" if result.server_label
-                else "UNVERIFIED (no server label)"
-            )
+            if result.verified:
+                verified = f"verified '{result.server_label}'"
+            elif result.server_label:
+                verified = f"UNVERIFIED (hash-only; server label '{result.server_label}')"
+            else:
+                verified = "UNVERIFIED (no server label)"
             logging.info(
                 f"✅ direct-API: {track_name} → {result.size_bytes:,} bytes "
                 f"in {result.elapsed_s:.1f}s (basket {result.basket_s:.1f}s, "

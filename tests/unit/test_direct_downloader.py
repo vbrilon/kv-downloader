@@ -595,6 +595,7 @@ class TestTrackIdentityVerification:
 
         assert result.url == good
         assert dest.read_bytes() == FAKE_MP3
+        assert result.verified is True
 
     def test_mismatch_reissues_basket_once_then_self_heals(self, tmp_path):
         """On the first fresh mismatch the cart update is re-sent — if it was
@@ -702,6 +703,64 @@ CHALLENGE = '<html><script src="/_fs-ch-abc/x.js"></script></html>'
 HTML = {"Content-Type": "text/html; charset=utf-8"}
 
 
+class TestHashAndVerification:
+    """F6: the accepted render's hash is recorded before the fetch, so a
+    failed fetch can't make the next track mistake it for fresh. F18: each
+    result says whether the server's label was checked."""
+
+    def _first_track(self, fetch_responses):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            _mock_response(200, _begin_download_html(_cdn(HASH_NEW, label="Bass"))),
+            *fetch_responses,
+        ]
+        return _make_dl(session), session
+
+    def test_failed_fetch_still_advances_last_hash(self, tmp_path):
+        dl, _ = self._first_track([ConnectionError("1"), ConnectionError("2"),
+                                   ConnectionError("3")])
+        with pytest.raises(MP3FetchError):
+            dl.download_track(target_index=2, dest=tmp_path / "t.mp3",
+                              poll_interval=0.0, fetch_retry_backoff=0.0)
+        assert dl._last_hash == HASH_NEW
+
+    def test_retry_after_fetch_challenge_needs_a_new_render(self, tmp_path):
+        from packages.utils.bot_challenge import BotChallengeError
+
+        newer = _cdn("ddd0000000000001", label="Bass")
+        dl, session = self._first_track(
+            [_mock_response(200, headers=HTML, text=CHALLENGE)])
+        with pytest.raises(BotChallengeError):
+            dl.download_track(target_index=2, dest=tmp_path / "t.mp3",
+                              poll_interval=0.0, fetch_retry_backoff=0.0)
+        assert dl._last_hash == HASH_NEW
+
+        session.get.side_effect = [
+            _mock_response(200, "ok"),
+            _mock_response(200, _begin_download_html(_cdn(HASH_NEW, label="Bass"))),
+            _mock_response(200, _begin_download_html(newer)),
+            _mock_response(200, content=FAKE_MP3),
+        ]
+        result = dl.download_track(target_index=2, dest=tmp_path / "t.mp3",
+                                   poll_interval=0.0)
+        assert "ddd0000000000001" in result.url
+
+    def test_result_verified_false_on_hash_only(self, tmp_path):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            _mock_response(200, _begin_download_html(CDN_URL_NEW)),
+            _mock_response(200, content=FAKE_MP3),
+        ]
+        result = _make_dl(session).download_track(
+            target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+        assert result.verified is False
+        assert result.server_label is None
+
+
 class TestFetchedBodyIsAnMp3:
     """A 200 is not enough: the body must be a whole MP3 (finding F5), and
     an existing .part, maybe a reverted finished track, is kept (F11)."""
@@ -802,7 +861,7 @@ class TestStepTiming:
         dl = _make_dl(MagicMock())
         dl._last_hash = HASH_OLD  # skip the first-call baseline snapshot
         monkeypatch.setattr(dl, "_call_basket", advance(0.5))
-        monkeypatch.setattr(dl, "_poll_for_fresh_url", advance(6.0, CDN_URL_NEW))
+        monkeypatch.setattr(dl, "_poll_for_fresh_url", advance(6.0, (CDN_URL_NEW, True)))
         monkeypatch.setattr(dl, "_fetch_mp3_with_retry", advance(300.0, 123))
 
         result = dl.download_track(target_index=3, dest=tmp_path / "t.mp3")
