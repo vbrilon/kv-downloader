@@ -12,8 +12,4 @@ Run with: `python -m pytest tests/test_*.py -v`
 ```bash
 # Run unit tests
 python -m pytest tests/test_*.py -v
-
-# Run specific inspection tool
-python tests/test_login.py
-python tests/extract_tracks.py
 ```

@@ -22,7 +22,7 @@ tests/
 │   ├── test_bass_isolation.py              # Bass track isolation
 │   ├── test_click_fix_validation.py        # Click handling fixes
 │   ├── test_config.py                      # Configuration testing
-│   ├── test_download_cleanup.py            # Download cleanup
+│   ├── test_download_cleanup.py            # Download-modal readiness
 │   ├── test_end_to_end_download.py         # Download workflow
 │   ├── test_end_to_end_fixed.py            # Fixed E2E workflow
 │   ├── test_filename_cleanup.py            # Filename sanitization

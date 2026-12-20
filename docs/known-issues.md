@@ -131,6 +131,12 @@ PR kept these because the inventory didn't approve them;
   persists through `chrome_profile/`. `--clear-session` deletes the file.
 - `download_manager.py` has 3 bare `except:` left (was 5), all in
   `_check_and_handle_inline_popups`. Note for the Phase 3 concern-4 brief.
+- Live-marked tests (`tests/integration/test_download_fix.py`,
+  `tests/integration/test_end_to_end_comprehensive.py`,
+  `tests/unit/test_song_folders.py::test_song_folder_creation`) used to
+  pass `cleanup_existing=True`, which emptied the song folder first. Now
+  a file left from an earlier run can satisfy their "file was downloaded"
+  check. Empty the folder by hand before running them.
 
 **Fix sketch:** delete the constant, `save_session` and its two calls
 (then decide whether `--clear-session` and `LoginManager.clear_session`
