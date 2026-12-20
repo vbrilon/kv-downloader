@@ -32,7 +32,6 @@ from ..utils import (
     ACTIVE_SOLO_CLASS_TOKENS,
     is_solo_button_active,
     js_click_with_scroll,
-    profile_timing,
 )
 
 
@@ -217,7 +216,6 @@ class DownloadManager:
         # the bug that made the previous code fall back to page_source polling.
         return True
 
-    @profile_timing("download_current_mix", "download_management", "method")
     def download_current_mix(self, song_url, track_name="current_mix", cleanup_existing=True, song_folder=None, key_adjustment=0, track_index=None):
         """Download the current track mix (after soloing)
         
@@ -278,7 +276,6 @@ class DownloadManager:
 
             return False
     
-    @profile_timing("_navigate_and_find_download_button", "download_management", "method")
     def _navigate_and_find_download_button(self, song_url):
         """Navigate to song page and locate download button
         
@@ -315,7 +312,6 @@ class DownloadManager:
         
         return download_button
     
-    @profile_timing("_validate_pre_download_requirements", "download_management", "method")
     def _validate_pre_download_requirements(self, track_name, track_index, song_name):
         """Verify the solo state once before clicking download.
 
@@ -336,7 +332,6 @@ class DownloadManager:
         )
         return False
     
-    @profile_timing("_execute_download_action", "download_management", "method")
     def _execute_download_action(self, download_button, track_index):
         """Execute download click and update progress tracking
         
@@ -356,7 +351,6 @@ class DownloadManager:
         
         return True
     
-    @profile_timing("_monitor_download_completion", "download_management", "method")
     def _monitor_download_completion(self, song_path, track_name, track_index, song_name):
         """Wait for download start and monitor completion
         
@@ -503,7 +497,6 @@ class DownloadManager:
         
         return initial_files
     
-    @profile_timing("_wait_for_download_readiness", "download_management", "method")
     def _wait_for_download_readiness(self, track_name, max_wait=60):
         """Wait for the readiness text to appear inside the populated modal.
 

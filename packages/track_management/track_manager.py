@@ -28,7 +28,7 @@ from ..configuration.selectors import (
     TRACK_CAPTION_SELECTOR,
     TRACK_ELEMENT_SELECTOR,
 )
-from ..utils import is_solo_button_active, js_click_with_scroll, profile_timing
+from ..utils import is_solo_button_active, js_click_with_scroll
 from ..utils.bot_challenge import (
     HEADLESS_INSTRUCTIONS,
     BotChallengeError,
@@ -115,7 +115,6 @@ class TrackManager:
         if is_challenge_page(self.driver):
             raise BotChallengeError("still challenged after the CAPTCHA was solved")
     
-    @profile_timing("discover_tracks", "track_management", "method")
     def discover_tracks(self, song_url):
         """Discover all available tracks for a song"""
         if not self.verify_song_access(song_url):
@@ -216,7 +215,6 @@ class TrackManager:
             return SOLO_ACTIVATION_DELAY_SPECIAL
         return self._get_adaptive_timeout()
     
-    @profile_timing("solo_track", "track_management", "method")
     def solo_track(self, track_info, song_url):
         """Ensure the target track is solo'd. Assumes ensure_only_track_active was just called."""
         track_name = track_info['name']
@@ -312,7 +310,6 @@ class TrackManager:
         logging.debug(f"Track element HTML: {track_element.get_attribute('outerHTML')[:200]}...")
         return None
     
-    @profile_timing("_activate_solo_button_verify_only", "track_management", "method")
     def _activate_solo_button_verify_only(self, solo_button, track_name, track_index):
         """Wait for solo activation; click was already handled by caller."""
         if self._wait_for_solo_activation(solo_button, track_name):
@@ -404,7 +401,6 @@ class TrackManager:
         logging.error("   Track may have timing issues or site-specific problems")
         return False
     
-    @profile_timing("_finalize_solo_activation", "track_management", "method")
     def _finalize_solo_activation(self, track_name, track_index=None):
         """Wait for audio server sync via DOM polling; brief safety buffer if needed."""
         logging.info(f"⏳ Waiting for audio server to process solo state for {track_name}...")
@@ -431,7 +427,6 @@ class TrackManager:
 
         return True
     
-    @profile_timing("_wait_for_audio_server_sync", "track_management", "method")
     def _wait_for_audio_server_sync(self, expected_solo_index):
         """Wait for solo button to achieve active state - deterministic DOM-based detection"""
         try:

@@ -13,7 +13,6 @@ from ..configuration.config import (
     FILE_OPERATION_MAX_WAIT,
     LOG_INTERVAL_SECONDS,
 )
-from ..utils import profile_timing
 
 
 def _download_folder() -> Path:
@@ -142,7 +141,6 @@ class FileManager:
             logging.debug(f"Error scanning directory {directory}: {e}")
             return []
     
-    @profile_timing("clear_song_folder", "file_operations", "method")
     def clear_song_folder(self, song_folder_name):
         """Completely remove existing song folder and all its contents"""
         try:
@@ -176,7 +174,6 @@ class FileManager:
             logging.warning(f"⚠️ Could not clear song folder {song_folder_name}: {e}")
             logging.info("Continuing with download - new files will be added to existing folder")
 
-    @profile_timing("setup_song_folder", "file_operations", "method")
     def setup_song_folder(self, song_folder_name, clear_existing=True):
         """Create song-specific folder in downloads directory
         
@@ -471,7 +468,6 @@ class FileManager:
             logging.error(f"Error monitoring for download start: {e}")
             return False
     
-    @profile_timing("check_for_completed_downloads", "file_operations", "method")
     def check_for_completed_downloads(self, song_path, track_name):
         """Check for files that have completed downloading (no more .crdownload) - optimized"""
         try:
@@ -614,7 +610,6 @@ class FileManager:
             logging.warning(f"Could not clean filename for {file_path.name}: {e}")
             return file_path
 
-    @profile_timing("final_cleanup_pass", "file_operations", "method")
     def final_cleanup_pass(self, downloads_dir="downloads"):
         """
         Final cleanup pass after all downloads complete

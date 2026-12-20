@@ -9,13 +9,6 @@ from .error_handling import (
     validation_safe,
 )
 from .logging_setup import setup_logging
-from .performance_profiler import (
-    PerformanceProfiler,
-    get_profiler,
-    initialize_profiler,
-    profile_selenium,
-    profile_timing,
-)
 from .solo_state import ACTIVE_SOLO_CLASS_TOKENS, is_solo_button_active
 
 __all__ = [
@@ -28,11 +21,6 @@ __all__ = [
     'file_operation_safe',
     'retry_on_failure',
     'ErrorContext',
-    'PerformanceProfiler',
-    'get_profiler',
-    'initialize_profiler',
-    'profile_timing',
-    'profile_selenium',
     'ACTIVE_SOLO_CLASS_TOKENS',
     'is_solo_button_active'
 ]

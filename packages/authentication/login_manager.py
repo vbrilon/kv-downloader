@@ -22,7 +22,7 @@ except ImportError:
     PASSWORD = None
 
 from packages.configuration.config import SESSION_MAX_AGE_SECONDS
-from packages.utils import profile_timing, selenium_safe, validation_safe
+from packages.utils import selenium_safe, validation_safe
 
 
 class LoginManager:
@@ -622,7 +622,6 @@ class LoginManager:
         except Exception:
             return False
     
-    @profile_timing("login_with_session_persistence", "authentication", "method")
     def login_with_session_persistence(self, username=None, password=None, force_relogin=False):
         """Enhanced login with session persistence - checks Chrome's native session first"""
         username = username or USERNAME

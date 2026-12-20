@@ -25,7 +25,7 @@ packages/
 ├── file_operations/       # File cleanup, path rewriting, audio validation
 ├── progress/              # Live progress bar + stats reporter
 ├── track_management/      # Track discovery, solo isolation, mixer controls
-└── utils/                 # Logging, error handling, performance profiling
+└── utils/                 # Logging, error handling
 ```
 
 ---
@@ -63,19 +63,6 @@ Decorators for consistent failure modes:
 - **`@file_operation_safe`** — file-system operations
 - **`@retry_on_failure`** — exponential-backoff retry
 - **`ErrorContext`** — context manager for compound operations
-
----
-
-## Performance profiling (`packages/utils/performance_profiler.py`)
-
-Multi-tier (System → Component → Method → Operation) timing collection.
-
-- **`@profile_timing(name, component, tier)`** — generic method timing.
-- **`@profile_selenium`** — adds timeout/retry tracking to Selenium ops.
-- **`PerformanceProfiler`** — thread-safe collector with optional
-  `psutil` memory tracking; produces hierarchical reports.
-
-For the current perf budget and per-track timing, see `docs/baselines/`.
 
 ---
 
@@ -187,7 +174,6 @@ a 30 s server-generation buffer before active monitoring kicks in.
 |---|---|
 | `logs/automation.log` | Operational tracking (production); emoji-prefixed for fast visual scan. |
 | `logs/debug.log` | Verbose debug — only when `--debug` is passed. |
-| `logs/performance/*.log` | Method-level timing dumps from `@profile_timing`. |
 | `logs/automation_stats.json` | Structured per-track outcomes + success rates. |
 
 Known noise: `Could not find target button` warnings during multi-step

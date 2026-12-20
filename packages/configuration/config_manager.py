@@ -12,8 +12,6 @@ from typing import Any, Dict, List, Optional
 
 import yaml
 
-from ..utils.performance_profiler import profile_timing
-
 
 class ConfigurationManager:
     """Manages application configuration with validation and defaults"""
@@ -22,7 +20,6 @@ class ConfigurationManager:
         self.songs_config_file = songs_config_file
         self.logger = logging.getLogger(__name__)
     
-    @profile_timing("load_songs_config", "configuration", "method")
     def load_songs_config(self) -> List[Dict[str, Any]]:
         """Load and validate songs configuration from YAML file"""
         try:
