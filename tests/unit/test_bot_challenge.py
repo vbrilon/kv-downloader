@@ -232,7 +232,7 @@ class TestAutomatorChallengeHandling:
             side_effect=BotChallengeError("bot check")
         )
         self.automator._generate_final_reports = Mock()
-        self.automator._display_failure_summary = Mock()
+        self.automator._display_failure_summary = Mock(return_value=False)
         assert self.automator.run_automation() is False
         assert self.automator._process_single_song.call_count == 1
 

@@ -197,13 +197,13 @@ def test_end_of_run_check_runs_before_the_failure_summary(automator):
     automator.file_manager = MagicMock()
     automator._generate_final_reports = lambda *a, **k: None
     automator._flag_missing_track_files = lambda: calls.append("flag")
-    automator._display_failure_summary = lambda: calls.append("summary")
+    automator._display_failure_summary = lambda: calls.append("summary") or True
 
     assert automator.run_automation() is True
     assert calls == ["flag", "summary"]
 
 
-def test_end_of_run_check_also_runs_when_a_later_song_crashes(automator):
+def test_failing_end_of_run_check_does_not_hide_the_summary(automator):
     calls = []
     automator._setup_automation_session = lambda: True
     automator.load_songs_config = lambda: [SONG]
@@ -223,3 +223,4 @@ def test_end_of_run_check_also_runs_when_a_later_song_crashes(automator):
 
     assert automator.run_automation() is False
     assert calls == ["flag", "summary"]
+    assert "volume gone" in automator._flag_error

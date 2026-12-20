@@ -9,8 +9,11 @@ F25 in docs/investigations/2026-12-19-codebase-review-findings.md).
 from unittest.mock import Mock
 
 import pytest
+from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowException
 
 from packages.download_management.direct_api.direct_downloader import MixGenTimeout
+from packages.progress.stats_reporter import StatsReporter
+from packages.utils.bot_challenge import BotChallengeError
 from tests.automator_helpers import BASS, DRUMS, SONG, make_automator
 
 SUCCESS = "All tracks downloaded successfully"
@@ -172,3 +175,132 @@ def test_flagging_twice_lists_each_track_once(automator, song_dir):
     automator._flag_missing_track_files()
 
     assert _missing_names(automator) == ["Bass"]
+
+
+# --- Task 3: song-level failures; only the run-stoppers stop the run --------
+
+
+def _stub_run(a, songs):
+    a._setup_automation_session = lambda: True
+    a.load_songs_config = lambda: songs
+    a._generate_final_reports = Mock()
+
+
+SONG2 = {"name": "Song Two", "url": "https://example.com/song-two", "key": 0}
+SONG3 = {"name": "Song Three", "url": "https://example.com/song-three", "key": 0}
+
+
+def test_song_error_is_recorded_and_next_song_runs(automator):
+    _stub_run(automator, [SONG, SONG2])
+    seen = []
+
+    def process(song):
+        seen.append(song["name"])
+        if song is SONG:
+            raise RuntimeError("boom")
+
+    automator._process_single_song = process
+
+    assert automator.run_automation() is False
+    assert seen == ["Test Song", "Song Two"]
+    assert [(s["name"], "boom" in r) for s, r in automator._song_failures] == [("Test Song", True)]
+
+
+@pytest.mark.parametrize("stopper, cause, rest", [
+    (InvalidSessionIdException("gone"), "browser closed", "not attempted (browser closed)"),
+    (BotChallengeError("bot check"), "bot check not solved", "not attempted (bot check)"),
+])
+def test_run_stopper_stops_the_run(automator, stopper, cause, rest):
+    _stub_run(automator, [SONG, SONG2, SONG3])
+    seen = []
+
+    def process(song):
+        seen.append(song["name"])
+        if song is SONG2:
+            raise stopper
+
+    automator._process_single_song = process
+    automator._retry_all_failures = Mock()
+    automator.failed_downloads.append({"song": SONG, "track": BASS, "attempt": 2, "reason": "x"})
+
+    assert automator.run_automation() is False
+    assert seen == ["Test Song", "Song Two"]
+    automator._retry_all_failures.assert_not_called()
+    reasons = {s["name"]: r for s, r in automator._song_failures}
+    assert reasons["Song Two"].startswith(cause)
+    assert reasons["Song Three"] == rest
+
+
+def test_no_tracks_found_is_a_song_failure(automator):
+    automator._verify_login_session = lambda: True
+    automator.get_available_tracks = lambda url: []
+
+    automator._process_single_song(SONG)
+
+    assert [(s["name"], r) for s, r in automator._song_failures] == [("Test Song", "no tracks found")]
+
+
+def test_no_tracks_found_leaves_one_stats_entry(automator):
+    automator.stats = StatsReporter()
+
+    automator._handle_no_tracks_found(SONG)
+
+    assert len(automator.stats.songs_data) == 1
+    entry = automator.stats.songs_data[0]
+    assert entry["song_failure"] == "no tracks found"
+    assert entry["status"] == "failed"
+
+
+def test_relogin_failure_is_a_song_failure(automator):
+    automator._verify_login_session = lambda: False
+    automator.get_available_tracks = Mock()
+
+    assert automator._process_single_song(SONG) is False
+    automator.get_available_tracks.assert_not_called()
+    assert [r for _s, r in automator._song_failures] == ["re-login failed"]
+
+
+@pytest.mark.parametrize("method", ["_download_single_track", "_attempt_track_download"])
+def test_browser_download_reraises_chrome_gone(automator, song_dir, method):
+    automator.ensure_only_track_active = Mock()
+    automator.solo_track = Mock(return_value=True)
+    automator.download_manager.download_current_mix.side_effect = NoSuchWindowException("closed")
+
+    with pytest.raises(NoSuchWindowException):
+        getattr(automator, method)(SONG, BASS, 0)
+
+
+def test_song_that_raises_lists_only_its_unfinished_tracks(automator, song_dir):
+    _stub_run(automator, [SONG])
+    automator._verify_login_session = lambda: True
+    automator.get_available_tracks = lambda url: [DRUMS, BASS]
+
+    def download_all(song, tracks, key):
+        (song_dir / "Drum Kit.mp3").write_bytes(b"x")
+        raise RuntimeError("mid-song")
+
+    automator._download_all_tracks = download_all
+
+    assert automator.run_automation() is False
+    assert _missing_names(automator) == ["Bass"]
+    assert [(s["name"], "mid-song" in r) for s, r in automator._song_failures] == [("Test Song", True)]
+
+
+def test_outer_exception_prints_no_success_line(automator, capsys):
+    _stub_run(automator, [SONG])
+    automator._process_single_song = lambda song: None
+    automator.failed_downloads.append({"song": SONG, "track": BASS, "attempt": 2, "reason": "x"})
+    automator._retry_all_failures = Mock(side_effect=RuntimeError("late"))
+
+    assert automator.run_automation() is False
+    out = capsys.readouterr().out
+    assert "RUN STOPPED EARLY" in out and "late" in out
+    assert SUCCESS not in out
+
+
+def test_clean_run_returns_true(automator, song_dir):
+    (song_dir / "Bass.mp3").write_bytes(b"x")
+    _stub_run(automator, [SONG])
+    automator._process_single_song = lambda song: automator._register_song_tracks(song, [BASS])
+
+    assert automator.run_automation() is True

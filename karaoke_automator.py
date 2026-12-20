@@ -12,6 +12,8 @@ import sys
 import time
 from pathlib import Path
 
+from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowException
+
 from packages.authentication import LoginManager
 from packages.browser import ChromeManager
 from packages.configuration import ConfigurationManager
@@ -27,6 +29,12 @@ from packages.utils.bot_challenge import (
     notify_user,
     wait_for_clearance,
 )
+
+# Chrome died: nothing else in the run can work. Re-raised past the
+# per-track `except Exception` handlers so the run stops.
+CHROME_GONE = (InvalidSessionIdException, NoSuchWindowException)
+# Errors that end the batch instead of just the current song.
+RUN_STOPPERS = (*CHROME_GONE, BotChallengeError)
 
 # Setup logging (will be reconfigured based on debug mode)
 logging.basicConfig(
@@ -172,55 +180,80 @@ class KaraokeVersionAutomator:
         return self.download_manager.sanitize_filesystem_name(filename)
     
     def run_automation(self):
-        """Run complete automation workflow"""
+        """Run the whole batch. Returns True only when the end-of-run summary
+        is clean: every expected track on disk and no song failed.
+
+        One song's unexpected error is recorded and the run moves on; only
+        the run-stoppers (Chrome gone, an unsolved CAPTCHA) end the batch.
+        """
         try:
             if not self._setup_automation_session():
                 return False
-            
+
             songs = self.load_songs_config()
             if not songs:
                 logging.error("No songs configured")
                 return False
-            
+
             logging.info(f"Processing {len(songs)} songs...")
-            
-            for song in songs:
-                self._process_single_song(song)
-            
+            self._process_songs(songs)
             logging.info("Automation completed")
 
             # Tier 2: Final retry for any remaining failures
-            if self.failed_downloads:
+            if self.failed_downloads and not self._run_stopped:
                 self._retry_all_failures()
-
-            self._flag_missing_track_files()
-
-            # Display failure summary
-            self._display_failure_summary()
-
-            # Run final cleanup pass to catch any files that weren't cleaned up
-            try:
-                logging.info("🧹 Running final cleanup pass...")
-                self.file_manager.final_cleanup_pass()
-            except Exception as e:
-                logging.error(f"Error during final cleanup pass: {e}")
-            
-            self._generate_final_reports()
-            return True
-            
         except Exception as e:
             logging.error(f"Automation failed: {e}")
+            return self._finish_run(failed=True, abort_reason=f"run failed: {e}")
+        return self._finish_run(failed=False)
+
+    def _process_songs(self, songs):
+        for position, song in enumerate(songs):
             try:
-                self._flag_missing_track_files()
-            except Exception as flag_error:
-                logging.error(f"Could not check for missing track files: {flag_error}")
-            self._display_failure_summary()  # Show failures even on error
-            self._generate_final_reports(failed=True)
-            return False
-        finally:
-            # Cleanup is handled by chrome_manager.quit() in main finally block
-            pass
-    
+                self._process_single_song(song)
+            except RUN_STOPPERS as e:
+                if isinstance(e, BotChallengeError):
+                    cause, rest = f"bot check not solved: {e}", "not attempted (bot check)"
+                else:
+                    cause, rest = f"browser closed: {e}", "not attempted (browser closed)"
+                logging.error(f"🛑 Stopping the run: {cause}")
+                self._record_song_failure(song, cause)
+                for later in songs[position + 1:]:
+                    self._record_song_failure(later, rest)
+                self._run_stopped = True
+                return
+            except Exception as e:
+                logging.error(f"❌ {song['name']} failed, moving on to the next song: {e}")
+                self._record_song_failure(song, f"unexpected error: {e}")
+
+    def _record_song_failure(self, song, reason):
+        """A song that couldn't be (fully) processed. The summary reports it."""
+        self._song_failures.append((song, reason))
+        self.stats.mark_song_failed(song['name'], song['url'], reason)
+
+    def _finish_run(self, failed, abort_reason=None):
+        """End-of-run check, summary and reports, on every way out of the run.
+        Returns True only when the summary is clean and the run wasn't cut
+        short."""
+        if abort_reason:
+            self._abort_reason = abort_reason
+        try:
+            self._flag_missing_track_files()
+        except Exception as e:
+            logging.error(f"Could not check for missing track files: {e}")
+            self._flag_error = str(e)
+        summary_result = self._display_failure_summary()
+
+        # Run final cleanup pass to catch any files that weren't cleaned up
+        try:
+            logging.info("🧹 Running final cleanup pass...")
+            self.file_manager.final_cleanup_pass()
+        except Exception as e:
+            logging.error(f"Error during final cleanup pass: {e}")
+
+        self._generate_final_reports(failed=failed)
+        return (summary_result is True) and not failed
+
     def _setup_automation_session(self):
         """Setup login and verify session is ready"""
         if not self.login():
@@ -236,6 +269,7 @@ class KaraokeVersionAutomator:
         self._log_song_configuration(song_key)
         
         if not self._verify_login_session():
+            self._record_song_failure(song, "re-login failed")
             return False
         
         tracks = self.get_available_tracks(song['url'])
@@ -614,6 +648,8 @@ class KaraokeVersionAutomator:
                     key_adjustment=song_key,
                     track_index=track['index']
                 )
+            except CHROME_GONE:
+                raise
             except Exception as e:
                 logging.error(f"Exception during download for {track_name}: {e}")
                 success = False
@@ -792,6 +828,8 @@ class KaraokeVersionAutomator:
                     key_adjustment=song_key,
                     track_index=track['index']
                 )
+            except CHROME_GONE:
+                raise
             except Exception as e:
                 logging.error(f"Exception during retry download for {track_name}: {e}")
                 success = False
@@ -927,6 +965,7 @@ class KaraokeVersionAutomator:
         logging.error(f"No tracks found for {song['name']}")
         self.stats.start_song(song['name'], song['url'], 0)
         self.stats.finish_song(song['name'])
+        self._record_song_failure(song, "no tracks found")
     
     def _generate_final_reports(self, failed=False):
         """Generate and display final statistics reports"""
