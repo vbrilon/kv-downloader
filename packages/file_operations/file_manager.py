@@ -146,6 +146,9 @@ class FileManager:
 
         Args:
             song_folder_name (str): Name of the song folder to create
+
+        Raises OSError when the folder can't be created; never falls back to
+        the library root, where tracks would overwrite other songs' tracks.
         """
         try:
             base_download_folder = _download_folder()
@@ -156,10 +159,9 @@ class FileManager:
             logging.info(f"📁 Song folder ready: {song_path}")
             return song_path
 
-        except Exception as e:
+        except OSError as e:
             logging.error(f"Error creating song folder: {e}")
-            # Fallback to base download folder
-            return _download_folder()
+            raise
 
     def cleanup_partial_downloads(self, song_folder_name):
         """Set aside every .crdownload in the song folder as `.leftover`.

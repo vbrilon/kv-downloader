@@ -354,3 +354,17 @@ if __name__ == "__main__":
 
     print("="*60)
     sys.exit(0 if not failures else 1)
+
+def test_setup_song_folder_raises_when_it_cannot_create(tmp_path, monkeypatch):
+    """A song folder that can't be created fails; tracks must never fall
+    back to the library root, where they'd overwrite other songs' tracks."""
+    import packages.configuration.config as cfg
+    from packages.file_operations.file_manager import FileManager
+
+    monkeypatch.setattr(cfg, 'DOWNLOAD_FOLDER', str(tmp_path))
+    (tmp_path / "Test Song").write_bytes(b"not a folder")
+
+    with pytest.raises(OSError):
+        FileManager().setup_song_folder("Test Song")
+
+    assert [p.name for p in tmp_path.iterdir()] == ["Test Song"]
