@@ -12,6 +12,8 @@ setup, direct-HTTP per-track downloads.
   the browser (clearance lasts ~1 h), and for the **rest of the song**
   after a basket.php 503 or another request that may still render (late
   renders shift audio by one track; `docs/architecture.md` § fallback chain).
+  Songs with a `key` other than 0 always use the browser, into a
+  `<name> (+N)` folder.
 - **Entry point**: `karaoke_automator.py` (CLI). Songs configured in
   `songs.yaml`.
 - **Python venv**: project root contains `pyvenv.cfg`; use `bin/python`
@@ -19,7 +21,7 @@ setup, direct-HTTP per-track downloads.
   link, Homebrew removed that formula: rebuild the venv (README setup).
   Never use plain `venv .` or `--clear` here: the env dir is the repo
   root, so the first overwrites `.gitignore` and the second wipes the repo.
-- **Tests**: `bin/python -m pytest tests/unit/` — 574 tests as of
+- **Tests**: `bin/python -m pytest tests/unit/` — 603 tests as of
   2026-12-20.
 - **Lint/format**: `bin/ruff check .` and `bin/ruff format --check .`
   (`.pre-commit-config.yaml` also lists black, but pre-commit isn't

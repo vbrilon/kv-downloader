@@ -192,10 +192,17 @@ without `template_params` direct-API can't run at all.
 ### Fallback: legacy Selenium (`download_manager.py`)
 
 Active when `--legacy-selenium-download` is passed, when
-`capture_session` raises, for the rest of a song after a basket.php 503 or
-another request that may still render (§ "Reliability: the fallback chain"),
-and for the rest of the run when Fastly blocks the HTTP calls (see
-CLAUDE.md § Core facts).
+`capture_session` raises, for every song with a `key` other than 0 (no
+direct-API render at a changed key is verified yet), for the rest of a
+song after a basket.php 503 or another request that may still render
+(§ "Reliability: the fallback chain"), and for the rest of the run when
+Fastly blocks the HTTP calls (see CLAUDE.md § Core facts).
+
+Before every browser download `_ensure_mixer_state` reads the page's
+intro count and key live (`TrackManager.read_mixer_state`); a page reload
+resets both, so on a mismatch it reloads and sets them again, and fails
+the track if they are still wrong. Why: `docs/decisions.md`,
+"2026-12-20: mixer state after reload".
 
 `download_current_mix()` orchestrates four focused methods:
 - `_navigate_and_find_download_button()` — page navigation + button location
