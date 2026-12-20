@@ -14,7 +14,8 @@ setup, direct-HTTP per-track downloads.
 - **Entry point**: `karaoke_automator.py` (CLI). Songs configured in
   `songs.yaml`.
 - **Python venv**: project root contains `pyvenv.cfg`; use `bin/python`
-  (Python 3.13).
+  (Python 3.14, Homebrew `python@3.14`). If `bin/python` is a dangling
+  link, Homebrew removed that formula: rebuild the venv (README setup).
 - **Tests**: `bin/python -m pytest tests/unit/` — 472 tests as of
   2026-10-13.
 - **Lint/format**: `bin/ruff check .` and `bin/ruff format --check .`
