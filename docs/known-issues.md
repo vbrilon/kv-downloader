@@ -87,9 +87,8 @@ added afterwards (PR #5).
 
 **Fix sketch:** once a slow line confirms `transfer` dominates, add a total
 deadline (e.g. 60 s) to the streaming loop in `_fetch_mp3` that raises
-`MP3FetchError` so `_fetch_mp3_with_retry` reconnects. While there, compare
-the bytes written to the response's `Content-Length` — nothing checks for a
-short read today.
+`MP3FetchError` so `_fetch_mp3_with_retry` reconnects. (A short read against
+`Content-Length` is already rejected, since fix 2.)
 
 ---
 

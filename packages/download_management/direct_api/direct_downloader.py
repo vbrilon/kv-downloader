@@ -36,6 +36,7 @@ from typing import Dict, List, Optional
 from urllib.parse import unquote, urlencode
 
 from ...utils.bot_challenge import BotChallengeError, is_challenge_html
+from ...utils.track_files import MIN_TRACK_BYTES, has_mp3_header, set_aside
 from .trackslevels import MixerTrack, build_trackslevels
 
 logger = logging.getLogger(__name__)
@@ -68,7 +69,9 @@ class MixGenTimeout(TimeoutError):
 
 
 class MP3FetchError(RuntimeError):
-    """The CDN MP3 GET failed (network error or 5xx)."""
+    """The CDN MP3 GET failed: network error, non-200, or a body that isn't
+    a whole MP3 (empty, HTML, short of Content-Length, under the track
+    floor, or no MP3 header)."""
 
 
 class InvalidMP3UrlError(ValueError):
@@ -497,30 +500,68 @@ class DirectDownloader:
             "Referer": "https://www.karaoke-version.com/",
             "Accept": "*/*",
         }
+        # Write to a sibling .part file and rename only when complete:
+        # re-runs skip any existing .mp3, so a truncated one left by an
+        # interrupted run would never be re-fetched.
+        part = dest.with_name(dest.name + ".part")
         try:
             with self.session.get(
                 url, headers=headers, stream=True, timeout=180
             ) as r:
+                # An existing .part may be a finished track that reverted to
+                # its temp name (docs/investigations/2026-12-19-finished-
+                # tracks-reverted-to-temp-names.md): keep it, before anything
+                # below can fail.
+                if part.exists():
+                    set_aside(part)
                 if r.status_code != 200:
                     raise MP3FetchError(
                         f"CDN returned {r.status_code} for {url!r}"
                     )
+                content_type = r.headers.get("Content-Type") or ""
+                if "text/html" in content_type.lower():
+                    if is_challenge_html(r.text):
+                        raise BotChallengeError(
+                            "MP3 fetch returned a Fastly bot challenge"
+                        )
+                    raise MP3FetchError(
+                        f"CDN returned {content_type!r}, not audio, for {url!r}"
+                    )
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                # Write to a sibling .part file and rename only when complete:
-                # re-runs skip any existing .mp3, so a truncated one left by an
-                # interrupted run would never be re-fetched.
-                part = dest.with_name(dest.name + ".part")
                 try:
                     size = 0
                     with open(part, "wb") as f:
                         for chunk in r.iter_content(1 << 16):
                             f.write(chunk)
                             size += len(chunk)
+                    self._check_mp3_body(r, part, size, url)
                     os.replace(part, dest)
                 finally:
                     part.unlink(missing_ok=True)
                 return size
-        except MP3FetchError:
+        except (MP3FetchError, BotChallengeError):
             raise
         except Exception as e:
             raise MP3FetchError(f"fetching {url!r} failed: {e}") from e
+
+    @staticmethod
+    def _check_mp3_body(r, part: Path, size: int, url: str) -> None:
+        """Raise MP3FetchError unless `part` holds a whole MP3."""
+        if size == 0:
+            raise MP3FetchError(f"empty body for {url!r}")
+        expected = r.headers.get("Content-Length")
+        if expected is not None and not r.headers.get("Content-Encoding"):
+            if int(expected) != size:
+                raise MP3FetchError(
+                    f"short read: got {size} of {expected} bytes for {url!r}"
+                )
+        if size < MIN_TRACK_BYTES:
+            raise MP3FetchError(
+                f"body of {size} bytes is too small for a track, for {url!r}"
+            )
+        with open(part, "rb") as f:
+            head = f.read(3)
+        if not has_mp3_header(head):
+            raise MP3FetchError(
+                f"body does not start with an MP3 header ({head!r}) for {url!r}"
+            )
