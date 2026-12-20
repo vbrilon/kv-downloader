@@ -8,8 +8,9 @@
 > remaining ruff codes are still to be recorded in Phase 6. **Phase 3
 > review done** (findings: `docs/investigations/2026-12-19-codebase-review-findings.md`,
 > 11 Critical); findings and fix order approved (`docs/decisions.md`,
-> "Phase 3 review outcome"). **Next:** Phase 3 fixes in the findings doc's
-> order, starting with fix 1 (honest reporting). No open ⏸. This line is the single
+> "Phase 3 review outcome"). Fix 1 (honest reporting) merged in
+> PR #32. **Next:** fix 2 (direct-API safety), in the findings doc's order.
+> No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.
 
@@ -78,7 +79,8 @@ inventories them for dead code.
   and the CAPTCHA prompt near the top of `karaoke_automator.py`
   (`docs/site-flow/2026-10-13-fastly-bot-challenge.md`).
 - **Failure summary vs stats report:** `_display_failure_summary` (built from
-  `failed_downloads`) vs `stats.generate_final_report()`
+  the end-of-run disk check, `_flag_missing_track_files`, since Phase 3
+  fix 1) vs `stats.generate_final_report()`
   (`packages/progress/stats_reporter.py`).
 - **Reverted renames:** finished `.mp3` files renamed back to `.part`/`.crdownload`
   after the run checked them (2026-12-19 investigation above).

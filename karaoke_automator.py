@@ -12,6 +12,8 @@ import sys
 import time
 from pathlib import Path
 
+from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowException
+
 from packages.authentication import LoginManager
 from packages.browser import ChromeManager
 from packages.configuration import ConfigurationManager
@@ -27,6 +29,32 @@ from packages.utils.bot_challenge import (
     notify_user,
     wait_for_clearance,
 )
+
+# Chrome died: nothing else in the run can work. Re-raised past the
+# per-track `except Exception` handlers so the run stops.
+CHROME_GONE = (InvalidSessionIdException, NoSuchWindowException)
+# Errors that end the batch instead of just the current song.
+RUN_STOPPERS = (*CHROME_GONE, BotChallengeError)
+
+
+def _interrupt_handler(signum, frame):
+    """SIGINT/SIGTERM: unwind like Ctrl-C, so the run prints its summary and
+    the __main__ cleanup quits Chrome."""
+    raise KeyboardInterrupt
+
+
+def _ignore_signals():
+    """Set while cleaning up, so a second Ctrl-C can't abandon Chrome's quit."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+
+
+def exit_code_for(ok, interrupted):
+    """0 clean run, 1 anything missing or failed (or an exception, ok=None),
+    130 interrupted."""
+    if interrupted:
+        return 130
+    return 0 if ok is True else 1
 
 # Setup logging (will be reconfigured based on debug mode)
 logging.basicConfig(
@@ -61,6 +89,13 @@ class KaraokeVersionAutomator:
         self.failed_downloads = []  # Track failures for retry
         self._song_tracks = []  # (song, tracks) checked again at end of run
         self._downloaded = set()  # (song url, track index) counted as downloaded
+        # End-of-run reporting: the summary's truth is the song folder.
+        self._track_reasons = {}  # (song url, track index) -> last failure reason
+        self._final_missing = []  # (song, track, reason) without .mp3 at end of run
+        self._song_failures = []  # (song, reason) for songs not (fully) processed
+        self._flag_error = None  # the end-of-run check itself failed
+        self._abort_reason = None  # the run ended early (exception, interrupt)
+        self._run_stopped = False  # Chrome gone or CAPTCHA unsolved: no more songs
 
         # Initialize browser manager
         self.chrome_manager = ChromeManager(headless=headless)
@@ -165,55 +200,96 @@ class KaraokeVersionAutomator:
         return self.download_manager.sanitize_filesystem_name(filename)
     
     def run_automation(self):
-        """Run complete automation workflow"""
+        """Run the whole batch. Returns True only when the end-of-run summary
+        is clean: every expected track on disk and no song failed.
+
+        One song's unexpected error is recorded and the run moves on; only
+        the run-stoppers (Chrome gone, an unsolved CAPTCHA) end the batch.
+        """
         try:
             if not self._setup_automation_session():
                 return False
-            
+
             songs = self.load_songs_config()
             if not songs:
                 logging.error("No songs configured")
                 return False
-            
+
             logging.info(f"Processing {len(songs)} songs...")
-            
-            for song in songs:
-                self._process_single_song(song)
-            
+            self._process_songs(songs)
             logging.info("Automation completed")
 
             # Tier 2: Final retry for any remaining failures
-            if self.failed_downloads:
+            if self.failed_downloads and not self._run_stopped:
                 self._retry_all_failures()
-
-            self._flag_missing_track_files()
-
-            # Display failure summary
-            self._display_failure_summary()
-
-            # Run final cleanup pass to catch any files that weren't cleaned up
-            try:
-                logging.info("🧹 Running final cleanup pass...")
-                self.file_manager.final_cleanup_pass()
-            except Exception as e:
-                logging.error(f"Error during final cleanup pass: {e}")
-            
-            self._generate_final_reports()
-            return True
-            
+        except KeyboardInterrupt:
+            logging.warning("🛑 Interrupted: printing what was reached, then stopping")
+            self._finish_run(
+                failed=True,
+                abort_reason="interrupted (Ctrl-C/SIGTERM); later songs not attempted",
+            )
+            raise
         except Exception as e:
             logging.error(f"Automation failed: {e}")
+            return self._finish_run(failed=True, abort_reason=f"run failed: {e}")
+        return self._finish_run(failed=False)
+
+    def _process_songs(self, songs):
+        for position, song in enumerate(songs):
             try:
-                self._flag_missing_track_files()
-            except Exception as flag_error:
-                logging.error(f"Could not check for missing track files: {flag_error}")
-            self._display_failure_summary()  # Show failures even on error
-            self._generate_final_reports(failed=True)
-            return False
-        finally:
-            # Cleanup is handled by chrome_manager.quit() in main finally block
-            pass
-    
+                self._process_single_song(song)
+            except RUN_STOPPERS as e:
+                self._stop_progress_display()
+                if isinstance(e, BotChallengeError):
+                    cause, rest = f"bot check not solved: {e}", "not attempted (bot check)"
+                else:
+                    cause, rest = f"browser closed: {e}", "not attempted (browser closed)"
+                logging.error(f"🛑 Stopping the run: {cause}")
+                self._record_song_failure(song, cause)
+                for later in songs[position + 1:]:
+                    self._record_song_failure(later, rest)
+                self._run_stopped = True
+                return
+            except Exception as e:
+                self._stop_progress_display()
+                logging.error(f"❌ {song['name']} failed, moving on to the next song: {e}")
+                self._record_song_failure(song, f"unexpected error: {e}")
+
+    def _stop_progress_display(self):
+        """A song that raised never reaches progress.finish_song(), so its
+        refresh thread would keep clearing the screen."""
+        if self.progress:
+            self.progress.stop_display()
+
+    def _record_song_failure(self, song, reason):
+        """A song that couldn't be (fully) processed. The summary reports it."""
+        self._song_failures.append((song, reason))
+        self.stats.mark_song_failed(song['name'], song['url'], reason)
+
+    def _finish_run(self, failed, abort_reason=None):
+        """End-of-run check, summary and reports, on every way out of the run.
+        Returns True only when the summary is clean and the run wasn't cut
+        short."""
+        self._stop_progress_display()
+        if abort_reason:
+            self._abort_reason = abort_reason
+        try:
+            self._flag_missing_track_files()
+        except Exception as e:
+            logging.error(f"Could not check for missing track files: {e}")
+            self._flag_error = str(e)
+        summary_result = self._display_failure_summary()
+
+        # Run final cleanup pass to catch any files that weren't cleaned up
+        try:
+            logging.info("🧹 Running final cleanup pass...")
+            self.file_manager.final_cleanup_pass()
+        except Exception as e:
+            logging.error(f"Error during final cleanup pass: {e}")
+
+        self._generate_final_reports(failed=failed)
+        return (summary_result is True) and not failed
+
     def _setup_automation_session(self):
         """Setup login and verify session is ready"""
         if not self.login():
@@ -229,6 +305,7 @@ class KaraokeVersionAutomator:
         self._log_song_configuration(song_key)
         
         if not self._verify_login_session():
+            self._record_song_failure(song, "re-login failed")
             return False
         
         tracks = self.get_available_tracks(song['url'])
@@ -258,6 +335,7 @@ class KaraokeVersionAutomator:
         logging.info(f"Found {len(tracks)} tracks for {song['name']}")
         
         self._start_song_tracking(song, tracks)
+        self._register_song_tracks(song, tracks)
         self._setup_mixer_controls(song, song_key)
         self._prepare_song_folder(song)
         self._download_all_tracks(song, tracks, song_key)
@@ -474,19 +552,19 @@ class KaraokeVersionAutomator:
                 return None
 
     def _record_skip_due_to_cascade_abort(self, song, track):
-        """Mark a track as failed without attempting it — used after the
-        direct-API path has hit the consecutive-failure cap for a song."""
+        """Skip a track without attempting it — used after the direct-API
+        path has hit the consecutive-failure cap for a song. A track already
+        on disk (from an earlier run) still counts as present."""
         track_name = self.sanitize_filename(track['name'])
-        logging.warning(
-            f"⏭️  Skipping {track_name}: aborted after consecutive "
-            f"direct-API failures"
-        )
+        if self._track_file_already_exists(song, track_name):
+            self._record_skip_existing(song, track, track_name)
+            return
+        reason = "skipped after consecutive direct-API failures"
+        logging.warning(f"⏭️  Skipping {track_name}: {reason}")
         if self.progress:
             self.progress.update_track_status(track['index'], 'failed')
-        self.stats.record_track_completion(
-            song['name'], track_name, success=False,
-            error_message="skipped due to direct-API cascade abort",
-        )
+        self._note_track_failure(song, track, reason)
+        self.stats.mark_track_failed(song['name'], track_name, track['index'], reason)
 
     def _download_single_track_direct_api(self, song, track, song_key,
                                           downloader, song_path,
@@ -553,6 +631,7 @@ class KaraokeVersionAutomator:
             logging.error(
                 f"❌ direct-API wrong-track render for {track_name}: {e}"
             )
+            self._note_track_failure(song, track, f"direct-API wrong-track render: {e}")
             if self.progress:
                 self.progress.update_track_status(track['index'], 'failed')
             self.stats.record_track_completion(
@@ -562,6 +641,7 @@ class KaraokeVersionAutomator:
             return False
         except (BasketUpdateError, MixGenTimeout, MP3FetchError, InvalidPositionError) as e:
             logging.error(f"❌ direct-API failed for {track_name}: {e}")
+            self._note_track_failure(song, track, f"direct-API: {e}")
             if self.progress:
                 self.progress.update_track_status(track['index'], 'failed')
             self.stats.record_track_completion(
@@ -604,6 +684,8 @@ class KaraokeVersionAutomator:
                     key_adjustment=song_key,
                     track_index=track['index']
                 )
+            except CHROME_GONE:
+                raise
             except Exception as e:
                 logging.error(f"Exception during download for {track_name}: {e}")
                 success = False
@@ -675,7 +757,20 @@ class KaraokeVersionAutomator:
             'attempt': 1,
             'reason': reason
         })
+        self._note_track_failure(song, track, reason)
         logging.info(f"📋 Queued for retry: {track['name']} (reason: {reason})")
+
+    def _note_track_failure(self, song, track, reason):
+        """Remember why a track failed, for the end-of-run summary. The last
+        reason wins. Only a track whose .mp3 is missing at the end is listed,
+        so a reason left over from a failure that a retry fixed never shows."""
+        self._track_reasons[(song['url'], track['index'])] = reason
+
+    def _register_song_tracks(self, song, tracks):
+        """Expect every (limited) track of this song on disk at the end of the
+        run. Registered before downloading, so a song that raises mid-way is
+        still checked."""
+        self._song_tracks.append((song, tracks))
 
     def _limit_tracks(self, tracks):
         """The tracks this run handles: all of them, or the first
@@ -690,14 +785,21 @@ class KaraokeVersionAutomator:
     def _is_downloaded(self, song, track):
         return (song['url'], track['index']) in self._downloaded
 
-    def _missing_track_files(self, song, tracks):
-        """Tracks counted as downloaded that have no final <track>.mp3 and
-        aren't already queued for retry or marked failed.
+    def _missing_track_files(self, song, tracks, downloaded_only=True):
+        """Tracks without their final <track>.mp3 in the song folder.
 
-        Tracks that never counted as downloaded (direct-API failures,
-        cascade-aborted tracks) are left alone: they are deliberately not
-        retried via the browser path (see _download_single_track_direct_api).
+        downloaded_only=True (the per-song check that feeds the Tier 1
+        retry): only tracks counted as downloaded and not already queued.
+        Direct-API failures and cascade-aborted tracks are left alone there:
+        they are deliberately not retried via the browser path (see
+        _download_single_track_direct_api).
+
+        downloaded_only=False (the end-of-run check): every expected track,
+        whatever the code recorded about it.
         """
+        if not downloaded_only:
+            return [t for t in self._limit_tracks(tracks)
+                    if not self._track_file_already_exists(song, self.sanitize_filename(t['name']))]
         failed = {f['track']['index'] for f in self.failed_downloads
                   if f['song']['url'] == song['url']}
         return [t for t in self._limit_tracks(tracks)
@@ -711,27 +813,25 @@ class KaraokeVersionAutomator:
         A finished file can be renamed back to its .part/.crdownload temp
         name after the download code has moved on (2026-12-19; see
         docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md).
-        Queuing it hands it to the Tier 1 retry. The song is remembered so
-        _flag_missing_track_files can check it again at the end of the run.
+        Queuing it hands it to the Tier 1 retry.
         """
-        self._song_tracks.append((song, tracks))
         for track in self._missing_track_files(song, tracks):
             logging.warning(f"⚠️ {track['name']} has no .mp3 in the song folder after downloading")
             self._record_failed_download(song, track, "Final .mp3 missing after download")
 
     def _flag_missing_track_files(self):
-        """End of run: any track of any song still without its .mp3 is a
-        permanent failure, so the failure summary names it. Catches files
-        renamed back after their song's own check."""
+        """End of run: every expected track of every song reached that has no
+        .mp3 is listed in the summary and counted failed in the stats. This,
+        not what the download code recorded, is the summary's truth."""
+        self._final_missing = []
         for song, tracks in self._song_tracks:
-            for track in self._missing_track_files(song, tracks):
-                logging.error(f"❌ {track['name']} ({song['name']}) has no .mp3 at the end of the run")
-                self.failed_downloads.append({
-                    'song': song,
-                    'track': track,
-                    'attempt': 3,
-                    'reason': "Final .mp3 missing at end of run",
-                })
+            for track in self._missing_track_files(song, tracks, downloaded_only=False):
+                reason = self._track_reasons.get(
+                    (song['url'], track['index']), "no .mp3 at end of run")
+                logging.error(f"❌ {track['name']} ({song['name']}) has no .mp3 at the end of the run: {reason}")
+                self._final_missing.append((song, track, reason))
+                self.stats.mark_track_failed(
+                    song['name'], self.sanitize_filename(track['name']), track['index'], reason)
 
     def _attempt_track_download(self, song, track, song_key):
         """Attempt to download a track without recording failure
@@ -764,6 +864,8 @@ class KaraokeVersionAutomator:
                     key_adjustment=song_key,
                     track_index=track['index']
                 )
+            except CHROME_GONE:
+                raise
             except Exception as e:
                 logging.error(f"Exception during retry download for {track_name}: {e}")
                 success = False
@@ -795,22 +897,22 @@ class KaraokeVersionAutomator:
         logging.info(f"🔄 Tier 1 Retry: {len(song_failures)} failed track(s) for {song['name']}")
 
         for failure in song_failures:
-            # Remove from list before retry
-            self.failed_downloads.remove(failure)
-
             track = failure['track']
             track_name = self.sanitize_filename(track['name'])
             logging.info(f"🔄 Retrying: {track_name}")
 
-            # Re-attempt download
+            # An entry leaves the queue only when its retry succeeds; if the
+            # retry raises, the song's error handler takes over and the entry
+            # stays (the end-of-run check lists the track anyway).
             success = self._attempt_track_download(song, track, song.get('key', 0))
 
             if not success:
                 # Still failed - mark as attempt 2 for Tier 2 retry
                 failure['attempt'] = 2
-                self.failed_downloads.append(failure)
+                self._note_track_failure(song, track, "browser retry failed")
                 logging.warning(f"⚠️ Retry failed for {track_name} - queued for final retry")
             else:
+                self.failed_downloads.remove(failure)
                 logging.info(f"✅ Retry successful for {track_name}")
 
     def _retry_all_failures(self):
@@ -830,55 +932,71 @@ class KaraokeVersionAutomator:
         print(f"🔄 FINAL RETRY PASS: {len(remaining_failures)} failed track(s)")
         print(f"{'='*60}\n")
 
-        for failure in remaining_failures:
-            # Remove from list before retry
-            self.failed_downloads.remove(failure)
-
+        for position, failure in enumerate(remaining_failures):
             song = failure['song']
             track = failure['track']
             track_name = self.sanitize_filename(track['name'])
 
             logging.info(f"🔄 Final retry: {track_name} from {song['name']}")
 
-            # Re-attempt download
-            success = self._attempt_track_download(song, track, song.get('key', 0))
+            try:
+                success = self._attempt_track_download(song, track, song.get('key', 0))
+            except RUN_STOPPERS as e:
+                note = ("not retried (bot check)" if isinstance(e, BotChallengeError)
+                        else "not retried (browser closed)")
+                logging.error(f"🛑 Stopping the final retry pass: {e}")
+                for left in remaining_failures[position:]:
+                    self._note_track_failure(left['song'], left['track'], note)
+                self._run_stopped = True
+                return
+            except Exception as e:
+                logging.error(f"❌ Final retry raised for {track_name}: {e}")
+                failure['attempt'] = 3
+                self._note_track_failure(song, track, f"retry error: {e}")
+                continue
 
             if not success:
                 # Permanent failure - mark as attempt 3
                 failure['attempt'] = 3
-                self.failed_downloads.append(failure)
+                self._note_track_failure(song, track, "browser retry failed")
                 logging.error(f"❌ Final retry failed for {track_name}")
             else:
+                self.failed_downloads.remove(failure)
                 logging.info(f"✅ Final retry successful for {track_name}")
 
     def _display_failure_summary(self):
-        """Display summary of permanently failed downloads
-
-        Shows minimal info for each failure: track name and song URL
-        for easy manual recovery.
-        """
-        # Get permanent failures (attempt=3)
-        permanent_failures = [f for f in self.failed_downloads if f['attempt'] == 3]
-
-        if not permanent_failures:
+        """Print the end-of-run summary. Returns True only when every expected
+        track is on disk, no song failed, and the run wasn't cut short."""
+        clean = not (self._final_missing or self._song_failures
+                     or self._flag_error or self._abort_reason)
+        if clean:
             if self.show_progress:
                 print("\n✅ All tracks downloaded successfully!")
             else:
                 logging.info("All tracks downloaded successfully!")
-            return
+            return True
 
-        # Display failure summary
+        lines = []
+        if self._final_missing:
+            lines.append(f"❌ MISSING TRACKS ({len(self._final_missing)}):")
+            lines += [f"  - {track['name']} ({song['name']}): {reason}"
+                      for song, track, reason in self._final_missing]
+        if self._song_failures:
+            lines.append(f"❌ FAILED SONGS ({len(self._song_failures)}):")
+            lines += [f"  - {song['name']} ({song['url']}): {reason}"
+                      for song, reason in self._song_failures]
+        if self._flag_error:
+            lines.append(f"❌ COULD NOT CHECK FILES: {self._flag_error}")
+        if self._abort_reason:
+            lines.append(f"❌ RUN STOPPED EARLY: {self._abort_reason}")
+
         if self.show_progress:
             print(f"\n{'='*60}")
-            print(f"❌ FAILED DOWNLOADS ({len(permanent_failures)} track(s)):")
-            print(f"{'='*60}")
-            for f in permanent_failures:
-                print(f"  - {f['track']['name']} ({f['song']['url']})")
+            print("\n".join(lines))
             print(f"{'='*60}\n")
-        else:
-            logging.error(f"Failed downloads ({len(permanent_failures)} tracks):")
-            for f in permanent_failures:
-                logging.error(f"  - {f['track']['name']} ({f['song']['url']})")
+        for line in lines:
+            logging.error(line)
+        return False
 
     def _finish_song_processing(self, song):
         """Complete song processing and cleanup"""
@@ -894,6 +1012,7 @@ class KaraokeVersionAutomator:
         logging.error(f"No tracks found for {song['name']}")
         self.stats.start_song(song['name'], song['url'], 0)
         self.stats.finish_song(song['name'])
+        self._record_song_failure(song, "no tracks found")
     
     def _generate_final_reports(self, failed=False):
         """Generate and display final statistics reports"""
@@ -958,30 +1077,13 @@ if __name__ == "__main__":
     # Initialize automator with appropriate mode
     automator = None
     
-    # Setup signal handler for graceful shutdown
-    def signal_handler(signum, frame):
-        logging.info(f"🛑 Received signal {signum}, initiating graceful shutdown...")
-        if automator:
-            try:
-                # Only use chrome_manager.quit() to avoid duplicate cleanup
-                if hasattr(automator, 'chrome_manager') and automator.chrome_manager:
-                    logging.info("🧹 Shutting down Chrome manager...")
-                    automator.chrome_manager.quit()
-                elif hasattr(automator, 'driver') and automator.driver:
-                    logging.info("🧹 Shutting down browser driver...")
-                    try:
-                        automator.driver.quit()
-                    except Exception as e:
-                        if "connection refused" not in str(e).lower():
-                            logging.debug(f"Signal cleanup error: {e}")
-            except Exception as e:
-                logging.error(f"⚠️ Error during signal cleanup: {e}")
-        sys.exit(0)
-    
-    # Register signal handlers
-    signal.signal(signal.SIGINT, signal_handler)
-    signal.signal(signal.SIGTERM, signal_handler)
-    
+    # Ctrl-C / SIGTERM unwind as KeyboardInterrupt: run_automation prints the
+    # summary, and the finally block below quits Chrome.
+    signal.signal(signal.SIGINT, _interrupt_handler)
+    signal.signal(signal.SIGTERM, _interrupt_handler)
+    ok = None
+    interrupted = False
+
     try:
         automator = KaraokeVersionAutomator(
             headless=headless_mode,
@@ -1003,14 +1105,18 @@ if __name__ == "__main__":
             automator.run_automation = run_with_force_login
         
         # Run the automation
-        automator.run_automation()
-        
+        ok = automator.run_automation()
+
     except KeyboardInterrupt:
+        interrupted = True
         logging.info("🛑 Automation interrupted by user")
     except Exception as e:
         logging.error(f"💥 Fatal error during automation: {e}")
         sys.exit(1)
     finally:
+        # A second Ctrl-C must not abandon Chrome's quit (it can wait up to
+        # 60 s for downloads); defaults come back once cleanup is done.
+        _ignore_signals()
         # Comprehensive cleanup - ensure browser resources are properly closed
         if automator:
             try:
@@ -1048,3 +1154,9 @@ if __name__ == "__main__":
             except Exception as cleanup_error:
                 logging.error(f"⚠️ Error during resource cleanup: {cleanup_error}")
                 # Don't raise - we don't want cleanup errors to mask the original error
+        # A hung exit (a non-daemon download monitor can run up to 90 s) can
+        # still be interrupted.
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+    sys.exit(exit_code_for(ok, interrupted))

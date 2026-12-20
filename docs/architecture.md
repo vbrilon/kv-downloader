@@ -117,7 +117,7 @@ bad session into many minutes of waiting; the user re-runs instead):
 direct-API attempt
    │ MixGenTimeout / BasketUpdateError / MP3FetchError / wrong-track render
    ▼
-recorded as failed in stats; next track continues
+its reason is noted for the summary; next track continues
    │ N consecutive failures
    ▼
 cascade abort: the song's remaining tracks are skipped
@@ -126,8 +126,28 @@ cascade abort: the song's remaining tracks are skipped
 The Tier 1 (same song) and Tier 2 (end of run) legacy retries in
 `karaoke_automator` take legacy-path failures, plus any track counted as
 downloaded whose final `<track>.mp3` is missing from the song folder
-(`_queue_missing_track_files`, added 2026-12-19). A track still missing
-after Tier 2 is named in the failure summary (`_flag_missing_track_files`).
+(`_queue_missing_track_files`, added 2026-12-19). A retry entry leaves the
+queue only when its retry succeeds.
+
+### End of run: the summary is the song folder
+
+The failure summary does not trust what the download code recorded. At the
+end of the run `_flag_missing_track_files` checks every expected track
+(every track of every song that reached track processing, within
+`--max-tracks`) for `<sanitized name>.mp3`, and `_display_failure_summary`
+lists each missing one with the last reason noted for it, plus the songs
+that failed as a whole (no tracks found, re-login failed, an error in the
+song). The success line prints only when both lists are empty, the check
+itself ran, and the run wasn't cut short. Stats keep one entry per track,
+and tracks found missing are counted failed there too.
+
+One song's unexpected error is recorded and the run moves on. Two errors
+stop the run: Chrome gone (`CHROME_GONE`) and an unsolved Fastly CAPTCHA
+(`BotChallengeError`); the songs not reached are listed "not attempted".
+Ctrl-C/SIGTERM prints the summary of what was reached. Exit codes: 0 clean,
+1 anything missing or failed, 130 interrupted (`exit_code_for`). Why:
+`docs/decisions.md`, "honest end-of-run reporting"; limits:
+`docs/known-issues.md`, "Honest-reporting limits".
 
 `capture_session` failures (script structure changed, marker missing)
 short-circuit the entire song to legacy on the first track, since

@@ -113,6 +113,12 @@ clicking the UI download button. If the site changes the inline mixer
 init script and capture fails, the run automatically falls back to the
 legacy Selenium path for that song.
 
+At the end the run checks every track it was asked for on disk. It prints
+`✅ All tracks downloaded successfully!` only when every `.mp3` is there;
+otherwise it lists each missing track and each failed song with the reason.
+Exit code: `0` all downloaded, `1` anything missing or failed, `130`
+interrupted (Ctrl-C).
+
 ---
 
 ## 📁 Download Organization

@@ -92,3 +92,22 @@ Context: [`docs/investigations/2026-12-19-codebase-review-findings.md`](investig
    Why: the re-run skip checks only that `<track>.mp3` exists (finding
    F12), so today a key change silently yields old-key audio. Naming
    (folder or filename) is decided in that fix's plan.
+
+## 2026-12-20: honest end-of-run reporting (Phase 3 fix 1)
+
+Context: findings F1–F4, F13, F24, F25 in
+[`docs/investigations/2026-12-19-codebase-review-findings.md`](investigations/2026-12-19-codebase-review-findings.md).
+Approved by the user; how it works: `docs/architecture.md` § "End of run".
+
+1. **The song folder is the summary's truth.** Every expected track is
+   checked for its `.mp3` at the end of the run; failure paths only add a
+   reason. Why: every false "All tracks downloaded successfully!" came from
+   a failure path that forgot to report itself.
+2. **One song's unexpected error is recorded and the run continues.** Why:
+   one bad song shouldn't cost the rest of the batch.
+3. **Chrome gone and an unsolved Fastly CAPTCHA stop the run.** Why:
+   nothing else can work without Chrome; continuing past an unsolved
+   CAPTCHA would pop it again for every song (180 s each) against a site
+   that is bot-checking the account.
+4. **Exit codes 0/1/130** (clean / anything missing or failed / interrupted).
+   Accepted limits: `docs/known-issues.md`, "Honest-reporting limits".

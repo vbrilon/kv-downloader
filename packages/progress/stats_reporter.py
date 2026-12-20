@@ -37,22 +37,59 @@ class StatsReporter:
         logging.info(f"📊 Stats: Started tracking song '{song_name}' with {track_count} tracks")
         
     def record_track_start(self, song_name: str, track_name: str, track_index: int):
-        """Record the start of a track download"""
+        """Record the start of a track download.
+
+        A track already in this song (a retry, or a fallback to the browser
+        path) reuses its entry: one entry per track, so retries don't count
+        as extra attempts and a later outcome replaces an earlier one.
+        """
         song_data = self._get_current_song_data(song_name)
-        if song_data:
-            track_data = {
-                'name': track_name,
-                'index': track_index,
-                'start_time': time.time(),
-                'end_time': None,
-                'status': 'in_progress',
-                'download_time': 0,
-                'error_message': None,
-                'file_size': 0
-            }
-            song_data['tracks'].append(track_data)
-            self.total_tracks_attempted += 1
-            
+        if not song_data:
+            return
+        track_data = self._get_track_data(song_data, track_name)
+        if track_data:
+            self._clear_outcome(song_data, track_data)
+            track_data['start_time'] = time.time()
+            track_data['end_time'] = None
+            track_data['status'] = 'in_progress'
+            return
+        self._new_track_entry(song_data, track_name, track_index)
+
+    def _new_track_entry(self, song_data, track_name, track_index):
+        track_data = {
+            'name': track_name,
+            'index': track_index,
+            'start_time': time.time(),
+            'end_time': None,
+            'status': 'in_progress',
+            'download_time': 0,
+            'error_message': None,
+            'file_size': 0
+        }
+        song_data['tracks'].append(track_data)
+        self.total_tracks_attempted += 1
+        return track_data
+
+    def _clear_outcome(self, song_data, track_data):
+        """Undo a track's recorded outcome (counters, time, errors) so a
+        new outcome can replace it."""
+        status = track_data['status']
+        if status not in ('completed', 'failed'):
+            return
+        if status == 'completed':
+            song_data['completed_tracks'] -= 1
+            self.total_tracks_completed -= 1
+        else:
+            song_data['failed_tracks'] -= 1
+            self.total_tracks_failed -= 1
+        song_data['total_download_time'] -= track_data['download_time']
+        self.total_download_time -= track_data['download_time']
+        self.errors_encountered = [
+            e for e in self.errors_encountered
+            if not (e['song'] == song_data['name'] and e['track'] == track_data['name'])
+        ]
+        track_data['status'] = 'in_progress'
+
     def record_track_completion(self, song_name: str, track_name: str, success: bool, 
                               error_message: str = None, file_size: int = 0):
         """Record the completion of a track download"""
@@ -60,6 +97,7 @@ class StatsReporter:
         track_data = self._get_track_data(song_data, track_name) if song_data else None
         
         if track_data:
+            self._clear_outcome(song_data, track_data)
             track_data['end_time'] = time.time()
             track_data['download_time'] = track_data['end_time'] - track_data['start_time']
             track_data['status'] = 'completed' if success else 'failed'
@@ -94,21 +132,63 @@ class StatsReporter:
             song_data['end_time'] = time.time()
             song_data['total_time'] = song_data['end_time'] - song_data['start_time']
             
-            # Determine overall song status
-            if song_data['failed_tracks'] == 0:
-                song_data['status'] = 'completed'
-            elif song_data['completed_tracks'] > 0:
-                song_data['status'] = 'partial'
-            else:
-                song_data['status'] = 'failed'
-                
+            song_data['status'] = self._song_status(song_data)
+
             logging.info(f"📊 Stats: Finished song '{song_name}' - "
                         f"{song_data['completed_tracks']}/{song_data['track_count']} tracks completed "
                         f"in {song_data['total_time']:.1f}s")
     
+    def mark_track_failed(self, song_name: str, track_name: str, track_index: int,
+                          error_message: str):
+        """Final verdict for a track: failed (e.g. no .mp3 at the end of the
+        run, or skipped after a direct-API cascade abort). Replaces any
+        earlier outcome; the track's timing is left as it was."""
+        song_data = self._get_current_song_data(song_name)
+        if not song_data:
+            return
+        track_data = self._get_track_data(song_data, track_name)
+        if not track_data:
+            track_data = self._new_track_entry(song_data, track_name, track_index)
+        self._clear_outcome(song_data, track_data)
+        track_data['status'] = 'failed'
+        track_data['error_message'] = error_message
+        song_data['failed_tracks'] += 1
+        self.total_tracks_failed += 1
+        song_data['total_download_time'] += track_data['download_time']
+        self.total_download_time += track_data['download_time']
+        self.errors_encountered.append({
+            'song': song_name,
+            'track': track_name,
+            'error': error_message,
+            'timestamp': time.time()
+        })
+
+    def mark_song_failed(self, song_name: str, song_url: str, reason: str):
+        """Record that a song could not be (fully) processed."""
+        song_data = self._get_current_song_data(song_name)
+        if not song_data:
+            self.start_song(song_name, song_url, 0)
+            song_data = self.songs_data[-1]
+        song_data['song_failure'] = reason
+        song_data['status'] = self._song_status(song_data)
+
+    def _song_status(self, song_data) -> str:
+        if song_data['completed_tracks'] == 0:
+            return 'failed'
+        if song_data['failed_tracks'] > 0 or song_data.get('song_failure'):
+            return 'partial'
+        return 'completed'
+
+    def _refresh_song_statuses(self):
+        """Statuses are recomputed at report time, so results recorded after
+        a song finished (Tier 2 retries, the end-of-run check) count."""
+        for song_data in self.songs_data:
+            song_data['status'] = self._song_status(song_data)
+
     def generate_final_report(self) -> str:
         """Generate comprehensive final statistics report"""
         session_duration = time.time() - self.session_start_time
+        self._refresh_song_statuses()
         
         # Calculate overall statistics
         total_songs = len(self.songs_data)
@@ -192,6 +272,7 @@ class StatsReporter:
     def save_detailed_report(self, output_file: str = "automation_stats.json"):
         """Save detailed statistics to JSON file"""
         try:
+            self._refresh_song_statuses()
             stats_data = {
                 'session_metadata': {
                     'start_time': self.session_start_time,

@@ -18,8 +18,9 @@ or commit message before deleting.)
 
 **Severity:** Low–Medium. No audio is lost (5 of 58 tracks on 2026-12-19).
 Since 2026-12-19 a run detects it: a track counted as downloaded without
-its `.mp3` is retried, and named in the failure summary if still missing
-(`_queue_missing_track_files` / `_flag_missing_track_files`).
+its `.mp3` is retried (`_queue_missing_track_files`), and the end-of-run
+check names every expected track still without its `.mp3`
+(`_flag_missing_track_files`; `docs/architecture.md` § "End of run").
 
 **Source:** `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
 (evidence, the recovery used, and why Dropbox is suspected but not proven).
@@ -27,10 +28,6 @@ its `.mp3` is retried, and named in the failure summary if still missing
 **Gaps in the detection:**
 - A rename reverted after the end-of-run check (seen up to ~40 s after the
   download) is still missed.
-- If a song raises mid-run, that song is never checked, and tracks still
-  queued (attempt 1–2) aren't named: the summary lists attempt 3 only.
-- The stats report still counts such a track as completed, so it can say
-  N/N while the failure summary lists the track.
 - The leftover `.part`/`.crdownload` stays in the folder after a successful
   retry (`cleanup_partial_downloads` only removes `.crdownload`).
 - The legacy path names files `track_name.replace('_', ' ')` with spaces
@@ -44,6 +41,34 @@ its `.mp3` is retried, and named in the failure summary if still missing
 finished file in (a copy, since it crosses volumes, so Dropbox never sees a
 rename). The browser path would need Chrome's download dir pointed at
 staging too.
+
+## Honest-reporting limits
+
+**Severity:** Low. Cases the end-of-run summary
+(`docs/architecture.md` § "End of run") still can't see or words loosely.
+
+**Source:** gate 1 review of the Phase 3 fix 1 plan, 2026-12-20
+(`docs/decisions.md`, "honest end-of-run reporting").
+
+- A `.mp3` left by an earlier run counts as present, as the re-run skip
+  already assumes. A changed `key` is fix 4's (decision "Phase 3 review
+  outcome" #2).
+- Never expected, so never listed: a track that `discover_tracks` drops on
+  an element error (`track_manager.py:151-153`), and a `songs.yaml` entry
+  the config manager rejects (`config_manager.py:96-97`).
+- Two tracks with the same sanitized name share one file, so the second is
+  reported present: the one case here that still prints the success line.
+- A browser download renamed to `<track>.mp3` and then failing (validation
+  or tracking raised) is present on disk but failed in the stats.
+- A dead Chrome seen by `is_logged_in` reads "re-login failed" per song
+  (`@validation_safe` catches every exception), and a dead chromedriver
+  reads "unexpected error" per song, instead of stopping the run. Both end
+  unclean.
+- After Ctrl-C during a browser download, exit can lag up to
+  `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
+- A raw `requests` error from basket.php or begin_download fails the whole
+  song (its remaining tracks are listed) until Phase 3 fix 2 wraps it as a
+  direct-API failure.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 

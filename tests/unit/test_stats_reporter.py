@@ -392,6 +392,114 @@ class TestStatsReporter(unittest.TestCase):
         self.assertIn("Tracks Attempted: 6", report)
         self.assertIn("Overall Success Rate: 66.7%", report)  # 4/6
 
+    # --- one entry per track (F13) ---------------------------------------
+
+    def _song(self):
+        self.stats_reporter.start_song(self.sample_song_name, self.sample_song_url, 1)
+        return self.stats_reporter.songs_data[-1]
+
+    def test_restart_of_same_track_is_not_a_new_attempt(self):
+        song = self._song()
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(self.sample_song_name, "Bass", success=True)
+
+        self.assertEqual(self.stats_reporter.total_tracks_attempted, 1)
+        self.assertEqual(self.stats_reporter.total_tracks_completed, 1)
+        self.assertEqual(len(song['tracks']), 1)
+
+    def test_failed_then_succeeded_track_counts_as_completed_only(self):
+        song = self._song()
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(
+            self.sample_song_name, "Bass", success=False, error_message="503")
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(self.sample_song_name, "Bass", success=True)
+
+        self.assertEqual(self.stats_reporter.total_tracks_completed, 1)
+        self.assertEqual(self.stats_reporter.total_tracks_failed, 0)
+        self.assertEqual(song['completed_tracks'], 1)
+        self.assertEqual(song['failed_tracks'], 0)
+        self.assertEqual(self.stats_reporter.errors_encountered, [])
+        self.stats_reporter.finish_song(self.sample_song_name)
+        self.assertEqual(song['status'], 'completed')
+
+    def test_completed_twice_counts_once(self):
+        self._song()
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(self.sample_song_name, "Bass", success=True)
+        self.stats_reporter.record_track_completion(self.sample_song_name, "Bass", success=True)
+
+        self.assertEqual(self.stats_reporter.total_tracks_completed, 1)
+
+    def test_mark_track_failed_overrides_completed(self):
+        song = self._song()
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(self.sample_song_name, "Bass", success=True)
+        self.stats_reporter.mark_track_failed(
+            self.sample_song_name, "Bass", 2, "no .mp3 at end of run")
+
+        self.assertEqual(self.stats_reporter.total_tracks_completed, 0)
+        self.assertEqual(self.stats_reporter.total_tracks_failed, 1)
+        self.assertEqual(song['tracks'][0]['status'], 'failed')
+        self.assertEqual(song['tracks'][0]['error_message'], "no .mp3 at end of run")
+
+    def test_mark_track_failed_keeps_timing_and_one_error(self):
+        self._song()
+        with patch('time.time', return_value=0.0):
+            self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        with patch('time.time', return_value=12.0):
+            self.stats_reporter.record_track_completion(
+                self.sample_song_name, "Bass", success=False, error_message="slow")
+        with patch('time.time', return_value=3600.0):
+            self.stats_reporter.mark_track_failed(
+                self.sample_song_name, "Bass", 2, "no .mp3 at end of run")
+
+        self.assertEqual(self.stats_reporter.total_download_time, 12.0)
+        self.assertEqual(len(self.stats_reporter.errors_encountered), 1)
+        self.assertEqual(self.stats_reporter.errors_encountered[0]['error'], "no .mp3 at end of run")
+
+    def test_mark_track_failed_without_start_creates_entry(self):
+        self._song()
+        self.stats_reporter.mark_track_failed(self.sample_song_name, "Bass", 2, "skipped")
+
+        self.assertEqual(self.stats_reporter.total_tracks_attempted, 1)
+        self.assertEqual(self.stats_reporter.total_tracks_failed, 1)
+
+    def test_song_with_zero_tracks_is_failed(self):
+        self.stats_reporter.start_song(self.sample_song_name, self.sample_song_url, 0)
+        self.stats_reporter.finish_song(self.sample_song_name)
+
+        self.assertEqual(self.stats_reporter.songs_data[0]['status'], 'failed')
+
+    def test_mark_song_failed_on_unknown_song_creates_failed_entry(self):
+        self.stats_reporter.mark_song_failed("X", "u", "re-login failed")
+
+        self.assertEqual(len(self.stats_reporter.songs_data), 1)
+        song = self.stats_reporter.songs_data[0]
+        self.assertEqual(song['status'], 'failed')
+        self.assertEqual(song['song_failure'], "re-login failed")
+
+    def test_mark_song_failed_with_a_completed_track_is_partial(self):
+        song = self._song()
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(self.sample_song_name, "Bass", success=True)
+        self.stats_reporter.mark_song_failed(
+            self.sample_song_name, self.sample_song_url, "unexpected error: boom")
+
+        self.assertEqual(song['status'], 'partial')
+
+    def test_report_recomputes_status_after_late_result(self):
+        self._song()
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(
+            self.sample_song_name, "Bass", success=False, error_message="x")
+        self.stats_reporter.finish_song(self.sample_song_name)
+        self.stats_reporter.record_track_start(self.sample_song_name, "Bass", 2)
+        self.stats_reporter.record_track_completion(self.sample_song_name, "Bass", success=True)
+
+        self.assertIn("Fully Completed: 1", self.stats_reporter.generate_final_report())
+
 
 if __name__ == '__main__':
     unittest.main()

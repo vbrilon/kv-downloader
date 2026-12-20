@@ -73,10 +73,15 @@ class ProgressTracker:
     
     def finish_song(self):
         """Complete progress tracking for current song"""
+        self.stop_display()
+        self._final_display()
+
+    def stop_display(self):
+        """Stop the refresh thread without a song summary, e.g. when a song
+        raised: otherwise its screen clears wipe the end-of-run summary."""
         self._stop_display = True
         if self._display_thread:
             self._display_thread.join(timeout=1)
-        self._final_display()
     
     def _display_loop(self):
         """Background thread to update display periodically"""
