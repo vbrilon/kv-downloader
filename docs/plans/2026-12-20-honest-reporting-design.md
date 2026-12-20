@@ -55,12 +55,15 @@ report itself (that design produced F1–F4).
   gone (`InvalidSessionIdException`, `NoSuchWindowException`) still stops
   the run, and the `except Exception` blocks at `karaoke_automator.py:607`
   and `:767` re-raise those two instead of treating them as a failed track
-  (F25). Remaining songs are then listed as "not attempted".
+  (F25). An unsolved Fastly CAPTCHA (`BotChallengeError`) also stops the
+  run, as today (user decision 2026-12-20, gate 1 review). Remaining songs
+  are then listed as "not attempted".
 - **Retry queue (F4):** an entry leaves `failed_downloads` only when its
   retry succeeds.
-- **Summary:** success line only if no missing tracks and no song failures;
-  otherwise the list. Printed on every exit path: normal end, run abort,
-  Ctrl-C/SIGTERM.
+- **Summary:** success line only if no missing tracks, no song failures
+  and the end-of-run check itself ran; otherwise the list. Printed on every
+  exit path once songs are reached: normal end, run abort, Ctrl-C/SIGTERM
+  (exact rules: the implementation plan, Tasks 2–3 and 5).
 - **Exit code (F24):** 0 only when the summary is clean; 1 otherwise; 130
   on Ctrl-C/SIGTERM (after printing the summary for songs reached so far).
 - **Stats (F13):** one entry per track per song. A repeat
@@ -76,4 +79,4 @@ Names and data shapes; how the signal handler reaches the summary (e.g.
 raise `KeyboardInterrupt` from the handler and catch it in `__main__`);
 test layout (TDD, mocked driver/downloader as in `tests/unit/`).
 Verification: unit tests, `--help` exits 0, one live smoke run (plan §
-Merging rule), plus a forced-failure check offline.
+Merging rule), plus a forced-failure check offline (the plan's Verification says how).
