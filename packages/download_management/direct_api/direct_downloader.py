@@ -72,7 +72,8 @@ class BasketTimeoutError(RuntimeError):
 
 class DirectAPIRequestError(RuntimeError):
     """begin_download.html was unreachable or answered non-200: on the
-    baseline snapshot, or on every failed poll up to the deadline. A render
+    baseline snapshot, or on any poll when no render was accepted by the
+    deadline (a failed poll may have hidden the render). A render
     may be in flight, so the orchestrator moves the rest of the song to the
     browser, as for BasketTimeoutError."""
 
@@ -426,7 +427,7 @@ class DirectDownloader:
         target_index: int,
         trackslevels: str,
     ) -> tuple[str, bool]:
-        """Return (url, verified). Poll until the server reports a render that is BOTH fresh (hash
+        """Poll until the server reports a render that is BOTH fresh (hash
         differs from the last download) AND identified as `target_index`.
 
         Freshness and identity are orthogonal gates and both are required:
@@ -438,6 +439,8 @@ class DirectDownloader:
         polling the cart still holds the PREVIOUS track's render; judging
         those by label would flag every ordinary slow render as a mismatch
         and destroy the stall/mismatch distinction.
+
+        Returns (url, verified): verified is True only on a label match.
         """
         deadline = time.monotonic() + max_wait
         attempt = 0

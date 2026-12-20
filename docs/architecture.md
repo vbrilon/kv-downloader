@@ -133,8 +133,9 @@ still render late, shifting later tracks by one): a basket.php 503; a
 basket.php `requests` error other than one that provably never left
 (connect timeout, refused, DNS: those fail only the track as
 `BasketUpdateError`); and `DirectAPIRequestError`, i.e. begin_download.html
-unreachable or non-200 on the baseline snapshot or on every failed poll up
-to the deadline (a single failed poll is tolerated). Why:
+unreachable or non-200 on the baseline snapshot, or on any poll when no
+render was accepted by the deadline (polling goes on after a failed poll;
+it may have hidden the render). Why:
 `docs/decisions.md`, "2026-12-20: direct-API safety".
 
 The Tier 1 (same song) and Tier 2 (end of run) legacy retries in

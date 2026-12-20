@@ -869,6 +869,28 @@ class TestRequestErrors:
                 target_index=2, dest=tmp_path / "t.mp3",
                 max_wait=0.0, poll_interval=0.0)
 
+    def test_one_failed_poll_then_stale_raises_request_error(self, tmp_path, monkeypatch):
+        # A failed poll may have hidden the render: at the deadline that is a
+        # request error (song to browser), not a plain stall.
+        import requests
+
+        import packages.download_management.direct_api.direct_downloader as dd
+
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            requests.ConnectionError("blip"),
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+        ]
+        # The deadline passes once the second poll has been made.
+        monkeypatch.setattr(dd.time, "monotonic",
+                            lambda: 10.0 if session.get.call_count >= 4 else 0.0)
+        with pytest.raises(dd.DirectAPIRequestError, match="1 of 2 polls failed"):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3",
+                max_wait=5.0, poll_interval=0.0)
+
     def test_stall_with_no_url_names_the_body(self, tmp_path):
         session = MagicMock()
         session.get.side_effect = [

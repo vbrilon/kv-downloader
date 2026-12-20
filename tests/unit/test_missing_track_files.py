@@ -315,3 +315,25 @@ def test_end_of_run_lists_a_junk_mp3(automator, song_dir):
 
     assert [t["name"] for _s, t, _r in automator._final_missing] == ["Bass"]
     assert (song_dir / "Bass.mp3").read_bytes() == b"x"
+
+
+def test_unreadable_track_does_not_stop_the_end_of_run_check(automator, song_dir, monkeypatch):
+    import karaoke_automator
+
+    song2 = {"name": "Song Two", "url": "https://example.com/song-two", "key": 0}
+    (song_dir.parent / song2["name"]).mkdir()
+    automator._register_song_tracks(SONG, [BASS])
+    automator._register_song_tracks(song2, [DRUMS])
+    real = karaoke_automator.is_usable_track
+
+    def unreadable_bass(path):
+        if path.name == "Bass.mp3":
+            raise PermissionError("not permitted")
+        return real(path)
+
+    monkeypatch.setattr(karaoke_automator, "is_usable_track", unreadable_bass)
+    automator._flag_missing_track_files()
+
+    reasons = {t["name"]: r for _s, t, r in automator._final_missing}
+    assert set(reasons) == {"Bass", "Drum Kit"}
+    assert "unreadable" in reasons["Bass"]

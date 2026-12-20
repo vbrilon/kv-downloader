@@ -71,6 +71,30 @@ staging too.
 - After Ctrl-C during a browser download, exit can lag up to
   `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
 
+## Direct-API safety limits (fix 2)
+
+**Severity:** Low.
+
+**Source:** gate 2 review of Phase 3 fix 2, 2026-12-20
+(`docs/decisions.md`, "2026-12-20: direct-API safety").
+
+**Fix sketch:** list set-aside paths in the end-of-run summary; apply the
+basket.php never-sent test to begin_download errors so a dead network fails
+the track instead.
+
+- `.leftover` files (set-aside junk `.mp3` or a kept `.part`) are only
+  logged, as a WARNING mid-run that the progress display can scroll away;
+  the summary doesn't list them. They pile up one per run for a track that
+  keeps downloading junk. Check with the `find` in
+  `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`.
+- After a bot check on the MP3 fetch, the retry can't succeed for a track
+  whose server label names no known track (hash-only fallback): the same
+  filename never counts as fresh, so it ends as `MixGenTimeout` after 25 s.
+  Needs label drift and a CDN challenge together; neither seen.
+- With the network down mid-song, polls failing to the deadline (or a failed
+  baseline snapshot) send the rest of the song to the browser, the slowest
+  route, rather than failing fast into the cascade abort.
+
 ## Slow direct-API MP3 transfers (5–8 min)
 
 **Severity:** Low–Medium. Costs time, not data: on 2026-10-13 three of

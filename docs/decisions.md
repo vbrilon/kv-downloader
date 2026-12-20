@@ -125,10 +125,12 @@ plus fix 1's deferred minors. The user approved the design; how it works:
    `MaxRetryError(NewConnectionError)`) fails just the track. Why: a request
    the server got can render late and shift later tracks by one
    (2026-10-13), and `requests` can't tell a read timeout from a slow render.
-2. **begin_download.html: one failed poll is tolerated; failing to the
-   deadline sends the rest of the song to the browser.** Why: a render is in
-   flight once basket.php was sent; failing only the track would leave it
-   to land on the next track. A failed baseline snapshot (nothing in flight
+2. **begin_download.html: a failed poll doesn't stop polling; if any poll
+   failed and no render was accepted by the deadline, the rest of the song
+   goes to the browser.** Why: a render is in flight once basket.php was
+   sent, and a failed poll may have hidden it; failing only the track would
+   leave it to land on the next track. So one blip plus an ordinary stall
+   costs the browser for the rest of the song: slower, accepted as safe. A failed baseline snapshot (nothing in flight
    yet) goes to the browser too, which is safe but needless: accepted to
    keep one rule.
 3. **Files are set aside as `.leftover`, never deleted or overwritten, and a

@@ -740,7 +740,7 @@ class KaraokeVersionAutomator:
         not an MP3) to `.leftover`, so the new download can take its name.
         An unreadable file raises and stays where it is."""
         path = self._track_path(song, track_name)
-        if path.exists() and not is_usable_track(path):
+        if path.is_file() and not is_usable_track(path):
             set_aside(path)
 
     def _record_skip_existing(self, song, track, track_name):
@@ -810,21 +810,14 @@ class KaraokeVersionAutomator:
     def _is_downloaded(self, song, track):
         return (song['url'], track['index']) in self._downloaded
 
-    def _missing_track_files(self, song, tracks, downloaded_only=True):
-        """Tracks without their final <track>.mp3 in the song folder.
-
-        downloaded_only=True (the per-song check that feeds the Tier 1
-        retry): only tracks counted as downloaded and not already queued.
-        Direct-API failures and cascade-aborted tracks are left alone there:
-        they are deliberately not retried via the browser path (see
-        _download_single_track_direct_api).
-
-        downloaded_only=False (the end-of-run check): every expected track,
-        whatever the code recorded about it.
+    def _missing_track_files(self, song, tracks):
+        """Tracks counted as downloaded, not already queued, and without a
+        usable <track>.mp3 in the song folder: the per-song check that feeds
+        the Tier 1 retry. Direct-API failures and cascade-aborted tracks are
+        left alone: they are deliberately not retried via the browser path
+        (see _download_single_track_direct_api). The end-of-run check, over
+        every expected track, is _flag_missing_track_files.
         """
-        if not downloaded_only:
-            return [t for t in self._limit_tracks(tracks)
-                    if not self._track_file_already_exists(song, self.sanitize_filename(t['name']))]
         failed = {f['track']['index'] for f in self.failed_downloads
                   if f['song']['url'] == song['url']}
         return [t for t in self._limit_tracks(tracks)
@@ -850,9 +843,15 @@ class KaraokeVersionAutomator:
         not what the download code recorded, is the summary's truth."""
         self._final_missing = []
         for song, tracks in self._song_tracks:
-            for track in self._missing_track_files(song, tracks, downloaded_only=False):
-                reason = self._track_reasons.get(
-                    (song['url'], track['index']), "no .mp3 at end of run")
+            for track in self._limit_tracks(tracks):
+                # One unreadable file must not stop the check for the rest.
+                try:
+                    if self._track_file_already_exists(song, self.sanitize_filename(track['name'])):
+                        continue
+                    reason = self._track_reasons.get(
+                        (song['url'], track['index']), "no .mp3 at end of run")
+                except OSError as e:
+                    reason = f"existing .mp3 unreadable: {e}"
                 logging.error(f"❌ {track['name']} ({song['name']}) has no .mp3 at the end of the run: {reason}")
                 self._final_missing.append((song, track, reason))
                 self.stats.mark_track_failed(
