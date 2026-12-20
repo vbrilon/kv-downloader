@@ -25,7 +25,7 @@
 1. A re-run over a library whose tracks were all downloaded earlier skips every one (633/633 are ≥ 5.6 MB and start with `ID3`). Task 1 `test_real_shaped_track_is_usable`, Task 5 `test_real_track_is_skipped_on_rerun` (guard: passes before and after).
 2. A browser retry of a track whose junk `.mp3` was set aside lands as `<track>.mp3`. Task 5 `test_attempt_track_download_sets_aside_junk_first`.
 3. A transient blip on one `begin_download.html` poll doesn't fail the track (Task 4 `test_one_failed_poll_then_success`); after a failed fetch the next track is judged against the accepted render (Task 3 `test_failed_fetch_still_advances_last_hash`).
-4. A CDN Fastly challenge (defensive; never observed — the Fastly doc never mentions `recis.io`) raises `BotChallengeError` at once, and the orchestrator's existing single retry can accept the render already there. Task 2 `test_challenge_page_raises_bot_challenge`, Task 3 `test_challenge_on_fetch_restores_hash_for_retry`.
+4. A CDN Fastly challenge (defensive; never observed — the Fastly doc never mentions `recis.io`) raises `BotChallengeError` at once. The orchestrator's single retry re-sends basket.php and waits for a *new* render (the hash stays advanced, so nothing is left in flight); if none comes, the track fails honestly with `MixGenTimeout`. Task 2 `test_challenge_page_raises_bot_challenge`, Task 3 `test_retry_after_fetch_challenge_needs_a_new_render`.
 5. An existing `.part` (a reverted finished track) survives every fetch outcome: success, mid-stream error, HTML answer. Task 2's three `.part` tests.
 
 ---
@@ -77,7 +77,7 @@ Order inside `_fetch_mp3`, **with steps 1–3 before the existing `try/finally` 
 - [ ] **Step 2: Write the failing tests** (class `TestFetchedBodyIsAnMp3`, calling `_make_dl(session)._fetch_mp3(CDN_URL_NEW, tmp_path / "t.mp3")`):
   - `test_empty_body_is_rejected`: `b""` → `MP3FetchError`; `tmp_path` empty after.
   - `test_html_content_type_is_rejected`: headers `{"Content-Type": "text/html; charset=utf-8"}`, text `"<html>login</html>"` → `MP3FetchError`; no `t.mp3`.
-  - `test_challenge_page_raises_bot_challenge`: same header, text `CHALLENGE_HTML` (import from `tests.unit.test_bot_challenge`) → `BotChallengeError`; and `_fetch_mp3_with_retry(CDN_URL_NEW, dest, 3, 0.0)` raises it with `session.get.call_count == 1`.
+  - `test_challenge_page_raises_bot_challenge`: same header, text `CHALLENGE = '<html><script src="/_fs-ch-abc/x.js"></script></html>'` (module constant; `is_challenge_html` keys on `/_fs-ch-`) → `BotChallengeError`; and `_fetch_mp3_with_retry(CDN_URL_NEW, dest, 3, 0.0)` raises it with `session.get.call_count == 1`.
   - `test_short_read_against_content_length_is_rejected`: headers `{"Content-Length": "999999"}`, content `FAKE_MP3` → `MP3FetchError` naming `999999` and `len(FAKE_MP3)`.
   - `test_short_body_without_content_length_is_rejected`: `FAKE_MP3[:1000]` → `MP3FetchError`.
   - `test_content_length_ignored_when_encoded` (guard; passes before and after): headers `{"Content-Length": "5", "Content-Encoding": "gzip"}`, `FAKE_MP3` → returns `len(FAKE_MP3)`.
@@ -99,11 +99,11 @@ Order inside `_fetch_mp3`, **with steps 1–3 before the existing `try/finally` 
 
 **Interfaces (produces):** `DownloadResult.verified: bool = False` (after `server_label`). `_poll_for_fresh_url(...) -> tuple[str, bool]`: `(url, True)` on the label-match return; `(url, False)` on the two hash-only returns.
 
-In `download_track`, right after the poll returns: remember `prev = (self._last_hash, self._last_filename)`, then set `self._last_hash = new_hash`, `self._last_filename = extract_filename(new_url)` (delete the two assignments after the fetch). Wrap the fetch: `except BotChallengeError: self._last_hash, self._last_filename = prev; raise`.
+In `download_track`, right after the poll returns: set `self._last_hash = new_hash`, `self._last_filename = extract_filename(new_url)` (delete the two assignments after the fetch). No exception restores them (gate 1 re-review: a restore would let the retry accept the old render while the retry's own basket render stays in flight, the F7 case).
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_failed_fetch_still_advances_last_hash`: snapshot `CDN_URL_OLD`, basket ok, poll `_cdn(HASH_NEW, label="Bass")`, then 3× `ConnectionError`; `download_track(target_index=2, …, poll_interval=0.0, fetch_retry_backoff=0.0)` raises `MP3FetchError`; `dl._last_hash == HASH_NEW`.
-  - `test_challenge_on_fetch_restores_hash_for_retry`: same, but the fetch answers `text/html` + `CHALLENGE_HTML` → `BotChallengeError`; `dl._last_hash == HASH_OLD`. Then a second `download_track(target_index=2, …)` with responses basket ok, poll `_cdn(HASH_NEW, label="Bass")`, fetch `FAKE_MP3` → succeeds with `result.verified is True`.
+  - `test_retry_after_fetch_challenge_needs_a_new_render`: same, but the fetch answers `text/html` + `CHALLENGE` → `BotChallengeError`; `dl._last_hash == HASH_NEW`. Then a second `download_track(target_index=2, …)` with responses basket ok, poll `_cdn(HASH_NEW, label="Bass")` (stale, not accepted), poll `_cdn("ddd0000000000001", label="Bass")`, fetch `FAKE_MP3` → succeeds with `result.url` containing `ddd0000000000001`.
   - `test_result_verified_true_on_label_match`: reuse `test_correct_label_is_accepted`'s setup; `result.verified is True`.
   - `test_result_verified_false_on_hash_only`: poll returns `CDN_URL_NEW` (filename has no `_Custom_Backing_Track` label) → `result.verified is False`, `result.server_label is None`.
   - `test_missing_track_files.py::test_unverified_result_is_logged_unverified` (caplog INFO): `_direct_result()` with `verified=False` → log has `UNVERIFIED (hash-only; server label 'Bass')`, not `verified 'Bass'`.
@@ -115,10 +115,10 @@ In `download_track`, right after the poll returns: remember `prev = (self._last_
 ### Task 4: wrap `requests` errors; tolerate failed polls; richer 503 (F2, F30)
 
 **Files:**
-- Modify: `direct_downloader.py` (`import requests`; new `DirectAPIRequestError`; `_begin_download_url`, `_call_basket`, `_poll_for_fresh_url`; docstrings of `BasketUpdateError` ("never reached the server, or a non-200 other than 503") and `BasketTimeoutError` ("503, or a request error after which the server may have the request"))
+- Modify: `direct_downloader.py` (`import requests`, `import urllib3`; new `DirectAPIRequestError`; `_begin_download_url`, `_call_basket`, `_poll_for_fresh_url`; docstrings of `BasketUpdateError` ("never reached the server, or a non-200 other than 503") and `BasketTimeoutError` ("503, or a request error after which the server may have the request"))
 - Modify: `karaoke_automator.py` `_download_all_tracks_direct_api` (`except BasketTimeoutError` → `except (BasketTimeoutError, DirectAPIRequestError)`; log text "request may still render late")
 - Test: `tests/unit/test_direct_downloader.py`, `tests/unit/test_basket_timeout_fallback.py`
-- Docs: `docs/architecture.md` § "Reliability: the fallback chain" (diagram and text: what sends a song to the browser: 503, basket request errors other than never-sent, `DirectAPIRequestError`); `CLAUDE.md:13` "after a basket.php 503" → "after a basket.php 503 or another request that may still render (`docs/architecture.md` § fallback chain)"; `docs/investigations/2026-12-19-basket-503-hypotheses.md:27-28`: note that elapsed time and body are now logged (fix 2); `docs/validation/smoke-test-recipe.md:91-92`: the `switching the rest` count now includes request errors.
+- Docs: `docs/architecture.md` § "Reliability: the fallback chain" (diagram and text: what sends a song to the browser: 503, basket request errors other than never-sent, `DirectAPIRequestError`); `docs/architecture.md:169` (§ "Fallback: legacy Selenium": "after a basket.php 503" → point at the fallback-chain section); `CLAUDE.md:13` "after a basket.php 503" → "after a basket.php 503 or another request that may still render (`docs/architecture.md` § fallback chain)"; `docs/investigations/2026-12-19-basket-503-hypotheses.md:27-28`: note that elapsed time and body are now logged (fix 2); `docs/validation/smoke-test-recipe.md:91-92`: the `switching the rest` count now includes request errors.
 
 **Interfaces (produces):** `class DirectAPIRequestError(RuntimeError)` — begin_download.html unreachable or non-200 (baseline snapshot, or every failed poll up to the deadline). The orchestrator sends the song's remaining tracks, starting with this one, to the browser.
 
@@ -147,7 +147,7 @@ Rules:
 ### Task 5: re-run skip and end-of-run check need a usable file (F12)
 
 **Files:**
-- Modify: `karaoke_automator.py`: `_track_file_already_exists` uses `is_usable_track` (never moves files; also feeds `_missing_track_files` and `_record_skip_due_to_cascade_abort`); new `_set_aside_unusable_track(song, track_name) -> None` — if `<folder>/<track>.mp3` exists and `is_usable_track` returned False, `set_aside` it; `OSError` propagates (the song fails, the file stays). Call it first in `_download_single_track_direct_api`, `_download_single_track` and `_attempt_track_download`.
+- Modify: `karaoke_automator.py`: import `is_usable_track` and `set_aside` at module level (the test patches `karaoke_automator.is_usable_track`); `_track_file_already_exists` uses `is_usable_track` (never moves files; also feeds `_missing_track_files` and `_record_skip_due_to_cascade_abort`); new `_set_aside_unusable_track(song, track_name) -> None` — if `<folder>/<track>.mp3` exists and `is_usable_track` returned False, `set_aside` it; `OSError` propagates (the song fails, the file stays). Call it first in `_download_single_track_direct_api`, `_download_single_track` and `_attempt_track_download`.
 - Test: `tests/unit/test_missing_track_files.py`, `tests/unit/test_run_outcome.py`, `tests/unit/test_song_folders.py`, `tests/unit/test_automation_workflow.py`
 - Docs: `docs/architecture.md` § "End of run": "checks every expected track for a usable `<name>.mp3` (`packages/utils/track_files.py`); a junk one is set aside as `.leftover` before a download"; `docs/known-issues.md` § "Honest-reporting limits": first bullet becomes "A usable `.mp3` left by an earlier run counts as present whatever its content or key (fix 4 for key); two songs with the same name share a folder, so the second is skipped as already downloaded" (link to architecture); `docs/validation/smoke-test-recipe.md:84-85`: leftover check includes `*.leftover`; `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md` lines 58 and 77: add `-o -name '*.leftover'` and one line "a reverted `.part` is set aside as `.part.leftover` by the next fetch (fix 2)".
 
@@ -160,7 +160,7 @@ Rules:
   - `test_unreadable_track_is_not_moved`: patch `karaoke_automator.is_usable_track` to raise `PermissionError` → the direct path raises `PermissionError`; `Bass.mp3` still there, no `.leftover`.
   - `test_end_of_run_lists_a_junk_mp3`: junk `Bass.mp3` registered → `_final_missing` names Bass; file not moved.
 - [ ] **Step 3:** Run; expected FAIL except the guard.
-- [ ] **Step 4:** Implement. Convert exactly these present-track fixtures to `write_track`: `test_missing_track_files.py:49, 171`; `test_run_outcome.py:45, 70, 106, 107, 117, 279, 302`; `test_song_folders.py:323`. Change `test_run_outcome.py:76-77`'s `file_size=1` to `len(FAKE_MP3)`. Do not touch `test_audio_check.py` or `test_song_folders.py:258-259` (other code under test). Edit the four docs.
+- [ ] **Step 4:** Implement. Convert exactly these present-track fixtures to `write_track` (line numbers as of a009ed5; Task 3 shifts `test_missing_track_files.py` by a line or two, so match the `write_bytes(b"x")` text): `test_missing_track_files.py:49, 171`; `test_run_outcome.py:45, 70, 106, 107, 117, 279, 302`; `test_song_folders.py:323`. Change `test_run_outcome.py:76-77`'s `file_size=1` to `len(FAKE_MP3)`. Do not touch `test_audio_check.py` or `test_song_folders.py:258-259` (other code under test). Edit the four docs.
 - [ ] **Step 5:** Run the whole unit suite; expected: all pass.
 - [ ] **Step 6:** Commit `fix: a track counts as present only as a usable MP3 (F12)`.
 
@@ -196,7 +196,7 @@ Behaviours:
 ### Task 7: decision entry and remaining docs
 
 **Files:**
-- `docs/decisions.md`: entry "2026-12-20: direct-API safety (Phase 3 fix 2)": (1) the basket error split and why (reached-server is ambiguous → browser); (2) failed `begin_download` polls tolerated to the deadline, then browser; (3) `.leftover` set-aside instead of delete/overwrite, and unreadable files never moved; (4) the 256 KiB + header floor, with its measurement (`find -L ~/Dropbox/New_Song_Tracks -name '*.mp3'` → 633 files, min 5,659,670 bytes, 633/633 `ID3`); (5) items marked **executor's call** in the design were not seen by the user before implementation.
+- `docs/decisions.md`: entry "2026-12-20: direct-API safety (Phase 3 fix 2)": (1) the basket error split and why (reached-server is ambiguous → browser); (2) failed `begin_download` polls tolerated to the deadline, then browser; (3) `.leftover` set-aside instead of delete/overwrite, and unreadable files never moved; (4) the 256 KiB + header floor, with its measurement: `find -L ~/Dropbox/New_Song_Tracks -name '*.mp3' -type f | wc -l` → 633; `find … -exec stat -f '%z' {} + | sort -n | sed -n 1p` → 5659670; `find … -print0 | xargs -0 -n1 sh -c 'head -c 3 "$0" | xxd -p' | sort | uniq -c` → `633 494433`; (5) a baseline-snapshot failure also sends the song to the browser (safe, needless; accepted for one rule); (6) these were the executor's calls, made after the user approved the design and not yet seen by them: the basket never-sent split (item 1), poll tolerance and browser on `DirectAPIRequestError` (2), unreadable files never moved (3), the 256 KiB floor on a fresh fetch too, and the hash advancing with no restore on a fetch challenge.
 - `docs/known-issues.md` § "Honest-reporting limits": delete the "raw `requests` error … until Phase 3 fix 2" bullet.
 - `CLAUDE.md` § Core facts: test count and date.
 - `docs/investigations/2026-12-19-codebase-review-findings.md` § "Doc drift found": mark the items this fix resolved.

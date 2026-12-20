@@ -49,11 +49,11 @@ leftovers and the other fix-3 file-safety items; a changed `key` (fix 4).
    Fastly challenge body raises `BotChallengeError`; any other rejection
    raises `MP3FetchError` (retried by `_fetch_mp3_with_retry`).
 2. **F6.** `_last_hash`/`_last_filename` advance as soon as polling accepts
-   a render, before the fetch. **Executor's call:** if the fetch raises
-   `BotChallengeError`, they are restored, so the orchestrator's one
-   challenge retry accepts the render that is already there (today's
-   behaviour); whether an identical `basket.php` yields a new hash is not
-   documented.
+   a render, before the fetch, with no exception. (Gate 1 rejected
+   restoring them after a fetch challenge: the retry would accept the old
+   render while its own basket render stayed in flight.) The challenge
+   retry therefore waits for a new render; if none comes it fails with
+   `MixGenTimeout`.
 3. **F11.** As above, with a numeric suffix if `.leftover` exists; logged
    with name and size. Set aside before anything that can raise.
 4. **F2/F30, `basket.php`** (**executor's call**, refining "read timeout →
