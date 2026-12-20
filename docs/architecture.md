@@ -121,7 +121,21 @@ its reason is noted for the summary; next track continues
    │ N consecutive failures
    ▼
 cascade abort: the song's remaining tracks are skipped
+
+direct-API attempt
+   │ BasketTimeoutError / DirectAPIRequestError (a render may be in flight)
+   ▼
+this track and the rest of the song go through the browser
 ```
+
+What sends the rest of a song to the browser (a request the server may
+still render late, shifting later tracks by one): a basket.php 503; a
+basket.php `requests` error other than one that provably never left
+(connect timeout, refused, DNS: those fail only the track as
+`BasketUpdateError`); and `DirectAPIRequestError`, i.e. begin_download.html
+unreachable or non-200 on the baseline snapshot or on every failed poll up
+to the deadline (a single failed poll is tolerated). Why:
+`docs/decisions.md`, "2026-12-20: direct-API safety".
 
 The Tier 1 (same song) and Tier 2 (end of run) legacy retries in
 `karaoke_automator` take legacy-path failures, plus any track counted as
@@ -166,7 +180,8 @@ without `template_params` direct-API can't run at all.
 ### Fallback: legacy Selenium (`download_manager.py`)
 
 Active when `--legacy-selenium-download` is passed, when
-`capture_session` raises, for the rest of a song after a basket.php 503,
+`capture_session` raises, for the rest of a song after a basket.php 503 or
+another request that may still render (§ "Reliability: the fallback chain"),
 and for the rest of the run when Fastly blocks the HTTP calls (see
 CLAUDE.md § Core facts).
 

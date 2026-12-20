@@ -398,6 +398,7 @@ class KaraokeVersionAutomator:
 
         from packages.download_management.direct_api.direct_downloader import (
             BasketTimeoutError,
+            DirectAPIRequestError,
             DirectDownloader,
         )
         from packages.download_management.direct_api.session_capture import (
@@ -472,9 +473,11 @@ class KaraokeVersionAutomator:
                     song, track, song_key, downloader, song_path, session,
                     max_wait=DIRECT_API_MAX_WAIT_S,
                 )
-            except BasketTimeoutError as e:
-                # The 503'd request may still render late and shift every
-                # later fast-path track in this song by one (2026-10-13).
+            except (BasketTimeoutError, DirectAPIRequestError) as e:
+                # A request that may still render late (a 503, a basket
+                # request that may have reached the server, or begin_download
+                # failing with a render in flight) can shift every later
+                # fast-path track in this song by one (2026-10-13).
                 logging.warning(
                     f"⚠️  {e} — the site may render it late and shift later "
                     f"tracks; switching the rest of '{song['name']}' to "

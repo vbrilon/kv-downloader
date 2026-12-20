@@ -55,3 +55,17 @@ def test_next_song_tries_the_fast_path_again():
     a = _automator()
     _run(a, [BasketTimeoutError("503")])
     assert a.direct_api is True
+
+
+def test_request_error_moves_song_to_browser():
+    # begin_download.html failed with a render possibly in flight (fix 2):
+    # same treatment as a 503.
+    from packages.download_management.direct_api.direct_downloader import (
+        DirectAPIRequestError,
+    )
+
+    a = _automator()
+    _run(a, [True, DirectAPIRequestError("3 of 3 polls failed")])
+    assert [c.args[1]["name"] for c in a._download_single_track.call_args_list] == [
+        "Drum Kit", "Bass"
+    ]

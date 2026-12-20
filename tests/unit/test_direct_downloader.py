@@ -761,6 +761,127 @@ class TestHashAndVerification:
         assert result.server_label is None
 
 
+def _refused():
+    import requests
+    import urllib3
+
+    return requests.ConnectionError(urllib3.exceptions.MaxRetryError(
+        None, "u", urllib3.exceptions.NewConnectionError(None, "refused")))
+
+
+class TestRequestErrors:
+    """F2/F30: requests errors become direct-API errors. A basket.php
+    request that provably never left fails only the track; one that may
+    have reached the server is treated like a 503 (rest of song to the
+    browser). begin_download.html polls tolerate failures to the deadline."""
+
+    def _basket_raises(self, exc, tmp_path):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            exc,
+        ]
+        _make_dl(session).download_track(
+            target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+
+    def test_basket_connect_timeout_is_a_track_failure(self, tmp_path):
+        import requests
+
+        with pytest.raises(BasketUpdateError) as err:
+            self._basket_raises(requests.ConnectTimeout("x"), tmp_path)
+        assert not isinstance(err.value, BasketTimeoutError)
+
+    def test_basket_refused_is_a_track_failure(self, tmp_path):
+        with pytest.raises(BasketUpdateError):
+            self._basket_raises(_refused(), tmp_path)
+
+    def test_basket_read_timeout_counts_as_503(self, tmp_path):
+        import requests
+
+        with pytest.raises(BasketTimeoutError):
+            self._basket_raises(requests.ReadTimeout("x"), tmp_path)
+
+    def test_basket_reset_after_send_counts_as_503(self, tmp_path):
+        import requests
+        import urllib3
+
+        with pytest.raises(BasketTimeoutError):
+            self._basket_raises(
+                requests.ConnectionError(urllib3.exceptions.ProtocolError("reset")),
+                tmp_path)
+
+    def test_bare_connection_error_counts_as_503(self, tmp_path):
+        import requests
+
+        with pytest.raises(BasketTimeoutError):
+            self._basket_raises(requests.ConnectionError(), tmp_path)
+
+    def test_basket_503_message_has_elapsed_and_body(self, tmp_path):
+        with pytest.raises(BasketTimeoutError) as err:
+            self._basket_raises(_mock_response(503, "first byte timeout"), tmp_path)
+        assert "s; body:" in str(err.value)
+        assert "first byte timeout" in str(err.value)
+
+    def test_baseline_network_error_raises_request_error(self, tmp_path):
+        import requests
+
+        from packages.download_management.direct_api.direct_downloader import (
+            DirectAPIRequestError,
+        )
+
+        session = MagicMock()
+        session.get.side_effect = [requests.ConnectionError("down")]
+        with pytest.raises(DirectAPIRequestError):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+
+    def test_one_failed_poll_then_success(self, tmp_path):
+        import requests
+
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            requests.ConnectionError("blip"),
+            _mock_response(500, "oops"),
+            _mock_response(200, _begin_download_html(_cdn(HASH_NEW, label="Bass"))),
+            _mock_response(200, content=FAKE_MP3),
+        ]
+        result = _make_dl(session).download_track(
+            target_index=2, dest=tmp_path / "t.mp3", poll_interval=0.0)
+        assert result.verified is True
+
+    def test_polls_failing_to_deadline_raise_request_error(self, tmp_path):
+        import requests
+
+        from packages.download_management.direct_api.direct_downloader import (
+            DirectAPIRequestError,
+        )
+
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            requests.ConnectionError("down"),
+        ]
+        with pytest.raises(DirectAPIRequestError, match="1 of 1 polls failed"):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3",
+                max_wait=0.0, poll_interval=0.0)
+
+    def test_stall_with_no_url_names_the_body(self, tmp_path):
+        session = MagicMock()
+        session.get.side_effect = [
+            _mock_response(200, _begin_download_html(CDN_URL_OLD)),
+            _mock_response(200, "ok"),
+            _mock_response(200, "<html>please log in</html>"),
+        ]
+        with pytest.raises(MixGenTimeout, match="please log in"):
+            _make_dl(session).download_track(
+                target_index=2, dest=tmp_path / "t.mp3",
+                max_wait=0.0, poll_interval=0.0)
+
+
 class TestFetchedBodyIsAnMp3:
     """A 200 is not enough: the body must be a whole MP3 (finding F5), and
     an existing .part, maybe a reverted finished track, is kept (F11)."""

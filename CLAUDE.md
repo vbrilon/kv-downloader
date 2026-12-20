@@ -10,7 +10,8 @@ setup, direct-HTTP per-track downloads.
   ~12 s/track. Fallback: legacy Selenium flow when capture fails, and
   for the **rest of the run** when Fastly blocks the HTTP calls but not
   the browser (clearance lasts ~1 h), and for the **rest of the song**
-  after a basket.php 503 (late renders shift audio by one track).
+  after a basket.php 503 or another request that may still render (late
+  renders shift audio by one track; `docs/architecture.md` § fallback chain).
 - **Entry point**: `karaoke_automator.py` (CLI). Songs configured in
   `songs.yaml`.
 - **Python venv**: project root contains `pyvenv.cfg`; use `bin/python`

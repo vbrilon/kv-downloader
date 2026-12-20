@@ -89,7 +89,8 @@ overwrites it.
 
 Report how many tracks went direct-API (`✅ direct-API:` lines) and how many
 through the browser (`Clicking download button`), and the basket.php 503
-count (`switching the rest`). A 503 in a one-song run is normal (every song
+count (`switching the rest`; since fix 2 this also counts basket.php request
+errors and `DirectAPIRequestError`, so read the line's reason). A 503 in a one-song run is normal (every song
 hit one on 2026-12-19); "direct-API exercised" means at least one
 `✅ direct-API:` line.
 

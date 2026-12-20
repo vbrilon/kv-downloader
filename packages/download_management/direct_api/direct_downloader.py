@@ -35,6 +35,9 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import unquote, urlencode
 
+import requests
+import urllib3
+
 from ...utils.bot_challenge import BotChallengeError, is_challenge_html
 from ...utils.track_files import MIN_TRACK_BYTES, has_mp3_header, set_aside
 from .trackslevels import MixerTrack, build_trackslevels
@@ -48,11 +51,15 @@ logger = logging.getLogger(__name__)
 
 
 class BasketUpdateError(RuntimeError):
-    """basket.php returned a non-200 response. Includes URL + body excerpt."""
+    """basket.php failed in a way that leaves no render behind: the request
+    never reached the server (connect timeout, refused, DNS), or a non-200
+    other than 503. Includes a body excerpt when there is one."""
 
 
 class BasketTimeoutError(RuntimeError):
-    """basket.php returned 503 (Fastly "first byte timeout").
+    """basket.php returned 503 (Fastly "first byte timeout"), or a request
+    error after which the server may have the request (read timeout, reset
+    after send).
 
     The origin may still process the request and render it late. On
     2026-10-13 every direct-API track downloaded after such a 503 in the
@@ -61,6 +68,13 @@ class BasketTimeoutError(RuntimeError):
     BasketUpdateError, so it escapes the per-track handler and the
     orchestrator can move the rest of the song to browser downloads.
     """
+
+
+class DirectAPIRequestError(RuntimeError):
+    """begin_download.html was unreachable or answered non-200: on the
+    baseline snapshot, or on every failed poll up to the deadline. A render
+    may be in flight, so the orchestrator moves the rest of the song to the
+    browser, as for BasketTimeoutError."""
 
 
 class MixGenTimeout(TimeoutError):
@@ -257,6 +271,7 @@ class DirectDownloader:
         self.song_url = song_url
         self._last_hash: Optional[str] = None
         self._last_filename: Optional[str] = None
+        self._last_begin_body = ""
         # Per-session tallies so a run can report how many tracks were
         # actually identity-verified vs accepted on the hash-only fallback.
         self.label_verified = 0
@@ -329,9 +344,35 @@ class DirectDownloader:
         """One GET against begin_download.html; return the embedded MP3
         URL (or None if absent)."""
         url = self._build_begin_url()
-        r = self.session.get(url, timeout=30)
+        try:
+            r = self.session.get(url, timeout=30)
+        except requests.RequestException as e:
+            raise DirectAPIRequestError(
+                f"begin_download.html request failed: {e}") from e
         self._raise_if_challenged(r, "begin_download.html")
-        return extract_mp3_url(r.text)
+        body = r.text or ""
+        if r.status_code != 200:
+            raise DirectAPIRequestError(
+                f"begin_download.html returned {r.status_code}; "
+                f"body: {body[:200]!r}"
+            )
+        self._last_begin_body = body[:200]
+        return extract_mp3_url(body)
+
+    @staticmethod
+    def _never_sent(e: requests.RequestException) -> bool:
+        """True when the request provably never reached the server: a
+        connect timeout, or a refused/DNS-failed connection (urllib3 wraps
+        those as MaxRetryError(NewConnectionError); a reset after the
+        request was sent arrives as ProtocolError instead)."""
+        if isinstance(e, requests.ConnectTimeout):
+            return True
+        if isinstance(e, requests.ConnectionError) and e.args:
+            inner = e.args[0]
+            return (isinstance(inner, urllib3.exceptions.MaxRetryError)
+                    and isinstance(inner.reason,
+                                   urllib3.exceptions.NewConnectionError))
+        return False
 
     @staticmethod
     def _raise_if_challenged(response, endpoint: str) -> None:
@@ -353,11 +394,23 @@ class DirectDownloader:
         params = dict(self.template_params)
         params["trackslevels"] = trackslevels
         url = self.BASKET_URL + "?" + urlencode(params, safe=",.-")
-        r = self.session.get(url, timeout=30)
+        t0 = time.monotonic()
+        try:
+            r = self.session.get(url, timeout=30)
+        except requests.RequestException as e:
+            if self._never_sent(e):
+                raise BasketUpdateError(f"basket.php unreachable: {e}") from e
+            raise BasketTimeoutError(
+                f"basket.php request failed after "
+                f"{time.monotonic() - t0:.1f}s; it may have reached the "
+                f"server: {e}"
+            ) from e
         self._raise_if_challenged(r, "basket.php")
         if r.status_code == 503:
             raise BasketTimeoutError(
-                f"basket.php returned 503 for trackslevels={trackslevels[:80]!r}"
+                f"basket.php returned 503 for trackslevels={trackslevels[:80]!r} "
+                f"after {time.monotonic() - t0:.1f}s; "
+                f"body: {(r.text or '')[:200]!r}"
             )
         if r.status_code != 200:
             body = (r.text or "")[:200]
@@ -392,10 +445,21 @@ class DirectDownloader:
         mismatch_label = None
         rebasket_sent = False
         warned_unknown = False
+        poll_failures = 0
+        last_poll_error = None
+        no_url_body = None
 
         while True:
             attempt += 1
-            url = self._begin_download_url()
+            # One failed poll is not a failed render: keep polling to the
+            # deadline (the render may still land).
+            try:
+                url = self._begin_download_url()
+                no_url_body = None if url else self._last_begin_body
+            except DirectAPIRequestError as e:
+                poll_failures += 1
+                last_poll_error = e
+                url = None
             if url:
                 last_seen_url = url
                 this_hash = url_hash(url)
@@ -450,9 +514,19 @@ class DirectDownloader:
                         f"({attempt} polls, {max_wait}s); refusing to save "
                         f"wrong-track audio"
                     )
+                if poll_failures:
+                    raise DirectAPIRequestError(
+                        f"{poll_failures} of {attempt} polls failed; "
+                        f"last: {last_poll_error}"
+                    )
+                detail = (
+                    f"; last response had no MP3 URL, body: {no_url_body!r}"
+                    if no_url_body is not None else ""
+                )
                 raise MixGenTimeout(
                     f"begin_download.html did not return a fresh hash within "
                     f"{max_wait}s ({attempt} polls); last_url={last_seen_url!r}"
+                    f"{detail}"
                 )
             if poll_interval > 0:
                 time.sleep(poll_interval)
