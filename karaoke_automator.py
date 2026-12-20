@@ -34,6 +34,9 @@ from packages.utils.track_files import is_usable_track, set_aside
 CHROME_GONE = (InvalidSessionIdException, NoSuchWindowException)
 # Errors that end the batch instead of just the current song.
 RUN_STOPPERS = (*CHROME_GONE, BotChallengeError)
+# Why a browser download was not attempted: a page reload reset the key or
+# the intro count and setting them again didn't take (finding F9).
+MIXER_STATE_REASON = "key or intro count not set on the page"
 
 
 def _interrupt_handler(signum, frame):
@@ -362,6 +365,42 @@ class KaraokeVersionAutomator:
             if not key_success:
                 logging.warning(f"⚠️ Could not adjust key to {song_key:+d} - continuing with default key")
     
+    def _ensure_mixer_state(self, song):
+        """Before a browser download: are the song's key and intro count set
+        on the page? A reload (Fastly challenge, browser swap, a retry of an
+        earlier song) resets them (finding F9). On a mismatch, reload the page
+        (key back to 0, so adjust_key counts from 0), set them again and read
+        again. False means don't download: the render would be wrong.
+        """
+        key = song.get('key', 0)
+
+        def read():
+            state = self.track_manager.read_mixer_state(song['url'])
+            logging.info(
+                f"🎛️ mixer state for '{song['name']}': intro count={state.precount}, "
+                f"key={state.pitch}, box={state.has_precount_box}"
+            )
+            precount_ok = state.precount == "1" or not state.has_precount_box
+            key_ok = state.pitch == key if key != 0 else state.pitch in (None, 0)
+            return state, precount_ok and key_ok
+
+        state, ok = read()
+        if ok:
+            return True
+        logging.warning(
+            f"🎛️ mixer state reset (intro count={state.precount}, key={state.pitch}; "
+            f"want 1, {key:+d}) — reloading and setting it again"
+        )
+        self.track_manager.verify_song_access(song['url'])
+        self._setup_mixer_controls(song, key)
+        _, ok = read()
+        if not ok:
+            logging.error(
+                f"❌ key or intro count still wrong for '{song['name']}' "
+                f"(page URL {self.track_manager.driver.current_url}, song URL {song['url']})"
+            )
+        return ok
+
     def _prepare_song_folder(self, song):
         """Set aside the song folder's .crdownload files before downloading.
 
@@ -676,6 +715,14 @@ class KaraokeVersionAutomator:
 
         self.stats.record_track_start(song['name'], track_name, track['index'])
 
+        if not self._ensure_mixer_state(song):
+            if self.progress:
+                self.progress.update_track_status(track['index'], 'failed')
+            self.stats.record_track_completion(song['name'], track_name, success=False,
+                                             error_message=MIXER_STATE_REASON)
+            self._record_failed_download(song, track, MIXER_STATE_REASON)
+            return False
+
         # Smart solo management - only clear conflicting tracks
         logging.debug(f"Ensuring clean solo state for {track_name} (track {track['index']})")
         self.ensure_only_track_active(track['index'], song['url'])
@@ -868,6 +915,11 @@ class KaraokeVersionAutomator:
 
         if self.progress:
             self.progress.update_track_status(track['index'], 'isolating')
+
+        if not self._ensure_mixer_state(song):
+            if self.progress:
+                self.progress.update_track_status(track['index'], 'failed')
+            return False
 
         # Smart solo management
         self.ensure_only_track_active(track['index'], song['url'])

@@ -99,6 +99,28 @@ the track instead.
   baseline snapshot) send the rest of the song to the browser, the slowest
   route, rather than failing fast into the cascade abort.
 
+## Mixer state limits (fix 4)
+
+**Severity:** Low.
+
+**Source:** gate 1 review of Phase 3 fix 4, 2026-12-20
+(`docs/decisions.md`, "2026-12-20: mixer state after reload").
+
+**Fix sketch:** compare URLs normalised (scheme, host, path) instead of as
+strings in the navigate-if-needed helpers; probe one song without a click
+track if one turns up.
+
+- A song URL that never equals `driver.current_url` (a redirect or URL
+  normalisation; never seen) makes every helper reload the page, so a song
+  with a key, or a page whose intro count defaults to off, fails each
+  browser track loudly. The `❌ key or intro count still wrong` line logs
+  both URLs.
+- A page without the intro-count checkbox: the browser check skips the
+  intro count, and the direct path still sends `precount=1`; what the
+  server renders for such a song is unknown (none seen).
+- The retry tiers record their own reason ("browser retry failed"); the
+  `🎛️ mixer state` log lines name the cause.
+
 ## Slow direct-API MP3 transfers (5–8 min)
 
 **Severity:** Low–Medium. Costs time, not data: on 2026-10-13 three of

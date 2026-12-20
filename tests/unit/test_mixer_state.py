@@ -15,19 +15,23 @@ from selenium.common.exceptions import (
     TimeoutException,
 )
 
+from karaoke_automator import MIXER_STATE_REASON
 from packages.track_management.track_manager import MixerState, TrackManager
+from tests.automator_helpers import BASS, make_automator
 
 URL = "https://example.com/song.html"
 
 
 def _until_truthy(driver):
     """Stand-in for WebDriverWait(...).until: retry the condition until it is truthy."""
+
     def until(condition):
         for _ in range(5):
             value = condition(driver)
             if value:
                 return value
         raise TimeoutException("never ready")
+
     return until
 
 
@@ -82,3 +86,79 @@ class TestReadMixerState:
         driver.get.assert_called_once_with(URL)
         names = [c[0] for c in driver.method_calls]
         assert names.index("get") < names.index("execute_script")
+
+
+# --- Task 2: the check before every browser download -----------------------
+
+SONG0 = {"name": "Tush", "url": "https://example.com/tush", "key": 0}
+SONG2 = {"name": "Tush", "url": "https://example.com/tush", "key": 2}
+
+
+@pytest.fixture
+def automator(tmp_path, monkeypatch):
+    import packages.configuration.config as cfg
+
+    monkeypatch.setattr(cfg, "DOWNLOAD_FOLDER", str(tmp_path))
+    a = make_automator()
+    a._setup_mixer_controls = Mock()
+    return a
+
+
+def _reads(a, *states):
+    a.track_manager.read_mixer_state.side_effect = [MixerState(*s) for s in states]
+
+
+class TestEnsureMixerState:
+    def test_matching_state_skips_setup(self, automator):
+        _reads(automator, ("1", 0, True))
+        assert automator._ensure_mixer_state(SONG0) is True
+        automator._setup_mixer_controls.assert_not_called()
+        automator.track_manager.verify_song_access.assert_not_called()
+
+    def test_reset_precount_is_reapplied(self, automator):
+        _reads(automator, ("0", 0, True), ("1", 0, True))
+        assert automator._ensure_mixer_state(SONG0) is True
+        automator.track_manager.verify_song_access.assert_called_once_with(SONG0["url"])
+        automator._setup_mixer_controls.assert_called_once_with(SONG0, 0)
+
+    def test_reset_key_is_reapplied(self, automator):
+        _reads(automator, ("1", 0, True), ("1", 2, True))
+        assert automator._ensure_mixer_state(SONG2) is True
+        automator._setup_mixer_controls.assert_called_once_with(SONG2, 2)
+
+    def test_still_wrong_after_setup_fails(self, automator):
+        _reads(automator, ("1", 0, True), ("1", 0, True))
+        assert automator._ensure_mixer_state(SONG2) is False
+
+    def test_key_zero_tolerates_unreadable_pitch(self, automator):
+        _reads(automator, ("1", None, True))
+        assert automator._ensure_mixer_state(SONG0) is True
+        automator._setup_mixer_controls.assert_not_called()
+
+    def test_key_zero_stale_pitch_is_reset(self, automator):
+        _reads(automator, ("1", 2, True), ("1", 0, True))
+        assert automator._ensure_mixer_state(SONG0) is True
+        automator._setup_mixer_controls.assert_called_once_with(SONG0, 0)
+
+    def test_no_checkbox_skips_precount(self, automator):
+        _reads(automator, (None, 0, False))
+        assert automator._ensure_mixer_state(SONG0) is True
+
+    def test_unreadable_state_with_key_fails(self, automator):
+        _reads(automator, (None, None, True), (None, None, True))
+        assert automator._ensure_mixer_state(SONG2) is False
+
+
+class TestBrowserDownloadChecksMixerState:
+    def test_browser_download_not_attempted_on_mismatch(self, automator):
+        automator._ensure_mixer_state = Mock(return_value=False)
+        assert automator._download_single_track(SONG0, BASS, 0) is False
+        automator.download_manager.download_current_mix.assert_not_called()
+        automator.track_manager.ensure_only_track_active.assert_not_called()
+        assert automator.failed_downloads[0]["reason"] == MIXER_STATE_REASON
+
+    def test_retry_checks_state_for_its_own_song(self, automator):
+        _reads(automator, ("1", 0, True), ("1", 0, True))
+        assert automator._attempt_track_download(SONG2, BASS, 2) is False
+        automator.track_manager.read_mixer_state.assert_called_with(SONG2["url"])
+        automator.download_manager.download_current_mix.assert_not_called()

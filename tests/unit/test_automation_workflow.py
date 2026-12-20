@@ -10,6 +10,7 @@ from unittest.mock import Mock, call, patch
 import pytest
 
 from packages.configuration.config import BETWEEN_TRACKS_PAUSE
+from packages.track_management.track_manager import MixerState
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +46,7 @@ class TestKaraokeVersionAutomatorWorkflow:
             self.automator.stats = Mock()
             self.automator.file_manager = Mock()
             self.automator.track_manager = Mock()
+            self.automator.track_manager.read_mixer_state.return_value = MixerState("1", 0, True)
             self.automator.download_manager = Mock()
     
     def test_setup_automation_session_success(self):

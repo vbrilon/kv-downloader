@@ -182,3 +182,16 @@ follows the findings' own proposal or a gate 1 review finding.
    (`docs/known-issues.md`, "Direct-API safety limits (fix 2)"); a
    download that lands in the library root when Chrome's download path
    can't be set is not watched at exit (legacy path, fix 6).
+
+## 2026-12-20: mixer state after reload (Phase 3 fix 4)
+
+Context: findings F9, F19 and F12's key part in
+[`docs/investigations/2026-12-19-codebase-review-findings.md`](investigations/2026-12-19-codebase-review-findings.md).
+Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
+
+1. **Before every browser download the page's key and intro count are read
+   live; on a mismatch the page is reloaded and both set again; if they
+   are still wrong the track fails** (user's choice, 2026-12-20). Why: a
+   reload resets both, and before this the browser path saved such tracks
+   at key 0 or without the count-in as success (F9). A page without the
+   intro-count checkbox skips the intro-count part.

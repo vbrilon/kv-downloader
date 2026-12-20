@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from karaoke_automator import KaraokeVersionAutomator
+from packages.track_management.track_manager import MixerState
 from packages.utils.track_files import MIN_TRACK_BYTES
 
 SONG = {"name": "Test Song", "url": "https://example.com/test-song", "key": 0}
@@ -29,6 +30,7 @@ def make_automator():
     a.download_manager = MagicMock()
     a.download_manager.sanitize_filesystem_name.side_effect = lambda n: n
     a.track_manager = MagicMock()
+    a.track_manager.read_mixer_state.return_value = MixerState("1", 0, True)
     a.file_manager = MagicMock()
     a.failed_downloads = []
     a.max_tracks_per_song = None
