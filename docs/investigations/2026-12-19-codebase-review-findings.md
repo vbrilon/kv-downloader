@@ -91,8 +91,10 @@ both gates, TDD, one PR and a smoke run (plan § Phase 3).
 6. **Legacy path** (F8, F14–F16, F20, F25–F29, F33): waits for the Phase 4
    decision, per the plan. F8 is Critical: its fix is the first concern-4
    item whatever Phase 4 picks, unless the path is removed.
-7. **F12**: size/header floor with item 2; the key/title case as a
-   known-issue entry unless the user changes keys on downloaded songs.
+7. **F12**: size/header floor with item 2. Key change: the user decided a
+   song at a different key is a separate download (`docs/decisions.md`,
+   "Phase 3 outcome"); fixed with item 4. Same-title songs from different
+   runs: known-issue entry.
 
 ## Feed for Phase 4: code none of the download paths reaches
 

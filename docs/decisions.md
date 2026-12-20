@@ -78,3 +78,17 @@ PR #29. A follow-up to Phase 2, approved by the user.
    written. The user approved deleting it and the then-empty `.cache/` by
    hand after the merge. `.gitignore` keeps its `.cache` and
    `session_data.pkl` lines.
+
+## 2026-12-19: Phase 3 review outcome
+
+Context: [`docs/investigations/2026-12-19-codebase-review-findings.md`](investigations/2026-12-19-codebase-review-findings.md)
+(review plan Phase 3). Approved by the user.
+
+1. **Findings and fix order approved as written** in that doc (§ Proposed
+   fix order). Each fix: one plan, both gates, TDD, one PR, smoke run.
+2. **A changed `key` is a separate download.** A song already downloaded at
+   one key and requested at another must be downloaded again, not skipped
+   as "already downloaded", and must not overwrite the other key's files.
+   Why: the re-run skip checks only that `<track>.mp3` exists (finding
+   F12), so today a key change silently yields old-key audio. Naming
+   (folder or filename) is decided in that fix's plan.
