@@ -5,7 +5,7 @@
 
 ## Postmortem (2026-05-08)
 
-Phase 0 was executed using probe scripts in `tools/`:
+Phase 0 was executed using probe scripts in `tools/archive/`:
 
 - `probe_concurrent_tabs.py` — multi-tab in a single Chrome (Approach A)
 - `probe_concurrent_processes.py` — multiple Chrome processes (Approach B)

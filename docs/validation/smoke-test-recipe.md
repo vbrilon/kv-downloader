@@ -132,7 +132,7 @@ bin/python tools/audio_check.py dupes <song folder>
 ## Reading a page's mixer script
 
 For site-change questions (e.g. a `CaptureError`), log in through the
-automator rather than `tools/probe_script_source.py` (see `tools/README.md`):
+automator rather than `tools/archive/probe_script_source.py` (see `tools/archive/README.md`):
 `a.login()`, then `a.get_available_tracks(url)`, then read the inline
 `script:not([src])` text containing `mixer.` via `a.driver.execute_script`.
 Mask long quoted values before printing them (`mixer.parameters.bkac` and

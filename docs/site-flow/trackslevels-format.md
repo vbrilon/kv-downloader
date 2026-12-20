@@ -35,7 +35,7 @@ Example string captured from led-zeppelin/good-times-bad-times's inline
 
 **Do NOT change bare-numeric slots.** `basket.php` runs a server-side
 consistency check; modifying position 0 or position N-1 returns HTTP
-500. Verified empirically (`tools/probe_direct_api.py`).
+500. Verified empirically (`tools/archive/probe_direct_api.py`).
 
 ## Authoritative mapping: use `mixer.tracks`, NOT the captured template
 

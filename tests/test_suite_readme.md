@@ -17,16 +17,6 @@ tests/
 │   ├── test_regression_suite.py            # Quick regression validation
 │   ├── test_config_refactor.py             # Config refactor validation  
 │   └── regression_baseline.json            # Regression test baseline
-├── inspection/                # Site inspection and discovery tools
-│   ├── inspect_mixer_controls.py           # Mixer control discovery
-│   ├── inspect_key_controls.py             # Key control discovery
-│   ├── inspect_download_button.py          # Download button discovery
-│   ├── inspect_login_form.py               # Login form discovery
-│   ├── inspect_mixer_after_login.py        # Post-login mixer inspection
-│   ├── inspect_solo_buttons.py             # Solo button discovery
-│   ├── manual_login_test.py                # Manual login testing
-│   ├── simple_page_test.py                 # Basic page access test
-│   └── verify_login_status.py              # Login status verification
 ├── unit/                      # Unit and functional tests
 │   ├── test_actual_login.py                # Login functionality
 │   ├── test_bass_isolation.py              # Bass track isolation
@@ -85,12 +75,6 @@ Quick tests to catch breaking changes:
   - Tests the refactored configuration manager
   - Validates backward compatibility
 
-### **Inspection Tools** (`inspection/`)
-Tools for discovering site selectors and debugging:
-
-- **`inspect_mixer_controls.py`** - Discover mixer control selectors
-- **`inspect_key_controls.py`** - Focused key control inspection
-
 ### **Unit Tests** (`unit/` - legacy)
 Original unit tests from initial development phase.
 
@@ -142,7 +126,6 @@ python tests/run_tests.py
 ### **Adding New Tests:**
 - **Integration tests**: Add to `integration/` for workflow testing
 - **Regression tests**: Add to `regression/` for refactor safety
-- **Inspection tools**: Add to `inspection/` for site discovery
 
 ### **Test Naming:**
 - `test_*.py` for actual tests
