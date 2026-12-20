@@ -8,15 +8,16 @@
 
 **Tech Stack:** Python 3.14, `requests`, pytest with `unittest.mock`.
 
-**Spec:** [`2026-12-20-direct-api-safety-design.md`](2026-12-20-direct-api-safety-design.md) (decisions 1–7). Findings: `docs/investigations/2026-12-19-codebase-review-findings.md` (F2, F5, F6, F11, F12, F18, F30). Minors: `docs/handoff-2026-12-20-0119.md` § "Deferred minors".
+**Spec:** [`2026-12-20-direct-api-safety-design.md`](2026-12-20-direct-api-safety-design.md) (decisions 1–7, with the reasons for each choice; read it first). Findings: `docs/investigations/2026-12-19-codebase-review-findings.md` (F2, F5, F6, F11, F12, F18, F30). Minors: `docs/handoff-2026-12-20-0119.md` § "Deferred minors".
 
 ## Global Constraints
 
 - Work in the worktree `.claude/worktrees/fix2-direct-api-safety`, branch `feature/fix2-direct-api-safety`.
 - Tests: `/Users/victorbrilon/Code/kv-downloader/bin/python -m pytest tests/unit/ -q` from the worktree root (puts the worktree's `packages/` first). Baseline: 521 passed, 11 deselected.
 - Lint: `/Users/victorbrilon/Code/kv-downloader/bin/ruff check <touched files>`; no new errors versus `main`.
-- Run test commands with output redirected to a file, then read it; never pipe into `tail`/`head`.
+- Run test commands with output redirected to a file, then read it; never pipe into `tail`/`head`. `$SCRATCH` below is the session scratchpad directory; `…/bin/python` is `/Users/victorbrilon/Code/kv-downloader/bin/python`.
 - `MIN_TRACK_BYTES = 256 * 1024`. Set-aside suffix: `.leftover`, then `.leftover.1`, `.leftover.2`, …
+- The floor is measured, not guessed: all 633 library tracks are ≥ 3 MB and 400 of 400 sampled start with `ID3` (2026-12-20, `find ~/Dropbox/New_Song_Tracks -name '*.mp3'`). The same floor applies to a fresh fetch (Task 2), so a short body without `Content-Length` can't pass as a track.
 - MP3 header: bytes start with `b"ID3"`, or `b[0] == 0xFF and b[1] & 0xE0 == 0xE0`.
 - No live run in this plan; the smoke run is the executor's last step, with the user's OK naming a song (`docs/validation/smoke-test-recipe.md`).
 
@@ -24,8 +25,8 @@
 
 1. A re-run over a library whose tracks were all downloaded earlier must skip every one of them (none falls below the floor or lacks a header). Pinned by Task 1's `test_real_shaped_track_is_usable` and Task 5's skip test.
 2. A browser retry of a track whose junk `.mp3` was set aside must land as `<track>.mp3` (the rename isn't blocked). Pinned by Task 5's `test_attempt_track_download_sets_aside_junk_first`.
-3. A transient network blip on `begin_download.html` must fail one track, and the next track must still be judged against the right baseline hash. Pinned by Task 4's `test_begin_download_network_error_is_a_track_failure`.
-4. A CDN answer that is a Fastly challenge page must stop the run like any other challenge, not burn three retries. Pinned by Task 2's `test_challenge_page_raises_bot_challenge`.
+3. A transient network blip on `begin_download.html` must fail one track (Task 4's `test_begin_download_network_error_is_a_track_failure`), and after a failed fetch the next track must be judged against the render that was accepted (Task 3's `test_failed_fetch_still_advances_last_hash`).
+4. A CDN answer that is a Fastly challenge page must raise `BotChallengeError` at once, not burn three retries. The orchestrator then handles it like any mid-song challenge (`_download_track_direct_api_clearing_challenge`: reload, retry once, then browser for the rest of the run; unchanged by this plan). Pinned by Task 2's `test_challenge_page_raises_bot_challenge`.
 5. Two leftovers for the same track (a second revert) must both survive. Pinned by Task 1's `test_set_aside_never_overwrites`.
 
 ---
@@ -66,17 +67,18 @@
 
 **Interfaces:**
 - Consumes: `has_mp3_header`, `set_aside` (Task 1); `is_challenge_html`, `BotChallengeError` (`packages/utils/bot_challenge.py`, already imported).
-- Produces: `_fetch_mp3(url, dest) -> int` unchanged in signature; now raises `MP3FetchError` for junk and `BotChallengeError` for a challenge page. `BotChallengeError` must pass straight through `_fetch_mp3_with_retry` (it only catches `MP3FetchError`) and through `_fetch_mp3`'s own `except Exception` wrapper (add `except BotChallengeError: raise` before it).
+- Produces: `_fetch_mp3(url, dest) -> int` unchanged in signature; now raises `MP3FetchError` for junk (including a body shorter than `MIN_TRACK_BYTES`) and `BotChallengeError` for a challenge page. `BotChallengeError` must pass straight through `_fetch_mp3_with_retry` (it only catches `MP3FetchError`) and through `_fetch_mp3`'s own `except Exception` wrapper (add `except BotChallengeError: raise` before it).
 
-Order inside `_fetch_mp3` after the status check: (1) if `Content-Type` header contains `text/html`: if `is_challenge_html(r.text)` raise `BotChallengeError("MP3 fetch returned a Fastly bot challenge")`, else raise `MP3FetchError` naming the content type; (2) if `part` exists, `set_aside(part)`; (3) stream to `part` as today; (4) before `os.replace`: size 0 → `MP3FetchError("empty body")`; `Content-Length` present, no `Content-Encoding`, and `int(Content-Length) != size` → `MP3FetchError` with both numbers; first 3 bytes of `part` fail `has_mp3_header` → `MP3FetchError` with their repr. The existing `finally: part.unlink(missing_ok=True)` stays (it now only ever removes our own temp).
+Order inside `_fetch_mp3` after the status check: (1) if `Content-Type` header contains `text/html`: if `is_challenge_html(r.text)` raise `BotChallengeError("MP3 fetch returned a Fastly bot challenge")`, else raise `MP3FetchError` naming the content type; (2) if `part` exists, `set_aside(part)`; (3) stream to `part` as today; (4) before `os.replace`: size 0 → `MP3FetchError("empty body")`; `Content-Length` present, no `Content-Encoding`, and `int(Content-Length) != size` → `MP3FetchError` with both numbers; size < `MIN_TRACK_BYTES` → `MP3FetchError`; first 3 bytes of `part` fail `has_mp3_header` → `MP3FetchError` with their repr. The existing `finally: part.unlink(missing_ok=True)` stays (it now only ever removes our own temp).
 
-- [ ] **Step 1: Update fixtures first.** In `_mock_response`, set `r.headers = headers or {}` (new `headers=None` param). Add `FAKE_MP3_BYTES = b"ID3" + b"\x00" * 64` at module top and replace every `content=b"mp3…"` fixture (lines ~183, 204, 353, 391, 414, 418, 587, 608, 650, 677) with it; `test_download_track_full_flow` keeps its `\xff\xfb` bytes. In `TestAtomicMp3Write.test_success_leaves_only_dest` assert the return equals `len(FAKE_MP3_BYTES)`; in `_stream_then` yield `FAKE_MP3_BYTES[:10]` first. Run the file: all existing tests pass.
+- [ ] **Step 1: Update fixtures first.** In `_mock_response`, set `r.headers = headers or {}` (new `headers=None` param). Import `FAKE_MP3` from `tests.automator_helpers` (Task 1) and replace every `content=b"mp3…"` fixture (`grep -n 'content=b"mp3' tests/unit/test_direct_downloader.py`) and `test_download_track_full_flow`'s bytes with it (one constant for all fake tracks). In `TestAtomicMp3Write.test_success_leaves_only_dest` assert the return equals `len(FAKE_MP3)`; in `_stream_then` yield `FAKE_MP3[:10]` first. Run the file: all existing tests pass.
 - [ ] **Step 2: Write the failing tests** (new class `TestFetchedBodyIsAnMp3`, calling `_fetch_mp3` directly like `TestAtomicMp3Write`):
   - `test_empty_body_is_rejected`: content `b""` → `MP3FetchError`; `tmp_path` empty afterwards.
   - `test_html_content_type_is_rejected`: headers `{"Content-Type": "text/html; charset=utf-8"}`, text `"<html>login</html>"` → `MP3FetchError`; no `dest`.
-  - `test_challenge_page_raises_bot_challenge`: same header, text = a challenge page the existing `tests/unit/test_bot_challenge.py` fixtures use → `BotChallengeError`; and via `_fetch_mp3_with_retry(..., max_attempts=3, backoff=0)` `session.get` is called once.
-  - `test_short_read_against_content_length_is_rejected`: headers `{"Content-Length": "999"}`, content `FAKE_MP3_BYTES` → `MP3FetchError` whose message has `999` and the real size.
-  - `test_content_length_ignored_when_encoded`: headers `{"Content-Length": "5", "Content-Encoding": "gzip"}` → succeeds.
+  - `test_challenge_page_raises_bot_challenge`: same header, text = `CHALLENGE_HTML` from `tests/unit/test_bot_challenge.py` (or a string containing `/_fs-ch-`, the marker `is_challenge_html` looks for) → `BotChallengeError`; and via `_fetch_mp3_with_retry(..., max_attempts=3, backoff=0)` `session.get` is called once.
+  - `test_short_read_against_content_length_is_rejected`: headers `{"Content-Length": "999999"}`, content `FAKE_MP3` → `MP3FetchError` whose message has `999999` and the real size.
+  - `test_short_body_without_content_length_is_rejected`: content `FAKE_MP3[:1000]` → `MP3FetchError`.
+  - `test_content_length_ignored_when_encoded`: headers `{"Content-Length": "5", "Content-Encoding": "gzip"}`, content `FAKE_MP3` → succeeds.
   - `test_non_mp3_bytes_are_rejected`: content `b"<!DOCTYPE html>…"` with no headers → `MP3FetchError`.
   - `test_existing_part_is_set_aside_not_destroyed`: pre-create `t.mp3.part` with `b"OLD"`; fetch fails (`_stream_then(ConnectionError)`); afterwards `t.mp3.part.leftover` holds `b"OLD"` and no `t.mp3.part` exists.
   - `test_existing_part_is_set_aside_on_success`: same pre-create; successful fetch → `t.mp3` and `t.mp3.part.leftover` both present.
@@ -96,9 +98,9 @@ Order inside `_fetch_mp3` after the status check: (1) if `Content-Type` header c
 - Produces: `DownloadResult.verified: bool = False` (new field, after `server_label`). `_poll_for_fresh_url(...) -> tuple[str, bool]` — `(url, True)` on the label-match return, `(url, False)` on both hash-only returns.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `test_failed_fetch_still_advances_last_hash`: track 1's poll returns `CDN_URL_NEW` labelled for the target, fetch fails 3× (`MP3FetchError`); assert `dl._last_hash == HASH_NEW` after the raise.
+  - `test_failed_fetch_still_advances_last_hash`: track 1's poll returns `_cdn(HASH_NEW, label="Bass")` for `target_index=2`, fetch fails 3× (`MP3FetchError`); assert `dl._last_hash == HASH_NEW` after the raise.
   - `test_result_verified_true_on_label_match`: reuse `test_correct_label_is_accepted`'s setup; `result.verified is True`.
-  - `test_result_verified_false_on_hash_only`: CDN URL without label (`CDN_URL_NEW`) → `result.verified is False` and `result.server_label is None`.
+  - `test_result_verified_false_on_hash_only`: CDN URL without label (`CDN_URL_NEW`, whose filename carries no `_Custom_Backing_Track` label) → `result.verified is False` and `result.server_label is None`.
   - In `test_missing_track_files.py`/`test_run_outcome.py` (wherever `_direct_result` lives): `test_unverified_result_is_logged_unverified` (caplog INFO): result `Mock(verified=False, server_label="Bass", …)` → log has `UNVERIFIED (hash-only; server label 'Bass')` and not `verified 'Bass'`.
 - [ ] **Step 2:** Run; expected FAIL.
 - [ ] **Step 3:** Implement: in `download_track` set `self._last_hash = new_hash` and `self._last_filename = extract_filename(new_url)` right after the poll returns (delete the two lines after the fetch); unpack the tuple; pass `verified=` into `DownloadResult`. Update `TestStepTiming`'s monkeypatched `_poll_for_fresh_url` to return `(CDN_URL_NEW, True)`. Log line: `verified '<label>'` when `result.verified`, else `UNVERIFIED (hash-only; server label '<label>')`, or `UNVERIFIED (no server label)` when the label is None. Add `verified=True` to the existing `_direct_result()` mock.
@@ -109,7 +111,7 @@ Order inside `_fetch_mp3` after the status check: (1) if `Content-Type` header c
 
 **Files:**
 - Modify: `direct_downloader.py` (`_begin_download_url`, `_call_basket`, new `DirectAPIRequestError`)
-- Modify: `karaoke_automator.py` (`_download_single_track_direct_api`'s import and `except` tuple, line ~585 and ~642; `docs/architecture.md` diagram in Task 7)
+- Modify: `karaoke_automator.py` (`_download_single_track_direct_api`'s import and `except` tuple, line ~585 and ~642)
 - Test: `tests/unit/test_direct_downloader.py`, `tests/unit/test_run_outcome.py`
 
 **Interfaces:**
@@ -118,7 +120,7 @@ Order inside `_fetch_mp3` after the status check: (1) if `Content-Type` header c
 Rules: `_call_basket` wraps `self.session.get` — `requests.ConnectTimeout` → `BasketUpdateError(f"basket.php unreachable: {e}")`; any other `requests.RequestException` → `BasketTimeoutError(f"basket.php request failed after {elapsed:.1f}s (may have reached the server): {e}")`. The existing 503 branch's message adds `after {elapsed:.1f}s; body: {body[:200]!r}`. `_begin_download_url` wraps `self.session.get` — `requests.RequestException` → `DirectAPIRequestError`; `r.status_code != 200` → `DirectAPIRequestError(f"begin_download.html returned {status}; body: …")`. The challenge check stays first (a challenge is a 200).
 
 - [ ] **Step 1: Write the failing tests:**
-  - `test_basket_connect_timeout_is_a_track_failure`: `session.get.side_effect` = baseline begin_download, then `requests.ConnectTimeout("x")` → `BasketUpdateError`.
+  - `test_basket_connect_timeout_is_a_track_failure`: `session.get.side_effect` = baseline begin_download, then `requests.ConnectTimeout("x")` → `BasketUpdateError` and not `BasketTimeoutError` (they are siblings today; catch `ConnectTimeout` before `RequestException`).
   - `test_basket_read_timeout_counts_as_503`: … `requests.ReadTimeout("x")` → `BasketTimeoutError`.
   - `test_basket_connection_reset_counts_as_503`: … `requests.ConnectionError("reset")` → `BasketTimeoutError`.
   - `test_basket_503_message_has_elapsed_and_body`: 503 with text `"first byte timeout"` → message contains `"s;"` elapsed marker and `first byte timeout`.
@@ -166,6 +168,7 @@ Behaviours:
 5. `record_track_start`'s restart branch sets `track_data['download_time'] = 0`.
 6. `generate_final_report` adds `   ❌ Song failure: <reason>` under a song whose `song_failure` is set.
 
+- [ ] **Step 0:** In `tests/unit/test_run_outcome.py` add an autouse fixture that patches `karaoke_automator._ignore_signals` with a `Mock`: once behaviour 2 lands, every test that raises `KeyboardInterrupt` through `run_automation` would otherwise set SIGINT/SIGTERM to `SIG_IGN` in the pytest process itself. (`test_ignore_signals_sets_sig_ign` calls the real function under its own `signal.signal` patch; give it the original via `ka.__dict__` captured at import, or move it to a module without the autouse fixture.)
 - [ ] **Step 1: Write the failing tests:**
   - `test_printed_summary_is_not_logged_at_error` (caplog): `show_progress=True`, a song failure → no ERROR record with the `FAILED SONGS` line; an INFO one exists. With `show_progress=False` → the ERROR record exists.
   - `test_interrupt_ignores_signals_before_summary`: patch `karaoke_automator._ignore_signals`; KeyboardInterrupt from `_process_single_song` → called before `_display_failure_summary` (record order with a shared list).
@@ -185,6 +188,7 @@ Behaviours:
 - Modify: `docs/architecture.md` § direct-API module table (`direct_downloader.py` row: MP3 validation, `.part` set-aside, `DirectAPIRequestError`) and the fallback-chain diagram (add `DirectAPIRequestError`; `BasketTimeoutError` includes `requests` errors other than connect timeout).
 - Modify: `docs/decisions.md`: new entry "2026-12-20: direct-API safety (Phase 3 fix 2)" — the `basket.php` error split and why; `.leftover` set-aside instead of delete/overwrite; the 256 KiB + header floor with its measurement.
 - Modify: `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`: one line that a reverted `.part` is now set aside as `.part.leftover` by the next fetch (find command in § "After any run" should include `*.leftover`).
+- Modify: `CLAUDE.md` § Core facts test count (the new total, dated).
 - Run the `doc-drift` skill on the branch's code changes.
 
 - [ ] **Step 1:** Make the edits.
@@ -193,4 +197,4 @@ Behaviours:
 
 ### After the tasks (executor)
 
-Gate 2 (one Fable reviewer on the whole branch); smoke one song live in scratch-folder mode with the user's OK; delete this plan and the design doc; update the review plan's STATUS line; PR; merge.
+Gate 2 (one Fable reviewer on the whole branch); smoke one song live in scratch-folder mode with the user's OK naming the song; delete this plan and the design doc; update the review plan's STATUS line; PR; merge. **No smoke OK yet (user away):** open the PR, do not merge, and say in the PR and the STATUS line that it waits for the smoke run (decision 2026-12-19 #1).
