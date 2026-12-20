@@ -29,3 +29,8 @@ python tools/inspection/verify_login_status.py
 ## Note
 
 These tools may require manual configuration (URLs, credentials, etc.) and are intended for development use only.
+
+On 2026-12-19 `probe_script_source.py` failed its own login ("verification
+unsuccessful" ~20 ms after submit; cause not investigated) while the
+automator's login worked. Prefer the automator-based probe in
+`docs/validation/smoke-test-recipe.md` § "Reading a page's mixer script".

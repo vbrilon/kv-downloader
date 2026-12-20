@@ -54,7 +54,7 @@ setup, direct-HTTP per-track downloads.
 | A track contains the wrong instrument (e.g. "Bass has the drums"), basket.php 503s, label-verified but wrong audio | [`docs/investigations/2026-10-13-basket-503-shifted-audio.md`](docs/investigations/2026-10-13-basket-503-shifted-audio.md) — evidence, mechanism, audio diagnostic recipe |
 | About to touch direct-API code (download_management/direct_api/) or debug a download issue | [`docs/investigations/2026-05-09-direct-api-mapping-precount-cascade.md`](docs/investigations/2026-05-09-direct-api-mapping-precount-cascade.md) — postmortem + diagnostic playbook + known gaps |
 | Research spike before designing a feature | [`docs/spikes/`](docs/spikes/) |
-| Validating a fix end-to-end against the live site | [`docs/validation/`](docs/validation/) |
+| Validating a fix end-to-end against the live site (one-song smoke runner, page-script probe) | [`docs/validation/smoke-test-recipe.md`](docs/validation/smoke-test-recipe.md), past runs in [`docs/validation/`](docs/validation/) |
 
 ## Working agreements (project-specific)
 
