@@ -1,8 +1,9 @@
 # Plan: full codebase review (correctness first, then dead code, then speed)
 
-> **STATUS (2026-12-19): Phases 0–2 done** (PRs #20–#27). Phase 2 left
+> **STATUS (2026-12-19): Phases 0–2 done** (PRs #20–#29; #29 removed the
+> write-only session file and `--clear-session`). Phase 2 left
 > `final_cleanup_pass` to Phase 3 concern 3 (default: delete if that review
-> agrees), `packages/di/` to Phase 4, and knock-on dead code in
+> agrees), `packages/di/` to Phase 4, and leftovers in
 > `docs/known-issues.md` ("Leftovers from the Phase 2 deletions"). The
 > remaining ruff codes are still to be recorded in Phase 6. **Next: Phase 3**
 > (four read-only reviewers on `main`). No open ⏸. This line is the single
@@ -294,16 +295,23 @@ read-only, may run the unit tests, and never run anything live.
    track twice (51 attempted for 46 tracks, appendix).
 3. **File finalisation:** `packages/file_operations/file_manager.py`
    (rename and cleanup), `.part`/`.crdownload` handling, naming consistency
-   between paths (legacy naming gap). Named targets: `setup_song_folder`'s
-   default `clear_existing=True` (rmtree), `clear_song_folder`,
-   `cleanup_partial_downloads` (deletes `.crdownload`, which after a
-   reverted rename is a finished track), `cleanup_existing_downloads`; and
-   `packages/browser/chrome_manager.py` download-directory handling
-   (`Page.setDownloadBehavior`, `wait_for_downloads_to_complete`). The
+   between paths (legacy naming gap). Named targets:
+   - `cleanup_partial_downloads` deletes `.crdownload` files; after a
+     reverted rename, such a file is a finished track.
+   - `final_cleanup_pass` (handed on by Phase 2) scans a cwd-relative
+     `downloads/`, never `DOWNLOAD_FOLDER`. Default: delete it if this
+     review agrees.
+   - The `__main__` `finally` block of `karaoke_automator.py` deletes
+     `*.crdownload` in `DOWNLOAD_FOLDER` at exit.
+   - `packages/browser/chrome_manager.py` download-directory handling
+     (`Page.setDownloadBehavior`, `wait_for_downloads_to_complete`).
+
+   PR #27 deleted `clear_song_folder`, `cleanup_existing_downloads` and the
+   `clear_existing` flag. The
    rename-revert prevention fix (`HANDOFF.md`, `docs/known-issues.md`) goes
    through this concern's fix flow.
 4. **Legacy download:** `packages/download_management/download_manager.py`
-   (including its 5 bare `except:`) and
+   (including its 3 remaining bare `except:`) and
    `packages/track_management/track_manager.py` (soloing a track, track
    detection, timeouts).
 
