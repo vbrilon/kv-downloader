@@ -147,8 +147,8 @@ plus fix 1's deferred minors. The user approved the design; how it works:
    exception.** Why: restoring it after a fetch-stage bot check would let
    the retry accept the old render while the retry's own basket render
    stays in flight (F7).
-6. **Made by the executor after the user approved the design, not yet seen
-   by them:** item 1's never-sent split (the design said "read timeout →
-   503, anything else fails the track"), item 2, item 3's unreadable-file
-   rule, the floor on a fresh fetch (item 4), and item 5. All were raised
-   by the gate 1 review and lean to the safe side.
+6. **Made by the executor after the user approved the design; the user
+   accepted all five on 2026-12-20:** item 1's never-sent split (the design
+   said "read timeout → 503, anything else fails the track"), item 2, item
+   3's unreadable-file rule, the floor on a fresh fetch (item 4), and item 5.
+   All were raised by the gate 1 review and lean to the safe side.
