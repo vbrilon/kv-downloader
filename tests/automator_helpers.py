@@ -4,13 +4,24 @@ The full __init__ wants a real Chrome driver; make_automator() builds only
 what the orchestration methods use.
 """
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
 from karaoke_automator import KaraokeVersionAutomator
+from packages.utils.track_files import MIN_TRACK_BYTES
 
 SONG = {"name": "Test Song", "url": "https://example.com/test-song", "key": 0}
 DRUMS = {"name": "Drum Kit", "index": 1}
 BASS = {"name": "Bass", "index": 2}
+
+# The smallest file that counts as a downloaded track (is_usable_track).
+FAKE_MP3 = b"ID3" + b"\x00" * MIN_TRACK_BYTES
+
+
+def write_track(path: Path, data: bytes = FAKE_MP3) -> Path:
+    """Put a file on disk that counts as a downloaded track."""
+    path.write_bytes(data)
+    return path
 
 
 def make_automator():
