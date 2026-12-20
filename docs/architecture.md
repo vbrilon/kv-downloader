@@ -74,11 +74,6 @@ Multi-tier (System → Component → Method → Operation) timing collection.
 - **`@profile_selenium`** — adds timeout/retry tracking to Selenium ops.
 - **`PerformanceProfiler`** — thread-safe collector with optional
   `psutil` memory tracking; produces hierarchical reports.
-- **A/B testing** (`baseline_tester.py`): `PerformanceBaselineTester`
-  switches between named configurations (`current`, `pre_optimization`,
-  `solo_only`, `download_only`) for regression analysis. Results land
-  in `logs/performance/baselines/`. CLI: `--baseline-test`,
-  `--ab-test`, `--list-baselines`.
 
 For the current perf budget and per-track timing, see `docs/baselines/`.
 
@@ -207,8 +202,6 @@ Filtering them out in tooling is fine.
   organized runner.
 - **Regression suite**: `python tests/run_tests.py --regression-only` —
   guards against the 2× regression that prompted the perf overhaul.
-- **A/B baseline tests** (`--baseline-test`, `--ab-test`) — verify
-  optimization claims with deterministic comparison.
 - **Smoke tests**: real-site runs are the only way to verify capture +
   full-flow behavior; do them after touching `direct_api/` or any
   Selenium glue.

@@ -1,12 +1,5 @@
 """Utility functions package for karaoke automation"""
 
-from .baseline_tester import (
-    BASELINE_CONFIGURATIONS,
-    PerformanceBaselineTester,
-    list_baselines,
-    quick_regression_test,
-    run_ab_test,
-)
 from .click_handlers import js_click_with_scroll, safe_click, safe_click_with_scroll
 from .error_handling import (
     ErrorContext,
@@ -40,11 +33,6 @@ __all__ = [
     'initialize_profiler',
     'profile_timing',
     'profile_selenium',
-    'PerformanceBaselineTester',
-    'BASELINE_CONFIGURATIONS',
-    'run_ab_test',
-    'list_baselines',
-    'quick_regression_test',
     'ACTIVE_SOLO_CLASS_TOKENS',
     'is_solo_button_active'
 ]
