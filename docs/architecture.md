@@ -36,6 +36,13 @@ packages/
   (`WEBDRIVER_DEFAULT_TIMEOUT`, …), sleep intervals
   (`PROGRESS_UPDATE_INTERVAL`, …), retry limits and polling intervals
   (`DOWNLOAD_MAX_WAIT`, …), file-match ratios, UI constants.
+  Consumers bind values at import (`from ...config import X`). To
+  override a value at run time or in a test, patch it in the consuming
+  module, e.g. `packages.file_operations.file_manager.FILE_OPERATION_MAX_WAIT`.
+  Setting `config.X` afterwards changes nothing; that is why the deleted
+  A/B baseline tester never varied anything (see
+  `docs/investigations/2026-12-19-dead-code-inventory.md` § 1). A
+  "rollback via config constant" therefore means editing `config.py`.
 - **`config_manager.py`**: `songs.yaml` parsing + validation.
 - **`selectors.py`**: site CSS/XPath selectors (single source of truth;
   see `docs/site-flow/selectors.md`).
