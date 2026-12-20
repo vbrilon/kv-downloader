@@ -353,9 +353,9 @@ class TestAdapters(TestCase):
         adapter = FileManagerAdapter(mock_file_manager)
         
         # Test method forwarding
-        result = adapter.setup_song_folder("test_song", True)
+        result = adapter.setup_song_folder("test_song")
         self.assertEqual(result, "/test/path")
-        mock_file_manager.setup_song_folder.assert_called_once_with("test_song", True)
+        mock_file_manager.setup_song_folder.assert_called_once_with("test_song")
         
         adapter.cleanup_partial_downloads("test_folder")
         mock_file_manager.cleanup_partial_downloads.assert_called_once_with("test_folder")
@@ -470,7 +470,7 @@ class TestInterfaces(TestCase):
             IFileManager()
         
         class CompleteFileManager(IFileManager):
-            def setup_song_folder(self, song_folder_name: str, clear_existing: bool = True) -> str:
+            def setup_song_folder(self, song_folder_name: str) -> str:
                 return "/test"
 
             def cleanup_partial_downloads(self, song_folder: str) -> None:
@@ -727,8 +727,8 @@ class TestFileManagerAdapterMethodCoverage(TestCase):
         # Test setup_song_folder
         mock_method = Mock(return_value='/song/folder')
         self.mock_file_manager.setup_song_folder = mock_method
-        result = self.adapter.setup_song_folder('Song Folder', clear_existing=True)
-        mock_method.assert_called_once_with('Song Folder', True)
+        result = self.adapter.setup_song_folder('Song Folder')
+        mock_method.assert_called_once_with('Song Folder')
         
         # Test cleanup_partial_downloads
         mock_method = Mock()

@@ -20,7 +20,7 @@ class IFileManager(ABC):
     """Interface for file management operations"""
     
     @abstractmethod
-    def setup_song_folder(self, song_folder_name: str, clear_existing: bool = True) -> str:
+    def setup_song_folder(self, song_folder_name: str) -> str:
         pass
     
     @abstractmethod

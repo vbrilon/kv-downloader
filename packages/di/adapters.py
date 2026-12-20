@@ -26,8 +26,8 @@ class FileManagerAdapter(IFileManager):
     def __init__(self, file_manager):
         self._file_manager = file_manager
     
-    def setup_song_folder(self, song_folder_name: str, clear_existing: bool = True) -> str:
-        return self._file_manager.setup_song_folder(song_folder_name, clear_existing)
+    def setup_song_folder(self, song_folder_name: str) -> str:
+        return self._file_manager.setup_song_folder(song_folder_name)
     
     def cleanup_partial_downloads(self, song_folder: str) -> None:
         if hasattr(self._file_manager, 'cleanup_partial_downloads'):

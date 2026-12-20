@@ -149,7 +149,6 @@ def test_song_folder_creation():
             auto_ok = automator.download_manager.download_current_mix(
                 song_url,
                 track_name=bass_track['name'],
-                cleanup_existing=True,
                 song_folder=None,  # auto-extract
                 track_index=bass_track['index'],
             )
@@ -185,7 +184,6 @@ def test_song_folder_creation():
             custom_ok = automator.download_manager.download_current_mix(
                 song_url,
                 track_name=bass_track['name'],
-                cleanup_existing=False,
                 song_folder="Custom Test Folder",
                 track_index=bass_track['index'],
             )
@@ -276,6 +274,36 @@ def test_cleanup_partial_downloads_handles_missing_folder(tmp_path, monkeypatch)
     monkeypatch.setattr(cfg, 'DOWNLOAD_FOLDER', str(tmp_path))
     # Should not raise
     FileManager().cleanup_partial_downloads("Nonexistent Song")
+
+
+def test_setup_file_management_keeps_existing_tracks(tmp_path, monkeypatch):
+    """The legacy browser path's real folder-setup chain (DownloadManager ->
+    FileManagerAdapter -> FileManager) must return the song folder and never
+    wipe tracks already in it."""
+    from unittest.mock import Mock
+
+    import packages.configuration.config as cfg
+    from packages.di.adapters import FileManagerAdapter
+    from packages.download_management.download_manager import DownloadManager
+    from packages.file_operations.file_manager import FileManager
+
+    monkeypatch.setattr(cfg, 'DOWNLOAD_FOLDER', str(tmp_path))
+
+    song_dir = tmp_path / "Test Song"
+    song_dir.mkdir()
+    existing = song_dir / "Bass.mp3"
+    existing.write_bytes(b"x" * 100)
+
+    dm = DownloadManager(
+        driver=Mock(), wait=Mock(), progress_tracker=Mock(),
+        file_manager=FileManagerAdapter(FileManager()),
+        chrome_manager=Mock(), stats_reporter=Mock(),
+    )
+
+    song_path = dm._setup_file_management("Test Song")
+
+    assert song_path == song_dir
+    assert existing.exists(), "Existing track was removed by folder setup"
 
 
 def test_track_file_already_exists(tmp_path, monkeypatch):

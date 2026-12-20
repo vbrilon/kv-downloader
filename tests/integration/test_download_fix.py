@@ -86,7 +86,6 @@ def test_single_track_download():
         download_success = automator.download_manager.download_current_mix(
             test_song_url,
             track_name,
-            cleanup_existing=True,  # This is now commented out in the code
             song_folder=song_folder_name
         )
         

@@ -364,7 +364,7 @@ class KaraokeVersionAutomator:
         )
 
         song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
-        song_path = self.file_manager.setup_song_folder(song_folder_name, clear_existing=False)
+        song_path = self.file_manager.setup_song_folder(song_folder_name)
 
         # Per-track wait budget: target ~30s/track total. The polling
         # max_wait dominates failure cost; cap it tight so a single bad
@@ -600,7 +600,6 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    cleanup_existing=False,
                     song_folder=song.get('name'),
                     key_adjustment=song_key,
                     track_index=track['index']
@@ -761,7 +760,6 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    cleanup_existing=False,
                     song_folder=song.get('name'),
                     key_adjustment=song_key,
                     track_index=track['index']
