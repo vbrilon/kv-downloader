@@ -112,8 +112,8 @@ def test_solo_functionality():
     finally:
         try:
             automator.driver.quit()
-        except:
-            pass
+        except Exception as e:  # best-effort cleanup
+            print(f"⚠️ driver cleanup failed: {e}")
 
 if __name__ == "__main__":
     success = test_solo_functionality()
