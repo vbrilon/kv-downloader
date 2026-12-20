@@ -55,7 +55,9 @@ lines carry no `#` comments (the user's zsh runs them).
    `cd ~/Code/kv-downloader && bin/python karaoke_automator.py`
 3. When the run ends, wait ~60 s (reverts came up to ~40 s late), then
    Ctrl-C window A.
-4. List leftovers: `find ~/Dropbox/New_Song_Tracks -name '*.part' -o -name '*.crdownload'`.
+4. List leftovers: `find ~/Dropbox/New_Song_Tracks -name '*.part' -o -name '*.crdownload' -o -name '*.leftover*'`.
+   Since fix 2 a reverted `.part` is set aside as `.part.leftover` by the next
+   direct-API fetch of that track, so look for those too.
    Also check the run's failure summary: since PR #17 a reverted track is
    retried and, if still missing, named there.
 5. Read `~/kv_fs_usage.txt` for each leftover's path: the `rename` line
@@ -74,7 +76,7 @@ All five leftovers were exactly the byte count the log reported for that track
 § "Diagnostic recipe" found no duplicates afterwards.
 
 **After any run, check for this:** `find ~/Dropbox/New_Song_Tracks -name
-'*.part' -o -name '*.crdownload'`.
+'*.part' -o -name '*.crdownload' -o -name '*.leftover*'`.
 
 ## Also seen in the same session (unrelated)
 

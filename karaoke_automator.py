@@ -29,6 +29,7 @@ from packages.utils.bot_challenge import (
     notify_user,
     wait_for_clearance,
 )
+from packages.utils.track_files import is_usable_track, set_aside
 
 # Chrome died: nothing else in the run can work. Re-raised past the
 # per-track `except Exception` handlers so the run stops.
@@ -596,6 +597,7 @@ class KaraokeVersionAutomator:
 
         track_name = self.sanitize_filename(track['name'])
 
+        self._set_aside_unusable_track(song, track_name)
         if self._track_file_already_exists(song, track_name):
             return self._record_skip_existing(song, track, track_name)
 
@@ -668,6 +670,7 @@ class KaraokeVersionAutomator:
         # pass uses this fast path; the retry tier (_attempt_track_download)
         # always tries the actual download because something must have failed
         # for it to reach the retry queue.
+        self._set_aside_unusable_track(song, track_name)
         if self._track_file_already_exists(song, track_name):
             return self._record_skip_existing(song, track, track_name)
 
@@ -710,18 +713,30 @@ class KaraokeVersionAutomator:
 
         return success
 
-    def _track_file_already_exists(self, song, track_name):
-        """True if `<song folder>/<track_name>.mp3` is already on disk.
-
-        Used to make re-runs idempotent: tracks that finished in a prior run
-        get skipped instead of redownloaded.
-        """
+    def _track_path(self, song, track_name):
+        """`<song folder>/<track_name>.mp3` in the download folder."""
         # Read fresh from the config module each call (like file_manager._download_folder)
         # so tests that monkeypatch packages.configuration.config.DOWNLOAD_FOLDER work.
         from packages.configuration import config as _config
-        DOWNLOAD_FOLDER = _config.DOWNLOAD_FOLDER
         song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
-        return (Path(DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3").exists()
+        return Path(_config.DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3"
+
+    def _track_file_already_exists(self, song, track_name):
+        """True if `<song folder>/<track_name>.mp3` is a usable MP3
+        (packages/utils/track_files.py). Never moves files.
+
+        Used to make re-runs idempotent: tracks that finished in a prior run
+        get skipped instead of redownloaded. An unreadable file raises.
+        """
+        return is_usable_track(self._track_path(song, track_name))
+
+    def _set_aside_unusable_track(self, song, track_name):
+        """Before a download: move a junk `<track>.mp3` (read, and too small or
+        not an MP3) to `.leftover`, so the new download can take its name.
+        An unreadable file raises and stays where it is."""
+        path = self._track_path(song, track_name)
+        if path.exists() and not is_usable_track(path):
+            set_aside(path)
 
     def _record_skip_existing(self, song, track, track_name):
         """Mark an already-on-disk track as completed in stats/progress.
@@ -853,6 +868,7 @@ class KaraokeVersionAutomator:
         """
         track_name = self.sanitize_filename(track['name'])
         success = False
+        self._set_aside_unusable_track(song, track_name)
 
         if self.progress:
             self.progress.update_track_status(track['index'], 'isolating')

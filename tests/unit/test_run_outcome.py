@@ -14,7 +14,7 @@ from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowEx
 from packages.download_management.direct_api.direct_downloader import MixGenTimeout
 from packages.progress.stats_reporter import StatsReporter
 from packages.utils.bot_challenge import BotChallengeError
-from tests.automator_helpers import BASS, DRUMS, SONG, make_automator
+from tests.automator_helpers import BASS, DRUMS, FAKE_MP3, SONG, make_automator, write_track
 
 SUCCESS = "All tracks downloaded successfully"
 
@@ -42,7 +42,7 @@ def _missing_names(a):
 
 
 def test_direct_api_failure_is_listed_with_its_reason(automator, song_dir, capsys):
-    (song_dir / "Drum Kit.mp3").write_bytes(b"x")
+    write_track(song_dir / "Drum Kit.mp3")
     automator._register_song_tracks(SONG, [DRUMS, BASS])
     downloader = Mock()
     downloader.download_track.side_effect = MixGenTimeout("slow")
@@ -67,14 +67,14 @@ def test_cascade_skipped_track_is_listed(automator, song_dir):
 
 
 def test_cascade_skip_of_a_track_already_on_disk_counts_as_present(automator, song_dir):
-    (song_dir / "Bass.mp3").write_bytes(b"x")
+    write_track(song_dir / "Bass.mp3")
     automator._register_song_tracks(SONG, [BASS])
 
     automator._record_skip_due_to_cascade_abort(SONG, BASS)
     automator._flag_missing_track_files()
 
     automator.stats.record_track_completion.assert_called_once_with(
-        SONG["name"], "Bass", success=True, file_size=1)
+        SONG["name"], "Bass", success=True, file_size=len(FAKE_MP3))
     automator.stats.mark_track_failed.assert_not_called()
     assert automator._final_missing == []
 
@@ -103,8 +103,8 @@ def test_stats_get_the_sanitized_name(automator, song_dir, capsys):
 
 
 def test_all_files_present_prints_success(automator, song_dir, capsys):
-    (song_dir / "Drum Kit.mp3").write_bytes(b"x")
-    (song_dir / "Bass.mp3").write_bytes(b"x")
+    write_track(song_dir / "Drum Kit.mp3")
+    write_track(song_dir / "Bass.mp3")
     automator._register_song_tracks(SONG, [DRUMS, BASS])
 
     automator._flag_missing_track_files()
@@ -114,7 +114,7 @@ def test_all_files_present_prints_success(automator, song_dir, capsys):
 
 
 def test_tracks_beyond_max_tracks_are_not_expected(automator, song_dir):
-    (song_dir / "Drum Kit.mp3").write_bytes(b"x")
+    write_track(song_dir / "Drum Kit.mp3")
     automator.max_tracks_per_song = 1
     automator._register_song_tracks(SONG, [DRUMS, BASS])
 
@@ -276,7 +276,7 @@ def test_song_that_raises_lists_only_its_unfinished_tracks(automator, song_dir):
     automator.get_available_tracks = lambda url: [DRUMS, BASS]
 
     def download_all(song, tracks, key):
-        (song_dir / "Drum Kit.mp3").write_bytes(b"x")
+        write_track(song_dir / "Drum Kit.mp3")
         raise RuntimeError("mid-song")
 
     automator._download_all_tracks = download_all
@@ -299,7 +299,7 @@ def test_outer_exception_prints_no_success_line(automator, capsys):
 
 
 def test_clean_run_returns_true(automator, song_dir):
-    (song_dir / "Bass.mp3").write_bytes(b"x")
+    write_track(song_dir / "Bass.mp3")
     _stub_run(automator, [SONG])
     automator._process_single_song = lambda song: automator._register_song_tracks(song, [BASS])
 

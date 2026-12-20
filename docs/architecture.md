@@ -148,12 +148,21 @@ queue only when its retry succeeds.
 The failure summary does not trust what the download code recorded. At the
 end of the run `_flag_missing_track_files` checks every expected track
 (every track of every song that reached track processing, within
-`--max-tracks`) for `<sanitized name>.mp3`, and `_display_failure_summary`
+`--max-tracks`) for a usable `<sanitized name>.mp3`, and `_display_failure_summary`
 lists each missing one with the last reason noted for it, plus the songs
 that failed as a whole (no tracks found, re-login failed, an error in the
 song). The success line prints only when both lists are empty, the check
 itself ran, and the run wasn't cut short. Stats keep one entry per track,
 and tracks found missing are counted failed there too.
+
+**Usable track file** (`packages/utils/track_files.py`): at least
+`MIN_TRACK_BYTES` and starting with an MP3 header. The same test decides the
+re-run skip. Before any download, a `<name>.mp3` that was read and isn't
+usable is set aside as `<name>.mp3.leftover` (then `.leftover.1`, …) so the
+new download can take the name; the direct-API fetch does the same to an
+existing `<name>.mp3.part`. Nothing is deleted or overwritten, and a file
+that can't be read is never moved (the song fails instead). Why and the
+measured floor: `docs/decisions.md`, "2026-12-20: direct-API safety".
 
 One song's unexpected error is recorded and the run moves on. Two errors
 stop the run: Chrome gone (`CHROME_GONE`) and an unsolved Fastly CAPTCHA

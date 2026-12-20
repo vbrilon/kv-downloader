@@ -82,7 +82,7 @@ overwrites it.
 - the song summary shows N/N, the run prints `✅ All tracks downloaded
   successfully!`, and the runner exits 0;
 - at least 60 s after the run ends, the folder holds N `.mp3` files and no
-  `.part`/`.crdownload` (reverts came up to 40 s late, see
+  `.part`/`.crdownload`/`.leftover` (reverts came up to 40 s late, see
   `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`);
 - in scratch-folder mode, the audio check against the user's finished folder
   passes (§ "Audio check" below).

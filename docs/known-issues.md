@@ -50,9 +50,10 @@ staging too.
 **Source:** gate 1 review of the Phase 3 fix 1 plan, 2026-12-20
 (`docs/decisions.md`, "honest end-of-run reporting").
 
-- A `.mp3` left by an earlier run counts as present, as the re-run skip
-  already assumes. A changed `key` is fix 4's (decision "Phase 3 review
-  outcome" #2).
+- A usable `.mp3` left by an earlier run counts as present whatever its
+  content (`docs/architecture.md` § "End of run"): a changed `key` is fix
+  4's (decision "Phase 3 review outcome" #2), and two songs with the same
+  `name` share a folder, so the second is skipped as already downloaded.
 - Never expected, so never listed: a track that `discover_tracks` drops on
   an element error (`track_manager.py:151-153`), and a `songs.yaml` entry
   the config manager rejects (`config_manager.py:96-97`).

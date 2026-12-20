@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, Mock
 import pytest
 
 from packages.download_management.direct_api.direct_downloader import MP3FetchError
-from tests.automator_helpers import BASS, DRUMS, SONG, make_automator
+from tests.automator_helpers import BASS, DRUMS, SONG, make_automator, write_track
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ def _mark(a, *tracks):
 
 def test_downloaded_track_without_mp3_is_queued_for_retry(automator, song_dir):
     _mark(automator, DRUMS, BASS)
-    (song_dir / "Drum Kit.mp3").write_bytes(b"x")
+    write_track(song_dir / "Drum Kit.mp3")
     (song_dir / "Bass.mp3.part").write_bytes(b"x")  # finished, renamed back
 
     automator._queue_missing_track_files(SONG, [DRUMS, BASS])
@@ -184,7 +184,7 @@ def test_retry_success_counts_as_downloaded(automator, song_dir):
 
 def test_still_missing_at_end_of_run_is_a_permanent_failure(automator, song_dir):
     _mark(automator, DRUMS, BASS)
-    (song_dir / "Drum Kit.mp3").write_bytes(b"x")
+    write_track(song_dir / "Drum Kit.mp3")
     automator._song_tracks = [(SONG, [DRUMS, BASS])]
 
     automator._flag_missing_track_files()
@@ -240,3 +240,78 @@ def test_failing_end_of_run_check_does_not_hide_the_summary(automator):
     assert automator.run_automation() is False
     assert calls == ["flag", "summary"]
     assert "volume gone" in automator._flag_error
+
+
+# --- a track is present only as a usable MP3 (fix 2, F12) -------------------
+
+
+def test_tiny_mp3_is_not_already_downloaded(automator, song_dir):
+    (song_dir / "Bass.mp3").write_bytes(b"x" * 10)
+    assert automator._track_file_already_exists(SONG, "Bass") is False
+
+
+def test_real_track_is_skipped_on_rerun(automator, song_dir):
+    # Guard: passes before and after the fix.
+    write_track(song_dir / "Bass.mp3")
+    downloader = Mock()
+
+    assert automator._download_single_track_direct_api(SONG, BASS, 0, downloader, song_dir)
+    downloader.download_track.assert_not_called()
+
+
+def test_direct_api_sets_aside_junk_first(automator, song_dir):
+    (song_dir / "Bass.mp3").write_bytes(b"x")
+    downloader = Mock()
+    downloader.download_track.return_value = _direct_result()
+
+    automator._download_single_track_direct_api(SONG, BASS, 0, downloader, song_dir)
+
+    assert (song_dir / "Bass.mp3.leftover").read_bytes() == b"x"
+    downloader.download_track.assert_called_once()
+
+
+def test_attempt_track_download_sets_aside_junk_first(automator, song_dir):
+    (song_dir / "Bass.mp3").write_bytes(b"x")
+    automator.ensure_only_track_active = Mock()
+    automator.solo_track = Mock(return_value=False)
+
+    automator._attempt_track_download(SONG, BASS, 0)
+
+    assert (song_dir / "Bass.mp3.leftover").read_bytes() == b"x"
+    assert not (song_dir / "Bass.mp3").exists()
+
+
+def test_browser_download_sets_aside_junk_first(automator, song_dir):
+    (song_dir / "Bass.mp3").write_bytes(b"x")
+    automator.ensure_only_track_active = Mock()
+    automator.solo_track = Mock(return_value=False)
+    automator._record_failed_download = Mock()
+
+    automator._download_single_track(SONG, BASS, 0)
+
+    assert (song_dir / "Bass.mp3.leftover").read_bytes() == b"x"
+
+
+def test_unreadable_track_is_not_moved(automator, song_dir, monkeypatch):
+    import karaoke_automator
+
+    (song_dir / "Bass.mp3").write_bytes(b"x")
+
+    def unreadable(path):
+        raise PermissionError("not permitted")
+
+    monkeypatch.setattr(karaoke_automator, "is_usable_track", unreadable)
+    with pytest.raises(PermissionError):
+        automator._download_single_track_direct_api(SONG, BASS, 0, Mock(), song_dir)
+    assert (song_dir / "Bass.mp3").read_bytes() == b"x"
+    assert not (song_dir / "Bass.mp3.leftover").exists()
+
+
+def test_end_of_run_lists_a_junk_mp3(automator, song_dir):
+    (song_dir / "Bass.mp3").write_bytes(b"x")
+    automator._register_song_tracks(SONG, [BASS])
+
+    automator._flag_missing_track_files()
+
+    assert [t["name"] for _s, t, _r in automator._final_missing] == ["Bass"]
+    assert (song_dir / "Bass.mp3").read_bytes() == b"x"
