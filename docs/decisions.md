@@ -420,3 +420,37 @@ are ignored per file in `pyproject.toml`; the one E741 was renamed.
   calling `setup_folders()` before `setup_driver()` in `karaoke_automator.py`
   and `tools/probe_track_mapping.py`; a missing drive now raises before
   Chrome starts. Test: `test_missing_download_root_fails_before_chrome_starts`.
+
+## 2026-12-20: MP3 transfer deadline
+
+What: `_fetch_mp3` gives each fetch try a total deadline,
+`MP3_TRANSFER_DEADLINE_S` = 90 s (`direct_downloader.py`). Past it the try
+raises `MP3FetchError`, the `.part` is removed, and `_fetch_mp3_with_retry`
+reconnects (3 tries). Test: `TestTransferDeadline`.
+
+Why: the request's `timeout=180` is per read, so a slow trickle never trips
+it; three tracks took 5–8 min on 2026-10-13. The user chose to build it
+before a slow `transfer` time was logged (the known-issue's precondition),
+since the elimination evidence is strong and the downside is bounded.
+
+Trade-offs accepted:
+- 90 s, not the sketch's 60 s: about 7× the slowest normal transfer seen
+  (12.2 s, 5.7 MB), leaving room for a long song on a slow connection.
+- Worst case: a try ends at the first chunk after 90 s, and one read can
+  still wait the per-read `timeout=180`, so a try can last ~270 s and 3 tries
+  ~13.5 min; a steady trickle ends nearer 3 × 90 s. Then the track fails as
+  other fetch errors do. Before, a trickle had no bound. Tightening the
+  per-read timeout was left out of scope.
+- The live smoke can't make the CDN slow: the new path is covered by unit
+  tests only. Open questions stay in `docs/known-issues.md`, "Slow
+  direct-API MP3 transfers".
+
+## 2026-12-20: standing OK for live smoke tests
+
+What: the user said "you may always run live smoke tests without asking me".
+Live smoke runs following `docs/validation/smoke-test-recipe.md` need no
+per-run OK. This supersedes the per-run OK naming the song that the handoffs
+asked for until now.
+
+Scope: smoke runs only. A real run that downloads new songs into the real
+library folder is not a smoke test and still starts from the user's request.

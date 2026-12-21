@@ -25,8 +25,8 @@ Rules to keep in mind:
   it as a check.
 - Behaviour changes to the download, retry or Selenium code merge only
   after a live smoke run (`docs/decisions.md`, 2026-12-19 #1). Live runs
-  follow `docs/validation/smoke-test-recipe.md`, with one user OK per run
-  naming the song. No standing OK is on record.
+  follow `docs/validation/smoke-test-recipe.md`; they need no per-run OK
+  (`docs/decisions.md`, "standing OK for live smoke tests").
 - Don't propose disguising requests to get past Fastly's bot check, and
   don't poll site endpoints repeatedly
   (`docs/site-flow/2026-10-13-fastly-bot-challenge.md`, "Known gaps").
@@ -41,7 +41,7 @@ Next actions:
    § "How to confirm the cause". Then the real run downloads into the
    real folder (new songs only).
 2. Otherwise, ask the user what to work on next. Candidates, smallest
-   first (`docs/known-issues.md`): a total deadline on slow direct-API MP3 transfers; verifying
+   first (`docs/known-issues.md`): verifying
    direct-API at a changed key (needs a live run).
    Check `docs/plans/` for cancelled approaches before designing anything.
 

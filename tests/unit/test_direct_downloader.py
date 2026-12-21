@@ -22,6 +22,7 @@ import pytest
 from requests.structures import CaseInsensitiveDict
 
 from packages.download_management.direct_api.direct_downloader import (
+    MP3_TRANSFER_DEADLINE_S,
     BasketTimeoutError,
     BasketUpdateError,
     DirectDownloader,
@@ -1013,3 +1014,61 @@ class TestStepTiming:
         assert result.render_s == pytest.approx(6.0)
         assert result.transfer_s == pytest.approx(300.0)
         assert result.elapsed_s == pytest.approx(306.5)
+
+
+class TestTransferDeadline:
+    """`timeout=180` is per read, so a slow trickle never trips it
+    (2026-10-13: three tracks took 317-481 s). A whole fetch gets
+    MP3_TRANSFER_DEADLINE_S; past it the try fails and the retry reconnects."""
+
+    MONO = (
+        "packages.download_management.direct_api.direct_downloader"
+        ".time.monotonic"
+    )
+
+    def _trickle(self, clock, seconds_per_chunk):
+        """A response sending FAKE_MP3 in 4 chunks, each advancing `clock`."""
+        n = len(FAKE_MP3) // 4 + 1
+        chunks = [FAKE_MP3[i:i + n] for i in range(0, len(FAKE_MP3), n)]
+
+        def iter_content(chunk_size):
+            for c in chunks:
+                clock[0] += seconds_per_chunk
+                yield c
+        r = _mock_response(200, content=FAKE_MP3)
+        r.iter_content = iter_content
+        return r
+
+    def test_fetch_past_deadline_fails_and_leaves_nothing(self, tmp_path, monkeypatch):
+        clock = [1000.0]
+        monkeypatch.setattr(self.MONO, lambda: clock[0])
+        session = MagicMock()
+        session.get.return_value = self._trickle(
+            clock, MP3_TRANSFER_DEADLINE_S / 2)
+        with pytest.raises(MP3FetchError, match="deadline"):
+            _make_dl(session)._fetch_mp3(CDN_URL_NEW, tmp_path / "t.mp3")
+        assert list(tmp_path.iterdir()) == []
+
+    def test_fetch_under_deadline_succeeds(self, tmp_path, monkeypatch):
+        clock = [1000.0]
+        monkeypatch.setattr(self.MONO, lambda: clock[0])
+        session = MagicMock()
+        session.get.return_value = self._trickle(
+            clock, MP3_TRANSFER_DEADLINE_S / 5)
+        dest = tmp_path / "t.mp3"
+        assert _make_dl(session)._fetch_mp3(CDN_URL_NEW, dest) == len(FAKE_MP3)
+        assert dest.read_bytes() == FAKE_MP3
+
+    def test_slow_try_is_retried_on_a_new_connection(self, tmp_path, monkeypatch):
+        clock = [1000.0]
+        monkeypatch.setattr(self.MONO, lambda: clock[0])
+        session = MagicMock()
+        session.get.side_effect = [
+            self._trickle(clock, MP3_TRANSFER_DEADLINE_S / 2),
+            self._trickle(clock, 1.0),
+        ]
+        dest = tmp_path / "t.mp3"
+        size = _make_dl(session)._fetch_mp3_with_retry(CDN_URL_NEW, dest, 3, 0.0)
+        assert size == len(FAKE_MP3)
+        assert session.get.call_count == 2
+        assert dest.read_bytes() == FAKE_MP3
