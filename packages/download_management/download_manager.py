@@ -596,9 +596,8 @@ class DownloadManager:
         return context
     
     def _list_audio_files(self, song_path):
-        """The song folder's audio files, listed directly: the file manager's
-        2 s scan cache could return a listing from before the previous
-        track's rename."""
+        """The song folder's audio files, listed directly (never cached: a
+        listing must see the previous track's rename)."""
         try:
             return [p for p in song_path.iterdir()
                     if p.is_file() and self.file_manager._is_audio_file(p.name.lower())]

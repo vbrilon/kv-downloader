@@ -206,7 +206,6 @@ class FileManager:
                 else:
                     validation_result['file_info']['name_correlation'] = 'partial'
             
-            # Additional validation based on expected properties
             # Log validation results
             if validation_result['errors']:
                 logging.error(f"❌ Content validation failed for {track_name}: {validation_result['errors']}")
