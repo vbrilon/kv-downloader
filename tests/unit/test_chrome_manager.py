@@ -339,5 +339,23 @@ def test_quit_without_download_path_does_not_wait(tmp_path, quit_env, caplog):
     assert "Error during browser cleanup" not in caplog.text
 
 
+def test_missing_download_root_fails_before_chrome_starts():
+    """F32: with the download drive unmounted, setup_folders raises; Chrome
+    must not have been started yet, or its process is left running."""
+    with patch('karaoke_automator.ConfigurationManager'), \
+         patch('karaoke_automator.ChromeManager') as chrome_cls, \
+         patch('karaoke_automator.LoginManager'), \
+         patch('karaoke_automator.ProgressTracker'), \
+         patch('karaoke_automator.StatsReporter'), \
+         patch('karaoke_automator.FileManager'), \
+         patch('karaoke_automator.TrackManager'):
+        cm = chrome_cls.return_value
+        cm.setup_folders.side_effect = FileNotFoundError("no such volume")
+        from karaoke_automator import KaraokeVersionAutomator
+        with pytest.raises(FileNotFoundError):
+            KaraokeVersionAutomator(headless=True)
+    cm.setup_driver.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

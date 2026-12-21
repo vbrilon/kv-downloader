@@ -406,3 +406,17 @@ are ignored per file in `pyproject.toml`; the one E741 was renamed.
 - Docs pass the doc-drift check: **PASS** for the claims checked. Dated
   records (investigations, baselines, validation notes, handoff archives)
   were left as written.
+
+## 2026-12-20: F31 closed, F32 fixed
+
+- **F31 (`pannings` required by `parse_mixer_script`): keep it required.**
+  The finding said the value is never sent; it is. `_call_basket`
+  (`direct_downloader.py`) copies every captured template param, `pannings`
+  included, into the basket.php request. Dropping it would send a request
+  whose render is unknown (the fixture song pans one track to -100), so a
+  page without `mixer.setPannings(...)` keeps going to the browser, the safe
+  outcome. The duplicate-track-name half was a suspicion and stays unchecked.
+- **F32 (Chrome left running when the download root is missing): fixed** by
+  calling `setup_folders()` before `setup_driver()` in `karaoke_automator.py`
+  and `tools/probe_track_mapping.py`; a missing drive now raises before
+  Chrome starts. Test: `test_missing_download_root_fails_before_chrome_starts`.

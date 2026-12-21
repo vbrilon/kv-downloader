@@ -62,8 +62,8 @@ The 503 hypotheses and the conditions for staying on direct-API after a
 | F28 | C4-9 | The 3 bare `except:` (`download_manager.py:902/910/913`): none returns success; narrow to `InvalidSelectorException`, `StaleElementReferenceException`, `ElementClickInterceptedException`, `ElementNotInteractableException`, `JavascriptException`. Two close selectors use `:contains`, invalid CSS. The `display:none` fallback can hide later modals. **Phase 4 step 3** deleted the `:contains` selectors; **Phase 6** narrowed the 3 to `except Exception:` (user's choice; Ctrl-C now propagates). The `display:none` fallback is recorded in `docs/known-issues.md`, "Leftovers from the Phase 2 deletions". |
 | F29 | C3-7 | `clean_downloaded_filename` swallows rename failures and returns the raw path; the caller reports success (feeds F8). |
 | F30 | C1-9 | begin_download status never checked (an expired session looks like a render stall); the 503 error has no elapsed time or body. |
-| F31 | C1-10 | `parse_mixer_script` requires `setPannings`, whose value is never used: a transient capture miss sends the song to the browser. Duplicate track names unchecked (suspected). |
-| F32 | C3-9 | Missing download root after Chrome starts leaks the Chrome process. |
+| F31 | C1-10 | `parse_mixer_script` requires `setPannings`, whose value is never used: a transient capture miss sends the song to the browser. Duplicate track names unchecked (suspected). **Premise wrong, closed 2026-12-20:** the value is sent (`_call_basket` copies every captured param), so it stays required (`docs/decisions.md`, "F31 closed, F32 fixed"). |
+| F32 | C3-9 | Missing download root after Chrome starts leaks the Chrome process. **Fixed 2026-12-20:** folders are set up before Chrome starts. |
 | F33 | C3-8 | Start detection fires on any audio event in the folder (opens the door to F8; costs time on its own). **Fixed in Phase 4 step 2:** the browser path no longer calls it; the monitor counts only files new since the click. |
 
 ## Rejected

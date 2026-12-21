@@ -101,8 +101,10 @@ class KaraokeVersionAutomator:
 
         # Initialize browser manager
         self.chrome_manager = ChromeManager(headless=headless)
-        self.chrome_manager.setup_driver()
+        # Folders first: a missing download drive must fail before Chrome
+        # starts, or the Chrome process is left running (F32).
         self.chrome_manager.setup_folders()
+        self.chrome_manager.setup_driver()
         
         # Get driver and wait from chrome manager
         self.driver = self.chrome_manager.driver
