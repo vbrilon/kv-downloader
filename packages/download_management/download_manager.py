@@ -17,6 +17,10 @@ from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 from ..configuration.config import (
+    BROWSER_FILE_START_LIMIT,
+    BROWSER_LATE_FILE_WAIT,
+    BROWSER_STALL_LIMIT,
+    BROWSER_TRANSFER_LIMIT,
     DOWNLOAD_CHECK_INTERVAL,
     DOWNLOAD_MAX_WAIT,
     LOG_INTERVAL_SECONDS,
@@ -49,6 +53,18 @@ from .direct_api.direct_downloader import (
 # close click: 12 checks, 0.25 s apart (~3 s).
 STALE_DIALOG_CLOSE_CHECKS = 12
 STALE_DIALOG_CLOSE_INTERVAL = 0.25
+
+
+def browser_try_deadline(click_at, last_growth_at):
+    """The clock time after which a browser try gives up: the file-start
+    limit plus the late-file wait, extended while a partial keeps growing
+    (to its last growth plus the stall limit), never past the transfer
+    cap."""
+    base = click_at + BROWSER_FILE_START_LIMIT + BROWSER_LATE_FILE_WAIT
+    if last_growth_at is None:
+        return base
+    return min(click_at + BROWSER_TRANSFER_LIMIT,
+               max(base, last_growth_at + BROWSER_STALL_LIMIT))
 
 
 def classify_download(fname, track_name, names, key):
