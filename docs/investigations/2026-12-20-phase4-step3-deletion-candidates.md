@@ -1,7 +1,7 @@
 # Phase 4 step 3: deletion candidates (evidence table)
 
 Routed from the CLAUDE.md doc index and the review plan
-(`docs/plans/2026-12-19-REVIEW_PLAN.md`, Phase 4, step 3). Input: the
+(Phase 4 step 3 of the 2026-12-19 review plan (deleted; `docs/decisions.md`, "2026-12-20: codebase review complete")). Input: the
 findings doc's "Feed for Phase 4", the dead-code inventory § 4 (`packages/di/`),
 known-issues "Leftovers from the Phase 2 deletions", and the deferred minors
 from Phase 4 step 2. Re-checked by grep at `f46a310` (main after PR #39);

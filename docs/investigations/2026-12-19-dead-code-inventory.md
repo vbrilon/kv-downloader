@@ -1,6 +1,6 @@
 # Dead-code and feature inventory (review plan Phase 2)
 
-Evidence table for [`docs/plans/2026-12-19-REVIEW_PLAN.md`](../plans/2026-12-19-REVIEW_PLAN.md)
+Evidence table for the 2026-12-19 review plan (deleted; `docs/decisions.md`, "2026-12-20: codebase review complete")
 § Phase 2. Routed from the CLAUDE.md doc index. Built read-only at `623a731`.
 **Nothing here is deleted until the user approves it**; their decisions go
 in [`docs/decisions.md`](../decisions.md).

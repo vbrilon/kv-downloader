@@ -215,6 +215,22 @@ request answering; a failed try logs the record again at its end.
 Accepted risk: the recorder patches the page's `XMLHttpRequest` and `fetch`,
 which a bot check could notice; no CAPTCHA appeared in the first 3 runs.
 
+## Phase 3 minor findings left open
+
+**Severity:** Low. Neither seen live.
+
+**Source:** `docs/investigations/2026-12-19-codebase-review-findings.md`
+(F31, F32), carried here at the end of the review (Phase 6, 2026-12-20).
+
+- **F31:** `parse_mixer_script` requires `mixer.setPannings(...)`
+  (`session_capture.py`, `_RE_SETPANNINGS`), whose value is never sent, so
+  a page that drops it sends the song to the browser. Duplicate track names
+  are not checked. Fix sketch: make `pannings` optional.
+- **F32:** `ChromeManager` creates `DOWNLOAD_FOLDER` with
+  `mkdir(exist_ok=True)` after Chrome has started; a missing parent (the
+  external SSD unmounted) raises there and leaves that Chrome process
+  running. Fix sketch: check the folder before starting Chrome.
+
 ## Slow direct-API MP3 transfers (5–8 min)
 
 **Severity:** Low–Medium. Costs time, not data: on 2026-10-13 three of
@@ -277,7 +293,7 @@ folder (the log line that claimed so was removed in Phase 4 step 3).
 
 **Severity:** Low. Dead or write-only code; no run-time effect.
 
-**Source:** `docs/plans/2026-12-19-REVIEW_PLAN.md` § Phase 2 (the deletion
+**Source:** Phase 2 of the 2026-12-19 review plan (deleted; `docs/decisions.md`, "2026-12-20: codebase review complete") (the deletion
 PR kept these because the inventory didn't approve them;
 `docs/investigations/2026-12-19-dead-code-inventory.md` § 3).
 

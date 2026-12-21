@@ -1,6 +1,6 @@
 # Phase 3 codebase review: findings (2026-12-19)
 
-Routed from the CLAUDE.md doc index. Context: `docs/plans/2026-12-19-REVIEW_PLAN.md`
+Routed from the CLAUDE.md doc index. Context: the 2026-12-19 review plan (deleted; `docs/decisions.md`, "2026-12-20: codebase review complete")
 § Phase 3. Four read-only Fable reviewers, one per concern (C1 direct-API,
 C2 orchestration, C3 file finalisation, C4 legacy download), reviewed
 `main` @ `0a8a817`. Each ran the unit suite (PASS, 475 passed) and nothing
@@ -131,20 +131,21 @@ step 2: ≈ 4.5 min; `docs/known-issues.md`, "Legacy Selenium fallback timeouts 
   ~~"nothing checks for a short read" is stale~~ (fixed in fix 2);
   ~~"No audio is lost" holds only until the next run (F10)~~ (fixed in fix 3); ~~legacy wait
   arithmetic understated~~ (fixed in Phase 4 step 2).
-- `README.md:120-130`: files in `downloads/`, key in filenames: both false.
-- `docs/architecture.md`: direct-API failures "recorded as failed"
-  (F1); poll description omits the label gate; "117+ unit tests";
+- ~~`README.md:120-130`: files in `downloads/`, key in filenames~~ (fixed: key folders in fix 4, `DOWNLOAD_FOLDER` in Phase 6).
+- `docs/architecture.md`: ~~direct-API failures "recorded as failed"
+  (F1); poll description omits the label gate; "117+ unit tests"~~ (fixed by Phase 6);
   ~~"audio validation confirms" (F15)~~ (fixed in Phase 4 step 1).
 - `docs/baselines/2026-05-09-direct-api-baseline.md`: `max_wait` 60 (code 25),
-  MixGenTimeout routed through retry tiers (no longer).
+  MixGenTimeout routed through retry tiers (no longer). Left as is: a dated
+  measurement, and newer baselines win.
 - `docs/investigations/2026-10-13-basket-503-shifted-audio.md` § Fix:
   ~~browser path "waits for the site's own modal" (best-effort, F16)~~
   (fixed in Phase 4 step 1); the mismatch re-basket still re-sends (F7).
 - ~~`docs/investigations/2026-12-19-dead-code-inventory.md:111`: stale line numbers~~ (row marked deleted in fix 3).
 - ~~`docs/site-flow/selectors.md`: track row listed as `.track` only (F20)~~ (fixed in Phase 4 step 1).
 - Code comments: ~~`download_manager.py:470-471` ("5 minutes", "every 2 s"
-  vs 90 s, 1 s)~~ (fixed in Phase 4 step 1); `karaoke_automator.py:442-446` (headless raises: no,
-  it pops a visible browser); ~~`file_manager.py:164`,
+  vs 90 s, 1 s)~~ (fixed in Phase 4 step 1); ~~`karaoke_automator.py:442-446` (headless raises: no,
+  it pops a visible browser)~~ (fixed in Phase 6); ~~`file_manager.py:164`,
   `karaoke_automator.py:291-296` (`.crdownload` = interrupted only)~~ (fixed in fix 3);
   ~~`FileManager.validate_audio_content` docstring ("detect mismatched tracks")~~ (fixed in Phase 4 step 1); ~~`direct_downloader.py:7`,
   `:56-59`, `:70`~~ (fixed in fix 2).

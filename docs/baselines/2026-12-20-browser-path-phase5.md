@@ -1,6 +1,6 @@
 # Browser-path baseline and Phase 5 measurement (2026-12-20)
 
-Phase 5 of `docs/plans/2026-12-19-REVIEW_PLAN.md` (efficiency, measured waste
+Phase 5 of the 2026-12-19 review plan (deleted; `docs/decisions.md`, "2026-12-20: codebase review complete") (efficiency, measured waste
 only). Supersedes nothing: the direct-API numbers in
 [`2026-05-09-direct-api-baseline.md`](2026-05-09-direct-api-baseline.md)
 and the plan appendix's 2026-12-19 batch are still the latest for that path
