@@ -22,7 +22,6 @@ from ..configuration.config import (
     BROWSER_STALL_LIMIT,
     BROWSER_TRANSFER_LIMIT,
     DOWNLOAD_CHECK_INTERVAL,
-    DOWNLOAD_MAX_WAIT,
     LOG_INTERVAL_SECONDS,
     PROGRESS_UPDATE_LOG_INTERVAL,
     RETRY_VERIFICATION_DELAY,
@@ -122,7 +121,8 @@ class DownloadManager:
         self.file_manager = file_manager
         self.chrome_manager = chrome_manager
         self.stats_reporter = stats_reporter
-    
+        self._clock = time.monotonic  # tests replace it
+
     def _setup_download_context(self, song_url, track_name, song_folder, track_index, song_name=None):
         """Setup download context and update progress tracking
         
@@ -278,6 +278,7 @@ class DownloadManager:
         logging.info("Clicking download button...")
         if not js_click_with_scroll(self.driver, download_button, "download button"):
             raise Exception("DOWNLOAD_BUTTON_CLICK_FAILED")
+        click_at = self._clock()
 
         # Server mix-generation runs ~14s typical; allow generous timeout.
         # When it completes, .modal__overlay.is-open is the deterministic signal.
@@ -298,7 +299,7 @@ class DownloadManager:
         # (`_wait_for_download_readiness` in `_monitor_download_progress`) needs
         # to read the readiness text from the populated modal. Closing first was
         # the bug that made the previous code fall back to page_source polling.
-        return True
+        return click_at
 
     def download_current_mix(self, song_url, track_name="current_mix", song_folder=None, key_adjustment=0, track_index=None, song_name=None, song_track_names=None):
         """Download the current track mix (after soloing)
@@ -336,11 +337,12 @@ class DownloadManager:
             initial_files = self._get_initial_file_snapshot(song_path)
 
             # Execute download action
-            self._execute_download_action(download_button, track_index)
-            
+            click_at = self._execute_download_action(download_button, track_index)
+
             # Monitor download completion
             if not self._monitor_download_completion(song_path, track_name, track_index, song_name,
-                                                     initial_files=initial_files, gate=gate):
+                                                     initial_files=initial_files, gate=gate,
+                                                     click_at=click_at):
                 return False
             
             return True
@@ -434,63 +436,44 @@ class DownloadManager:
             track_index (int): Track index for progress tracking
             
         Returns:
-            bool: True if click executed successfully
+            float: the clock reading right after the click
         """
-        # Execute download click and handle any popups
-        self._execute_download_click(download_button)
-        
+        click_at = self._execute_download_click(download_button)
+
         # Update progress tracker to indicate we're waiting for download to start
         if self.progress_tracker and track_index:
             self.progress_tracker.update_track_status(track_index, 'processing')
-        
-        return True
+
+        return click_at
     
     def _monitor_download_completion(self, song_path, track_name, track_index, song_name, *,
-                                     initial_files=None, gate=None):
-        """Wait for download start and monitor completion
-        
-        Args:
-            song_path (str): Path to song directory
-            track_name (str): Name of the track being downloaded
-            track_index (int): Track index for progress tracking
-            song_name (str): Song name for stats recording
-            
-        Returns:
-            bool: True if download completes successfully, False if failed
+                                     initial_files=None, gate=None, click_at=None):
+        """Run the completion monitor for this try and wait for it.
+
+        The monitor is the only wait after the dialog: it detects the start
+        and the end of this click's download (only files new since the click
+        count, F33) and gives up by browser_try_deadline. Returns True only
+        when it saved the track.
         """
-        # Wait for download to actually start (critical for proper sequencing)
-        logging.info(f"⏳ Waiting for download to start for: {track_name}")
-        download_started = self.file_manager.wait_for_download_to_start(track_name, song_path, track_index)
-        
-        if download_started:
-            logging.info(f"✅ Download started for: {track_name} - monitoring completion")
+        # A shared dict carries the worker's outcome (a timed-out try must
+        # not look like success and bypass the retry tier).
+        result = {"success": False}
+        monitor_thread = self.start_completion_monitoring(
+            song_path, track_name, track_index, result, song_name=song_name,
+            initial_files=initial_files, gate=gate, click_at=click_at)
 
-            # Capture the worker's actual outcome via a shared dict. Without this,
-            # a started-but-timed-out download (e.g. .crdownload stuck at 32KB
-            # because the CDN connection died) would silently return True here,
-            # bypassing the retry tier in karaoke_automator.
-            result = {"success": False}
-            monitor_thread = self.start_completion_monitoring(
-                song_path, track_name, track_index, result, song_name=song_name,
-                initial_files=initial_files, gate=gate)
-
-            logging.info(f"⏳ Waiting for {track_name} completion monitoring to finish...")
-            monitor_thread.join()
-            logging.info(f"✅ Completion monitoring finished for {track_name} (success={result['success']})")
-
-            return result["success"]
-        else:
-            logging.warning(f"⚠️ Download not detected for: {track_name}")
-            
-            # Since we're only monitoring song folder, no download detected means failure
-            logging.error(f"❌ No download detected in song folder for: {track_name}")
+        logging.info(f"⏳ Waiting for {track_name} completion monitoring to finish...")
+        monitor_thread.join(timeout=BROWSER_TRANSFER_LIMIT + 30)
+        if monitor_thread.is_alive():
+            logging.error(f"❌ Monitoring for {track_name} did not finish")
             if self.progress_tracker and track_index:
                 self.progress_tracker.update_track_status(track_index, 'failed')
-            
-            # Record failure in stats
-            self.stats_reporter.record_track_completion(song_name, track_name, success=False, 
-                                                       error_message="Download not detected")
+            self.stats_reporter.record_track_completion(
+                song_name, track_name, success=False,
+                error_message="Monitoring did not finish")
             return False
+        logging.info(f"✅ Completion monitoring finished for {track_name} (success={result['success']})")
+        return result["success"]
 
     def extract_song_folder_name(self, song_url):
         """Extract song information from URL to create folder name"""
@@ -534,7 +517,7 @@ class DownloadManager:
         return folder_name
     
     def start_completion_monitoring(self, song_path, track_name, track_index, result=None, song_name=None, *,
-                                    initial_files=None, gate=None):
+                                    initial_files=None, gate=None, click_at=None):
         """Start background monitoring for download completion and file cleanup.
 
         result: optional dict updated with {'success': bool} reflecting the
@@ -546,7 +529,7 @@ class DownloadManager:
         monitor_thread = threading.Thread(
             target=self._completion_monitor_worker,
             args=(song_path, track_name, track_index, result, song_name),
-            kwargs={'initial_files': initial_files, 'gate': gate},
+            kwargs={'initial_files': initial_files, 'gate': gate, 'click_at': click_at},
             daemon=False
         )
         monitor_thread.start()
@@ -554,25 +537,26 @@ class DownloadManager:
         return monitor_thread
 
     def _completion_monitor_worker(self, song_path, track_name, track_index, result, song_name=None, *,
-                                   initial_files=None, gate=None):
+                                   initial_files=None, gate=None, click_at=None):
         """Worker function for completion monitoring. Sets result['success']."""
         try:
             context = self._initialize_monitoring_context(
                 song_path, track_name, song_name=song_name,
-                initial_files=initial_files, gate=gate)
+                initial_files=initial_files, gate=gate, click_at=click_at)
             self._monitor_download_progress(context, track_index, result)
         except Exception as e:
             self._handle_monitoring_error(e, song_name or song_path.name, track_name, track_index)
             # result['success'] stays False (default)
     
     def _initialize_monitoring_context(self, song_path, track_name, song_name=None, *,
-                                       initial_files=None, gate=None):
+                                       initial_files=None, gate=None, click_at=None):
         """Initialize monitoring context and parameters.
 
         initial_files: the folder's audio files before the click (taken by
         download_current_mix); None takes the snapshot here. gate:
         {'names', 'expected_key'} for classify_download; None means no song
-        track list (exact name match only), at key 0.
+        track list (exact name match only), at key 0. click_at: the clock
+        reading at the download click; None means now.
         """
         gate = gate or {'names': [], 'expected_key': 0}
         if initial_files is None:
@@ -581,9 +565,14 @@ class DownloadManager:
             'song_name': song_name or song_path.name,
             'song_path': song_path,
             'track_name': track_name,
-            'max_wait': DOWNLOAD_MAX_WAIT,  # seconds (config: 90)
             'check_interval': DOWNLOAD_CHECK_INTERVAL,
-            'waited': 0,
+            'click_at': self._clock() if click_at is None else click_at,
+            'last_growth_at': None,
+            'partials': {},
+            'late_logged': False,
+            'next_progress_log': 5,
+            'next_idle_log': LOG_INTERVAL_SECONDS,
+            'next_progress_update': PROGRESS_UPDATE_LOG_INTERVAL,
             'initial_files': set(initial_files),
             'names': list(gate['names']),
             'expected_key': gate['expected_key'],
@@ -606,8 +595,10 @@ class DownloadManager:
             return []
 
     def _get_initial_file_snapshot(self, song_path):
-        """Names of the audio files in the song folder right now."""
-        return {p.name for p in self._list_audio_files(song_path)}
+        """Names of the audio files and partial downloads in the song folder
+        right now."""
+        names = {p.name for p in self._list_audio_files(song_path)}
+        return names | set(self._check_for_in_progress_downloads(song_path, set()))
     
     def _wait_for_download_readiness(self, track_name, max_wait=60):
         """Wait for the readiness text to appear inside the populated modal.
@@ -664,43 +655,28 @@ class DownloadManager:
             return False
     
     def _monitor_download_progress(self, context, track_index, result=None):
-        """Main monitoring loop. Scan-then-sleep so an already-present file is
-        detected on iteration 0 instead of after one full check_interval.
-
-        result: optional dict; sets result['success'] = True on completion. Stays
-        False on timeout (so the caller can route through the retry tier).
+        """Watch the song folder for this click's download until
+        browser_try_deadline. Sets result['success'] = True when the track is
+        saved; otherwise the failure is recorded once and it stays False (so
+        the caller can route through the retry tier).
         """
-        download_ready = self._wait_for_download_readiness(context['track_name'])
-        if download_ready:
-            logging.info(f"✅ Download ready signal detected for {context['track_name']}")
-            # Now (and only now) close the modal — we've already extracted
-            # what we needed. This was the previous code's bug: closing first
-            # forced page_source polling for the readiness text.
+        track = context['track_name']
+        click_at = context['click_at']
+        readiness_left = max(0, click_at + BROWSER_FILE_START_LIMIT - self._clock())
+        if self._wait_for_download_readiness(track, max_wait=readiness_left):
+            logging.info(f"✅ Download ready signal detected for {track}")
+            # Close the modal only now: its text was needed first.
             self._check_and_handle_inline_popups()
         else:
-            logging.warning(f"⚠️ Download readiness not detected for {context['track_name']}, falling back")
-            self._wait_for_check_interval(3)
-            context['waited'] += 3
+            logging.warning(f"⚠️ Download readiness not detected for {track}, watching the folder")
 
-        download_detected = False
-        in_progress_detected = False
         adaptive_interval = context['check_interval']
-
-        while context['waited'] < context['max_wait']:
-            in_progress_files = self._check_for_in_progress_downloads(context['song_path'])
-            new_completed_files = self._check_for_new_downloads(context)
-
-            if in_progress_files and not in_progress_detected:
-                in_progress_detected = True
-                download_detected = True
-                adaptive_interval = 2
-                logging.info(f"🚀 Download in progress for {context['track_name']}, polling at 2s")
-            elif in_progress_detected and not in_progress_files:
-                adaptive_interval = 1
-                logging.info(f"⚡ Download completion imminent for {context['track_name']}, polling at 1s")
-
-            accepted, unidentified = new_completed_files
+        while True:
+            now = self._clock()
+            self._track_partial_growth(context, now)
+            accepted, unidentified = self._check_for_new_downloads(context)
             if accepted:
+                self._log_accepted(accepted, context, now)
                 ok = self._handle_completed_download(accepted, context, track_index)
                 if result is not None:
                     result["success"] = ok is True
@@ -708,19 +684,56 @@ class DownloadManager:
             if unidentified:
                 self._fail_unidentified(unidentified[0], context, track_index)
                 return
+            if now >= browser_try_deadline(click_at, context['last_growth_at']):
+                break
 
-            if download_detected:
-                if context['waited'] % 5 == 0:
-                    progress_status = "in progress" if in_progress_files else "completing"
-                    logging.info(f"   📊 Download {progress_status} for {context['track_name']} (waited {context['waited']}s)")
+            if (context['last_growth_at'] is None and not context['late_logged']
+                    and now >= click_at + BROWSER_FILE_START_LIMIT):
+                context['late_logged'] = True
+                logging.warning(
+                    f"⏳ No file for {track} {BROWSER_FILE_START_LIMIT} s after the click; "
+                    f"waiting up to {BROWSER_LATE_FILE_WAIT} s more for a late file "
+                    f"before the next click")
+
+            if context['partials']:
+                adaptive_interval = 2
+                elapsed = int(now - click_at)
+                if elapsed >= context['next_progress_log']:
+                    context['next_progress_log'] = elapsed + 5
+                    logging.info(f"   📊 Download in progress for {track} ({elapsed} s after the click)")
             else:
+                adaptive_interval = context['check_interval']
                 self._update_progress_if_needed(context, track_index)
 
             self._wait_for_check_interval(adaptive_interval)
-            context['waited'] += adaptive_interval
 
-        self._handle_timeout(context['track_name'], track_index, context['song_name'])
-    
+        self._handle_timeout(track, track_index, context['song_name'],
+                             "No download file" if context['last_growth_at'] is None
+                             else "Download incomplete")
+
+    def _track_partial_growth(self, context, now):
+        """Read this click's partial downloads; a new name or a larger size
+        is growth."""
+        partials = self._check_for_in_progress_downloads(context['song_path'],
+                                                         context['initial_files'])
+        previous = context['partials']
+        if any(name not in previous or size > previous[name]
+               for name, size in partials.items()):
+            context['last_growth_at'] = now
+        context['partials'] = partials
+
+    def _log_accepted(self, accepted, context, now):
+        """Say when the accepted file arrived, and whether it was late."""
+        elapsed = int(now - context['click_at'])
+        try:
+            age = f", written {int(time.time() - accepted.stat().st_mtime)} s ago"
+        except OSError:
+            age = ""
+        if context['late_logged']:
+            logging.info(f"✅ Late file for {context['track_name']}, {elapsed} s after the click{age}")
+        else:
+            logging.info(f"✅ File for {context['track_name']}, {elapsed} s after the click{age}")
+
     def _wait_for_check_interval(self, check_interval):
         """Wait for the specified check interval"""
         try:
@@ -730,18 +743,17 @@ class DownloadManager:
         except TimeoutException:
             pass  # Expected timeout for delay
     
-    def _check_for_in_progress_downloads(self, song_path):
-        """Check for in-progress download files (.crdownload) for intelligent timing"""
+    def _check_for_in_progress_downloads(self, song_path, initial_files):
+        """Partial downloads (.crdownload) not in `initial_files`: name → size."""
+        partials = {}
         try:
-            in_progress_files = []
-            if song_path.exists():
-                for file_path in song_path.iterdir():
-                    if file_path.is_file() and file_path.suffix == '.crdownload':
-                        in_progress_files.append(file_path)
-            return in_progress_files
-        except Exception as e:
+            for file_path in song_path.iterdir():
+                if (file_path.suffix == '.crdownload' and file_path.name not in initial_files
+                        and file_path.is_file()):
+                    partials[file_path.name] = file_path.stat().st_size
+        except OSError as e:
             logging.debug(f"Error checking for in-progress downloads: {e}")
-            return []
+        return partials
     
     def _check_for_new_downloads(self, context):
         """Classify the files new since the pre-click snapshot.
@@ -751,7 +763,8 @@ class DownloadManager:
         (classify_download). Files naming another track are left in place
         with one WARNING each.
         """
-        logging.info(f"🔍 Checking for NEW downloads in {context['song_path']} (waited {context['waited']}s)")
+        elapsed = int(self._clock() - context['click_at'])
+        logging.info(f"🔍 Checking for NEW downloads in {context['song_path']} ({elapsed} s after the click)")
         new_files = self._find_new_completed_files(
             context['song_path'], context['track_name'], context['initial_files']
         )
@@ -780,8 +793,9 @@ class DownloadManager:
                                 f"❌ {path.name}: {detail}; leaving it in place", level=logging.ERROR)
             unidentified = []
 
-        if not new_files and context['waited'] % LOG_INTERVAL_SECONDS == 0:  # Log every 10 seconds
-            logging.info(f"   No new completed files found yet (waited {context['waited']}s)")
+        if not new_files and elapsed >= context['next_idle_log']:
+            context['next_idle_log'] = elapsed + LOG_INTERVAL_SECONDS
+            logging.info(f"   No new completed files found yet ({elapsed} s after the click)")
 
         return accepted, unidentified
 
@@ -896,21 +910,24 @@ class DownloadManager:
     
     def _update_progress_if_needed(self, context, track_index):
         """Update progress periodically for ongoing downloads"""
-        if context['waited'] % PROGRESS_UPDATE_LOG_INTERVAL == 0 and self.progress_tracker and track_index:  # Every 20 seconds
-            crdownload_files = list(context['song_path'].glob("*.crdownload"))
-            if crdownload_files:
-                progress = min(95, 25 + (context['waited'] / context['max_wait']) * 70)  # 25% to 95%
+        elapsed = int(self._clock() - context['click_at'])
+        if elapsed >= context['next_progress_update'] and self.progress_tracker and track_index:
+            context['next_progress_update'] = elapsed + PROGRESS_UPDATE_LOG_INTERVAL
+            if context['partials']:
+                span = BROWSER_FILE_START_LIMIT + BROWSER_LATE_FILE_WAIT
+                progress = min(95, 25 + (elapsed / span) * 70)  # 25% to 95%
                 self.progress_tracker.update_track_status(track_index, 'downloading', progress=progress)
     
-    def _handle_timeout(self, track_name, track_index, song_name):
-        """Handle download monitoring timeout"""
-        logging.warning(f"⚠️ Download completion monitoring timed out for {track_name}")
+    def _handle_timeout(self, track_name, track_index, song_name, reason):
+        """Record a try that reached its deadline (reason: "No download
+        file" or "Download incomplete")."""
+        logging.warning(f"⚠️ {reason} for {track_name}: giving up on this try")
         
         if self.progress_tracker and track_index:
             self.progress_tracker.update_track_status(track_index, 'failed')
         
         self.stats_reporter.record_track_completion(song_name, track_name, success=False, 
-                                                   error_message="Download completion timeout")
+                                                   error_message=reason)
     
     def _handle_monitoring_error(self, error, song_name, track_name, track_index):
         """Handle errors during monitoring process"""

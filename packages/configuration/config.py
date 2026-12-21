@@ -46,7 +46,6 @@ RETRY_VERIFICATION_DELAY = 2
 # Retry and Loop Constants
 SOLO_BUTTON_MAX_RETRIES = 3
 FILE_OPERATION_MAX_WAIT = 30
-DOWNLOAD_MAX_WAIT = 90
 # Browser download tries (docs/decisions.md, "2026-12-20: browser path time
 # limits (Phase 4 step 2)"); seconds, counted from the download click.
 BROWSER_FILE_START_LIMIT = 60   # a file must appear by then
