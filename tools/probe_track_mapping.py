@@ -52,8 +52,8 @@ def main():
     log = logging.getLogger("probe")
 
     chrome = ChromeManager(headless=args.headless)
-    chrome.setup_driver()
     chrome.setup_folders()
+    chrome.setup_driver()
     driver = chrome.driver
     wait = chrome.wait
 
