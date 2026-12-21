@@ -3,8 +3,9 @@
 Last session: 2026-12-20. It finished the review plan's Phase 4: browser
 path file identity, time limits and dead-code deletions (PRs #38–#40,
 detail in [`docs/handoff-2026-12-20-2129.md`](docs/handoff-2026-12-20-2129.md)),
-then removed `packages/di/` in its own PR (smoke:
-[`docs/validation/2026-12-20-remove-di-smoke.md`](docs/validation/2026-12-20-remove-di-smoke.md)).
+then removed `packages/di/` (PR #43) and did Phase 5: measured the
+browser path and made its folder poll 0.5 s
+([`docs/baselines/2026-12-20-browser-path-phase5.md`](docs/baselines/2026-12-20-browser-path-phase5.md)).
 
 ## Next session: start here
 
@@ -12,8 +13,8 @@ Read first, in order:
 1. [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md):
    the STATUS line, Ground rules (deletions need the user's OK at a ⏸;
    list each candidate's helpers too), Review gates.
-2. The plan's "Phase 5: efficiency, measured waste only" section and the
-   appendix baseline it measures against.
+2. The plan's "Phase 6: docs and wrap-up" section and its "Done when"
+   list.
 3. [`docs/validation/smoke-test-recipe.md`](docs/validation/smoke-test-recipe.md),
    before any live run.
 
@@ -38,8 +39,8 @@ Rules to keep in mind:
   no `#`.
 
 Next actions:
-1. **Phase 5** of the review plan (measured waste only; ⏸ before any
-   change).
+1. **Phase 6** of the review plan (doc-drift over the review's changes,
+   "Done when" list, outcome to `docs/decisions.md`, delete the plan).
 2. Small fixes for Phase 6: one try/except wraps the whole partial scan in
    `_check_for_in_progress_downloads`; the readiness warning prints a float.
 3. **Standing follow-up the user asked for:** when a Fastly CAPTCHA next
@@ -52,9 +53,9 @@ Next actions:
 
 ## Repo state
 
-- `main` after the `packages/di/` removal PR; the primary checkout may lag
+- `main` after the Phase 5 folder-poll PR; the primary checkout may lag
   (don't run git there).
-- Last verification (DI removal): **PASS** unit tests 637 passed / 11
+- Last verification (Phase 5): **PASS** unit tests 639 passed / 11
   deselected; **PASS** ruff (no new findings); **PASS** review (no
   Critical/Important); **PASS** smoke, *Fortunate Son* browser-only 7/7,
   audio 7/7.
@@ -67,7 +68,9 @@ Next actions:
   run also calibrates `tools/audio_check.py`'s `LOW` floor.
 - The missed-dialog cause (known-issues, "First browser download click can
   get no dialog"): page ready, click doesn't register; a fix needs a
-  missed-vs-good click comparison first.
+  missed-vs-good click comparison first (network requests after the
+  click). It is the browser path's largest avoidable cost (~90 s per miss,
+  ~1 in 10 tries; Phase 5 baseline).
 - The rename-revert cause waits on the user downloading new songs while
   running the `fs_usage` capture.
 - Fix 5 (F7) waits on its experiment

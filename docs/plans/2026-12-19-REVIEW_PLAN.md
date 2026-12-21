@@ -27,7 +27,11 @@
 > browser-only, 7/7, audio PASS). `packages/di/` removed in its own PR
 > (section D of `docs/investigations/2026-12-20-phase4-step3-deletion-candidates.md`;
 > smoke: *Fortunate Son* browser-only, 7/7, audio PASS). **Phase 4 done.**
-> **Next:** Phase 5.
+> **Phase 5 done** (2026-12-20): measured in
+> `docs/baselines/2026-12-20-browser-path-phase5.md`; one change approved
+> and merged, the browser folder poll at 0.5 s (smoke: *Fortunate Son*
+> browser-only, 7/7, audio PASS; `docs/decisions.md`, "Phase 5: browser
+> folder poll"). **Next:** Phase 6.
 > Fix 5 (F7) still waits on the hypotheses doc's live experiment.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any

@@ -341,3 +341,20 @@ test fixtures). Section E stays as it is.
 `packages/di/` (section D) is removed in a **separate PR** after this one,
 with its own browser smoke run, so a wiring change can't hide in a large
 deletion diff.
+
+## 2026-12-20: Phase 5: browser folder poll
+
+Context: Phase 5 of `docs/plans/2026-12-19-REVIEW_PLAN.md`; measurement in
+`docs/baselines/2026-12-20-browser-path-phase5.md`.
+
+The user approved (2026-12-20) one change: the browser monitor polls the
+song folder every 0.5 s (`DOWNLOAD_CHECK_INTERVAL`), dropping the 2 s
+interval it used while a partial existed. Why: each poll is one local
+folder listing, and the old interval left ~1 s of detection lag per track.
+Measured: ready → file found, median 2.1 s → 1.6 s. Rollback: revert, or
+raise the constant.
+
+Not changed, with reasons in the baseline file: the 90 s missed-dialog
+wait (stays until a missed click is shown to start no render; item 4 of
+"browser path time limits" still holds), the direct-API render poll, and
+the small fixed sleeps.
