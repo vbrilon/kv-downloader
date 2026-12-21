@@ -132,9 +132,14 @@ downloads/
 │   ├── Lead Electric Guitar.mp3
 │   ├── Electronic Drum Kit.mp3
 │   └── Lead Vocal.mp3
-├── Taylor Swift - Shake It Off/
-│   └── Synth Keys 1(+2).mp3  # Shows key adjustment
+├── Taylor Swift - Shake It Off (+2)/  # a non-zero key gets its own folder
+│   └── Synth Keys 1.mp3
 ```
+
+A song with a `key` other than 0 downloads into `<name> (+N)/`, so it never
+skips or overwrites the tracks you have at another key. Keyed songs use
+browser downloads (slower) until a direct-API download at a changed key has
+been verified.
 
 ## ⚙️ Configuration
 

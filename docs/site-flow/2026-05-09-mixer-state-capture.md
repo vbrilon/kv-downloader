@@ -87,7 +87,7 @@ Concrete examples seen in the wild:
 | Param | UI control | Static value | Live value |
 |---|---|---|---|
 | `precount` | "Intro count" checkbox | the page's default (often `"0"`) | `"1"` after `ensure_intro_count_enabled` clicks the checkbox |
-| `pitch` | key adjustment widget | always `"0"` initially | reflects user's current key choice |
+| `pitch` | key adjustment widget | `"0"` in the script | reflects user's current key choice; the site can remember it across page loads (below) |
 | `pannings` | per-track pan slider | initial pan distribution | post-user-adjustment if anyone moves a slider |
 
 The orchestrator calls `ensure_intro_count_enabled` before
@@ -98,6 +98,38 @@ silently downloaded tracks without a precount click — the
 2026-05-09 "no intro click on tracks" bug. Fix:
 `session_capture._read_live_precount` reads
 `window.mixer.parameters.precount` and overrides the static value.
+
+Since fix 4 (2026-12-20) the orchestrator no longer relies on that
+read: a page reload after the click (e.g. `capture_session` navigating
+when the URL string differs, finding F19) resets the live value too.
+`_download_all_tracks_direct_api` always sends `precount=1`, the way it
+sends `pitch`, and logs a warning when the captured value differed. The
+browser path reads `parameters.precount` and `mixer.pitch` live before
+every download (`TrackManager.read_mixer_state`; `docs/decisions.md`,
+"2026-12-20: mixer state after reload").
+
+### Live check, fix 4 (2026-12-20)
+
+Smoke run, *Fortunate Son* at key +2, browser path, scratch folder:
+
+- `window.mixer.pitch` is the key in semitones: it read `2` right after
+  `adjust_key` clicked up twice from `0`.
+- **The key survived a page reload**: after `driver.refresh()` it still
+  read `2`, and that track rendered at +2. So a reload does not reset the
+  key; the site remembers it (where — cookie, local storage or account —
+  is not known). A song can therefore open at the key of an earlier
+  download, which is why key 0 is set explicitly. Whether a reload resets
+  the intro count was not observed (it was on throughout).
+- The server's filename carries the key: `…(Bass_Custom_Backing_Track+2).mp3`
+  for every render at +2. `direct_downloader.extract_track_label` anchors on
+  `_Custom_Backing_Track)`, so it would not find a label in such a name;
+  one more reason keyed songs stay on the browser path.
+- Run B, the same song at key 0 right after: the page opened at the
+  remembered `+2`, and `adjust_key` clicked down twice to `0`. All 7 tracks
+  then matched the key-0 reference audio 1.000 (`tools/audio_check.py
+  match`). Direct-API capture, run ~1.5 s after the key change, failed
+  with unparseable track URLs (`docs/known-issues.md` § "Mixer state
+  limits (fix 4)").
 
 **Rule of thumb:** if a value can be changed without reloading the
 page, read it live. Add a `_read_live_<param>` helper that prefers the

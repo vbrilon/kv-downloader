@@ -1,22 +1,19 @@
 # HANDOFF
 
-Last session: 2026-12-20 → archive [`docs/handoff-2026-12-20-0218.md`](docs/handoff-2026-12-20-0218.md)
-(fix 2 built). Since then, in the same session, the user accepted fix 2's
-executor calls and delegated the rest of the plan: **fix 2 merged (PR #34)
-and fix 3 (file safety) merged (PR #36)**, each with both gates and a smoke
-run. Why: `docs/decisions.md`, the two 2026-12-20 fix entries.
+Last session: 2026-12-20 (no dated archive: state only). It built and
+merged **fix 4 (mixer state after reload: F9, F19, keyed-song folders) in
+PR #37**, with both gates and two smoke runs. Why: `docs/decisions.md`,
+"2026-12-20: mixer state after reload (Phase 3 fix 4)". Fixes 1–3 are in
+the review plan's STATUS line.
 
 ## Next session: start here
 
 Read first, in order:
 1. [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md):
-   the STATUS line, Ground rules, Review gates and Phase 3.
+   the STATUS line, Ground rules, Review gates, then Phase 4.
 2. [`docs/investigations/2026-12-19-codebase-review-findings.md`](docs/investigations/2026-12-19-codebase-review-findings.md)
-   § "Proposed fix order" item 4 (F9, F19) and item 7's key-change note.
-3. How a fix is run: dated handoff `docs/handoff-2026-12-20-0119.md`
-   § "How fix 1 was run" (design → comprehension check → three gate 1
-   reviewers + one re-review → TDD → gate 2 → smoke → merge).
-4. [`docs/validation/smoke-test-recipe.md`](docs/validation/smoke-test-recipe.md),
+   § "Proposed fix order" items 5–6 and § "Feed for Phase 4".
+3. [`docs/validation/smoke-test-recipe.md`](docs/validation/smoke-test-recipe.md),
    before any live run.
 
 Rules to keep in mind:
@@ -32,17 +29,22 @@ Rules to keep in mind:
   `--clear` (CLAUDE.md § Core facts).
 - Live runs follow the smoke recipe only. The user's standing OK
   (2026-12-20): any song in `songs.yaml`, scratch-folder mode.
+- The site remembers a song's key across page loads
+  (`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Live check, fix 4").
+  The code now sets key 0 explicitly; don't remove that.
 - Don't propose disguising requests to get past Fastly's bot check.
 - `sudo` can't go through the `!` prefix. Command lines for the user carry
   no `#`.
 
 Next actions:
-1. **Fix 4 (mixer state after reload: F9, F19, plus "a changed key is a
-   separate download")**, the same process as fixes 1–3. It only matters
-   with a `key` set or precount off; current `songs.yaml` sets no key, so
-   the smoke run needs a scratch one-song YAML with a `key`. Ask the user
-   before that run: no finished reference exists at another key, so the
-   audio check has nothing to compare against.
+1. **Phase 3 has no runnable fix left.** Fix 5 (F7) waits on the live
+   experiment in
+   [`docs/investigations/2026-12-19-basket-503-hypotheses.md`](docs/investigations/2026-12-19-basket-503-hypotheses.md)
+   ("Experiment"); fix 6 waits on Phase 4. Ask the user which comes first:
+   - **Phase 4**: lay out the legacy-path options (plan § Phase 4) for the
+     user to pick (⏸). Its answer also decides fix 6.
+   - **The F7 experiment**: a scratch-folder smoke with a diagnostic mode.
+     It needs a run where Fastly doesn't challenge the direct path.
 2. Ask the user whether they have new songs to download; if yes, run the
    rename-revert confirm-cause procedure first
    (`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
@@ -50,18 +52,19 @@ Next actions:
 
 ## Repo state
 
-- `main` includes PR #36 (fix 3). The primary checkout may lag `main`: the
-  merging session couldn't fast-forward it from its worktree. Run
-  `git -C ~/Code/kv-downloader pull --ff-only` if it is clean and on `main`.
-- Last verification (fix 3 branch):
-  - **PASS:** unit tests, 574 passed / 11 deselected.
-  - **PASS:** ruff on touched files.
-  - **PASS:** gates 1 and 2.
-  - **PASS:** smoke (*Tush*, 10/10, audio match 10/10, planted `.crdownload`
-    set aside live). All tracks went via the browser; Fastly challenged
-    direct-API.
-- Direct-API has **not been exercised live** since fix 2: Fastly
-  challenged it right after capture in both smoke runs (2026-12-20).
+- `main` includes PR #37 (fix 4).
+- Last verification (fix 4 branch):
+  - **PASS:** unit tests, 608 passed / 11 deselected.
+  - **PASS:** ruff on touched files (no new findings).
+  - **PASS:** gates 1 and 2, each with one re-review.
+  - **PASS:** smoke A, *Fortunate Son* at +2 with a forced page refresh:
+    folder `Fortunate Son (+2)`, 7/7, every server filename ends in `+2`.
+  - **PASS:** smoke B, same song at key 0: the page opened at the
+    remembered +2, was clicked down to 0, 7/7, audio match 7/7 against the
+    library copy.
+  - **NOT TESTED:** direct-API live. In B, capture failed after the key
+    change (`docs/known-issues.md` § "Mixer state limits (fix 4)", last
+    item), and A was keyed, which always uses the browser.
 
 ## Blocked / waiting
 
@@ -70,7 +73,5 @@ Next actions:
   floor.
 - The rename-revert cause (and its prevention fix) waits on the user
   downloading new songs while running the `fs_usage` capture.
-- Fix 5 (F7) waits on an experiment.
-- Fix 6 (legacy path) waits on the Phase 4 keep-or-delete decision. Its
-  known-issues notes grew in fix 3 (`docs/known-issues.md` § "Legacy
-  Selenium fallback timeouts unbounded").
+- Fix 5 (F7) waits on its experiment; fix 6 (legacy path) waits on the
+  Phase 4 decision.

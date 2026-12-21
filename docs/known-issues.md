@@ -52,9 +52,10 @@ staging too.
 (`docs/decisions.md`, "honest end-of-run reporting").
 
 - A usable `.mp3` left by an earlier run counts as present whatever its
-  content (`docs/architecture.md` § "End of run"): a changed `key` is fix
-  4's (decision "Phase 3 review outcome" #2), and two songs with the same
-  `name` share a folder, so the second is skipped as already downloaded.
+  content (`docs/architecture.md` § "End of run"). A changed `key` downloads
+  into its own `<name> (+N)` folder (fix 4), but two songs with the same
+  `name` and key share a folder, so the second is skipped as already
+  downloaded.
 - Never expected, so never listed: a track that `discover_tracks` drops on
   an element error (`track_manager.py:151-153`), and a `songs.yaml` entry
   the config manager rejects (`config_manager.py:96-97`).
@@ -98,6 +99,44 @@ the track instead.
 - With the network down mid-song, polls failing to the deadline (or a failed
   baseline snapshot) send the rest of the song to the browser, the slowest
   route, rather than failing fast into the cascade abort.
+
+## Mixer state limits (fix 4)
+
+**Severity:** Low.
+
+**Source:** gate 1 review of Phase 3 fix 4, 2026-12-20
+(`docs/decisions.md`, "2026-12-20: mixer state after reload").
+
+**Fix sketch:** compare URLs normalised (scheme, host, path) instead of as
+strings in the navigate-if-needed helpers; probe one song without a click
+track if one turns up.
+
+- A song URL that never equals `driver.current_url` (a redirect or URL
+  normalisation; never seen) makes every helper reload the page. The key
+  survives a reload (`docs/site-flow/2026-05-09-mixer-state-capture.md`
+  § "Live check, fix 4"); if the intro count doesn't, a page whose intro
+  count defaults to off fails each browser track loudly. The `❌ key or intro count still wrong` line logs
+  both URLs.
+- A page without the intro-count checkbox: the browser check skips the
+  intro count, and the direct path still sends `precount=1`; what the
+  server renders for such a song is unknown (none seen).
+- The retry tiers record their own reason ("browser retry failed"); the
+  `🎛️ mixer state` log lines name the cause.
+- The same song URL at two keys in one run is unsupported: per-run state
+  (`_downloaded`, failure reasons, Tier 1 retries) is keyed by URL and the
+  stats by song name, so the two entries mix. Run them separately.
+- Songs with a `key` other than 0 download only through the browser
+  (slower per track) until a direct-API render at a changed key is
+  verified: run one keyed song with the key gate lifted in a scratch
+  folder and check the pitch by ear.
+- When the site remembered a different key for a key-0 song, setup clicks
+  the key back to 0, and direct-API capture ~1.5 s later fails with
+  `mixer.tracks contained N entries with unparseable src_id` (smoke run B,
+  2026-12-20, *Fortunate Son* remembered at +2). That song then uses the
+  browser: safe, slower. Likely cause, not confirmed: the page is still
+  reloading the re-pitched audio, and the track URLs don't match
+  `/<N>.mp3` yet. Next step: log the first bad URL, path only (no query
+  string), and wait for the URLs to settle after a key change.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 

@@ -34,6 +34,9 @@ from packages.utils.track_files import is_usable_track, set_aside
 CHROME_GONE = (InvalidSessionIdException, NoSuchWindowException)
 # Errors that end the batch instead of just the current song.
 RUN_STOPPERS = (*CHROME_GONE, BotChallengeError)
+# Why a browser download was not attempted: the page's key or intro count
+# was wrong and setting them again didn't take (finding F9).
+MIXER_STATE_REASON = "key or intro count not set on the page"
 
 
 def _interrupt_handler(signum, frame):
@@ -357,11 +360,71 @@ class KaraokeVersionAutomator:
         if not intro_success:
             logging.warning("⚠️ Could not enable intro count - continuing anyway")
         
-        if song_key != 0:
-            key_success = self.track_manager.adjust_key(song['url'], song_key)
-            if not key_success:
-                logging.warning(f"⚠️ Could not adjust key to {song_key:+d} - continuing with default key")
+        # Key 0 too: the site keeps a song's key across page loads, so a page
+        # can open at the key of an earlier download (smoke 2026-12-20).
+        key_success = self.track_manager.adjust_key(song['url'], song_key)
+        if not key_success:
+            logging.warning(f"⚠️ Could not adjust key to {song_key:+d} - continuing with default key")
     
+    def _ensure_mixer_state(self, song):
+        """Before a browser download: are the song's key and intro count set
+        on the page? A reload (Fastly challenge, browser swap, a retry of an
+        earlier song) or the site remembering an earlier key can leave them
+        wrong (finding F9; docs/site-flow/2026-05-09-mixer-state-capture.md,
+        "Live check, fix 4"). On a mismatch, reload the page, set them again
+        (adjust_key reads the current key and clicks the difference) and
+        read again. False means don't download: the render would be wrong.
+        """
+        key = song.get('key', 0)
+
+        def read():
+            state = self.track_manager.read_mixer_state(song['url'])
+            logging.info(
+                f"🎛️ mixer state for '{song['name']}': intro count={state.precount}, "
+                f"key={state.pitch}, box={state.has_precount_box}"
+            )
+            precount_ok = state.precount == "1" or not state.has_precount_box
+            if not state.has_precount_box and state.precount != "1":
+                logging.warning(
+                    f"⚠️ '{song['name']}': no intro-count checkbox on the page and "
+                    f"intro count={state.precount}; downloading without a count-in"
+                )
+            # Key 0 must read as 0 too: the site remembers a song's key.
+            key_ok = state.pitch == key
+            return state, precount_ok and key_ok
+
+        state, ok = read()
+        if ok:
+            return True
+        logging.warning(
+            f"🎛️ mixer state wrong (intro count={state.precount}, key={state.pitch}; "
+            f"want 1, {key:+d}) — reloading and setting it again"
+        )
+        try:
+            self.track_manager.verify_song_access(song['url'])
+            self._setup_mixer_controls(song, key)
+        except RUN_STOPPERS:
+            raise
+        except Exception as e:
+            # Fail this track only; the song's other tracks still get a try.
+            logging.error(f"❌ reloading '{song['name']}' to set key and intro count failed: {e}")
+            return False
+        _, ok = read()
+        if not ok:
+            logging.error(
+                f"❌ key or intro count still wrong for '{song['name']}' "
+                f"(page URL {self.track_manager.driver.current_url}, song URL {song['url']})"
+            )
+        return ok
+
+    def _song_folder_name(self, song):
+        """The song's folder: its name, plus ` (+N)` for a non-zero key, so a
+        song at another key is a separate download (docs/decisions.md,
+        "2026-12-20: mixer state after reload")."""
+        base = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        key = song.get('key', 0)
+        return base if key == 0 else f"{base} ({key:+d})"
+
     def _prepare_song_folder(self, song):
         """Set aside the song folder's .crdownload files before downloading.
 
@@ -371,7 +434,7 @@ class KaraokeVersionAutomator:
         to its temp name, so it is renamed to `.leftover` (never deleted):
         left in place it would fool the browser path's download detection.
         """
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         self.file_manager.cleanup_partial_downloads(song_folder_name)
     
     def _download_all_tracks(self, song, tracks, song_key):
@@ -380,9 +443,15 @@ class KaraokeVersionAutomator:
         if len(tracks_to_process) < len(tracks):
             logging.info(f"📊 Limiting to {self.max_tracks_per_song} tracks (of {len(tracks)} available) per --max-tracks")
 
-        if self.direct_api:
+        key = song.get('key', 0)
+        if self.direct_api and key == 0:
             self._download_all_tracks_direct_api(song, tracks_to_process, song_key)
             return
+        if self.direct_api:
+            # No live direct-API render at a changed key has been verified
+            # (docs/decisions.md, "mixer state after reload"); the browser path
+            # checks the key on the page before every download.
+            logging.info(f"🎵 key {key:+d}: browser downloads (direct-API not verified at a changed key)")
 
         for track in tracks_to_process:
             self._download_single_track(song, track, song_key)
@@ -416,10 +485,17 @@ class KaraokeVersionAutomator:
                 time.sleep(BETWEEN_TRACKS_PAUSE)
             return
 
-        # User-supplied key adjustment overrides the captured static default.
-        # The static script always has setPitch("0"); ensure_intro_count_enabled
-        # already ran (precount=1).
+        # The render follows these params, not the page: send the song's key
+        # and the intro count ourselves. A reload after the intro count was set
+        # (capture_session navigates when the URL string differs) leaves the
+        # page default, often "0" (finding F19).
         ctx.template_params['pitch'] = str(song_key)
+        if ctx.template_params.get('precount') != "1":
+            logging.warning(
+                f"⚠️ page intro count was {ctx.template_params.get('precount')!r}; "
+                f"sending precount=1"
+            )
+        ctx.template_params['precount'] = "1"
         logging.info(
             f"🎯 direct-API capture: prodid={ctx.template_params['prodid']}, "
             f"s={ctx.template_params['s']}, pitch={ctx.template_params['pitch']}, "
@@ -440,7 +516,7 @@ class KaraokeVersionAutomator:
             session, ctx.template_params, ctx.mixer_tracks, song['url']
         )
 
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         song_path = self.file_manager.setup_song_folder(song_folder_name)
 
         # Per-track wait budget: target ~30s/track total. The polling
@@ -676,6 +752,14 @@ class KaraokeVersionAutomator:
 
         self.stats.record_track_start(song['name'], track_name, track['index'])
 
+        if not self._ensure_mixer_state(song):
+            if self.progress:
+                self.progress.update_track_status(track['index'], 'failed')
+            self.stats.record_track_completion(song['name'], track_name, success=False,
+                                             error_message=MIXER_STATE_REASON)
+            self._record_failed_download(song, track, MIXER_STATE_REASON)
+            return False
+
         # Smart solo management - only clear conflicting tracks
         logging.debug(f"Ensuring clean solo state for {track_name} (track {track['index']})")
         self.ensure_only_track_active(track['index'], song['url'])
@@ -685,7 +769,8 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    song_folder=song.get('name'),
+                    song_folder=self._song_folder_name(song),
+                    song_name=song['name'],
                     key_adjustment=song_key,
                     track_index=track['index']
                 )
@@ -715,7 +800,7 @@ class KaraokeVersionAutomator:
         # Read fresh from the config module each call (like file_manager._download_folder)
         # so tests that monkeypatch packages.configuration.config.DOWNLOAD_FOLDER work.
         from packages.configuration import config as _config
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         return Path(_config.DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3"
 
     def _track_file_already_exists(self, song, track_name):
@@ -745,7 +830,7 @@ class KaraokeVersionAutomator:
         # so tests that monkeypatch packages.configuration.config.DOWNLOAD_FOLDER work.
         from packages.configuration import config as _config
         DOWNLOAD_FOLDER = _config.DOWNLOAD_FOLDER
-        song_folder_name = song.get('name') or self.download_manager.extract_song_folder_name(song['url'])
+        song_folder_name = self._song_folder_name(song)
         existing = Path(DOWNLOAD_FOLDER) / song_folder_name / f"{track_name}.mp3"
         size = existing.stat().st_size if existing.exists() else 0
         size_mb = size / (1024 * 1024)
@@ -869,6 +954,11 @@ class KaraokeVersionAutomator:
         if self.progress:
             self.progress.update_track_status(track['index'], 'isolating')
 
+        if not self._ensure_mixer_state(song):
+            if self.progress:
+                self.progress.update_track_status(track['index'], 'failed')
+            return False
+
         # Smart solo management
         self.ensure_only_track_active(track['index'], song['url'])
 
@@ -877,7 +967,8 @@ class KaraokeVersionAutomator:
                 success = self.download_manager.download_current_mix(
                     song['url'],
                     track_name,
-                    song_folder=song.get('name'),
+                    song_folder=self._song_folder_name(song),
+                    song_name=song['name'],
                     key_adjustment=song_key,
                     track_index=track['index']
                 )

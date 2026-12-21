@@ -10,6 +10,7 @@ from unittest.mock import Mock, call, patch
 import pytest
 
 from packages.configuration.config import BETWEEN_TRACKS_PAUSE
+from packages.track_management.track_manager import MixerState
 
 
 @pytest.fixture(autouse=True)
@@ -45,6 +46,7 @@ class TestKaraokeVersionAutomatorWorkflow:
             self.automator.stats = Mock()
             self.automator.file_manager = Mock()
             self.automator.track_manager = Mock()
+            self.automator.track_manager.read_mixer_state.return_value = MixerState("1", 0, True)
             self.automator.download_manager = Mock()
     
     def test_setup_automation_session_success(self):
@@ -173,8 +175,9 @@ class TestKaraokeVersionAutomatorWorkflow:
         # Only stats should be called, not progress
         self.automator.stats.start_song.assert_called_once_with('Test Song', 'http://example.com', 1)
     
-    def test_setup_mixer_controls_no_key_adjustment(self):
-        """Test setting up mixer controls with no key adjustment"""
+    def test_setup_mixer_controls_key_zero_still_sets_key(self):
+        """Key 0 is set too: the site keeps a song's key across page loads
+        (smoke 2026-12-20), so a page can open at another key."""
         # Arrange
         song = {'url': 'http://example.com'}
         self.automator.track_manager.ensure_intro_count_enabled.return_value = True
@@ -186,7 +189,7 @@ class TestKaraokeVersionAutomatorWorkflow:
         # Assert
         mock_log_info.assert_called_once_with("🎛️ Setting up mixer controls...")
         self.automator.track_manager.ensure_intro_count_enabled.assert_called_once_with('http://example.com')
-        self.automator.track_manager.adjust_key.assert_not_called()
+        self.automator.track_manager.adjust_key.assert_called_once_with('http://example.com', 0)
     
     def test_setup_mixer_controls_with_key_adjustment(self):
         """Test setting up mixer controls with key adjustment"""
@@ -318,7 +321,8 @@ class TestKaraokeVersionAutomatorWorkflow:
         self.automator.download_manager.download_current_mix.assert_called_once_with(
             'http://example.com',
             'Lead_Guitar',
-            song_folder='Test Song',  # Uses song.get('name') which returns 'Test Song'
+            song_folder='Test Song',
+            song_name='Test Song',
             key_adjustment=2,
             track_index=4
         )

@@ -53,7 +53,7 @@ class DownloadManager:
         self.chrome_manager = chrome_manager
         self.stats_reporter = stats_reporter
     
-    def _setup_download_context(self, song_url, track_name, song_folder, track_index):
+    def _setup_download_context(self, song_url, track_name, song_folder, track_index, song_name=None):
         """Setup download context and update progress tracking
         
         Args:
@@ -71,8 +71,9 @@ class DownloadManager:
         
         logging.info(f"Downloading current mix: {track_name} to folder: {song_folder}")
         
-        # Extract song name from folder for stats
-        song_name = song_folder
+        # Stats know the song by its name; the folder can differ (a key
+        # suffix, fix 4). Callers that pass no name use the folder.
+        song_name = song_name or song_folder
         
         # Update progress tracker
         # Use provided track_index if available, otherwise try to find by name.
@@ -215,7 +216,7 @@ class DownloadManager:
         # the bug that made the previous code fall back to page_source polling.
         return True
 
-    def download_current_mix(self, song_url, track_name="current_mix", song_folder=None, key_adjustment=0, track_index=None):
+    def download_current_mix(self, song_url, track_name="current_mix", song_folder=None, key_adjustment=0, track_index=None, song_name=None):
         """Download the current track mix (after soloing)
 
         Args:
@@ -224,10 +225,11 @@ class DownloadManager:
             song_folder (str): Optional specific folder name for the song
             key_adjustment (int): Key adjustment applied to the track (-12 to +12)
             track_index (int): Optional track index for progress tracking
+            song_name (str): Song name for stats (defaults to the folder name)
         """
         # Setup download context and progress tracking
         song_folder, song_name, track_index = self._setup_download_context(
-            song_url, track_name, song_folder, track_index)
+            song_url, track_name, song_folder, track_index, song_name=song_name)
         
         # Setup file management and download paths
         song_path = self._setup_file_management(song_folder)
@@ -373,7 +375,8 @@ class DownloadManager:
             # because the CDN connection died) would silently return True here,
             # bypassing the retry tier in karaoke_automator.
             result = {"success": False}
-            monitor_thread = self.start_completion_monitoring(song_path, track_name, track_index, result)
+            monitor_thread = self.start_completion_monitoring(
+                song_path, track_name, track_index, result, song_name=song_name)
 
             logging.info(f"⏳ Waiting for {track_name} completion monitoring to finish...")
             monitor_thread.join()
@@ -434,7 +437,7 @@ class DownloadManager:
         
         return folder_name
     
-    def start_completion_monitoring(self, song_path, track_name, track_index, result=None):
+    def start_completion_monitoring(self, song_path, track_name, track_index, result=None, song_name=None):
         """Start background monitoring for download completion and file cleanup.
 
         result: optional dict updated with {'success': bool} reflecting the
@@ -445,26 +448,26 @@ class DownloadManager:
             result = {"success": False}
         monitor_thread = threading.Thread(
             target=self._completion_monitor_worker,
-            args=(song_path, track_name, track_index, result),
+            args=(song_path, track_name, track_index, result, song_name),
             daemon=False
         )
         monitor_thread.start()
         logging.info(f"🎆 Started background completion monitoring for {track_name}")
         return monitor_thread
 
-    def _completion_monitor_worker(self, song_path, track_name, track_index, result):
+    def _completion_monitor_worker(self, song_path, track_name, track_index, result, song_name=None):
         """Worker function for completion monitoring. Sets result['success']."""
         try:
-            context = self._initialize_monitoring_context(song_path, track_name)
+            context = self._initialize_monitoring_context(song_path, track_name, song_name=song_name)
             self._monitor_download_progress(context, track_index, result)
         except Exception as e:
-            self._handle_monitoring_error(e, song_path.name, track_name, track_index)
+            self._handle_monitoring_error(e, song_name or song_path.name, track_name, track_index)
             # result['success'] stays False (default)
     
-    def _initialize_monitoring_context(self, song_path, track_name):
+    def _initialize_monitoring_context(self, song_path, track_name, song_name=None):
         """Initialize monitoring context and parameters"""
         context = {
-            'song_name': song_path.name,
+            'song_name': song_name or song_path.name,
             'song_path': song_path,
             'track_name': track_name,
             'max_wait': DOWNLOAD_MAX_WAIT,  # 5 minutes

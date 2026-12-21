@@ -12,8 +12,12 @@
 > PR #32. Fix 2 (direct-API safety, plus fix 1's deferred minors) merged
 > in PR #34 (smoke: *Plush* 10/10 via the browser; direct-API NOT TESTED
 > live, Fastly challenged it). Fix 3 (file safety) merged in PR #36 (smoke:
-> *Tush* 10/10 via the browser). **Next:** fix 4 in the findings doc's
-> order.
+> *Tush* 10/10 via the browser). Fix 4 (mixer state after reload, F9,
+> F19, keyed-song folders) merged in PR #37 (smoke: *Fortunate Son* at +2
+> and back at 0, 7/7 each, via the browser). **Next:** fix 5 (F7) waits on
+> the hypotheses doc's live experiment; fix 6 (legacy path) waits on the
+> Phase 4 keep-or-delete decision. So Phase 3 has no runnable fix left:
+> Phase 4 is next unless the F7 experiment runs first.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.

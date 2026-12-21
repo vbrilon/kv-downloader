@@ -182,3 +182,35 @@ follows the findings' own proposal or a gate 1 review finding.
    (`docs/known-issues.md`, "Direct-API safety limits (fix 2)"); a
    download that lands in the library root when Chrome's download path
    can't be set is not watched at exit (legacy path, fix 6).
+
+## 2026-12-20: mixer state after reload (Phase 3 fix 4)
+
+Context: findings F9, F19 and F12's key part in
+[`docs/investigations/2026-12-19-codebase-review-findings.md`](investigations/2026-12-19-codebase-review-findings.md).
+Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
+
+1. **Before every browser download the page's key and intro count are read
+   live; on a mismatch the page is reloaded and both set again; if they
+   are still wrong the track fails** (user's choice, 2026-12-20). Why: the
+   page's state can differ from the song's (a reload, or the site
+   remembering an earlier key: `docs/site-flow/2026-05-09-mixer-state-capture.md`
+   § "Live check, fix 4"), and before this the browser path saved such
+   tracks at the wrong key or without the count-in as success (F9). Key 0
+   is set like any other key, not assumed. A page without the
+   intro-count checkbox skips the intro-count part.
+2. **The direct path sends `precount=1` itself, and songs with a key ≠ 0
+   download only through the browser** until a direct-API render at a
+   changed key is verified live. Why: the render follows basket.php's
+   params, and a reload can leave the page's intro count off (F19); no
+   live evidence shows that basket.php renders `pitch` ≠ 0, and the
+   server's name for a keyed render (`…Custom_Backing_Track+2).mp3`, seen on
+   the browser path) defeats the direct path's track-label check
+   (`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Live check,
+   fix 4"), while the browser path checks the key on the page. Costs keyed songs the direct path's speed; no song sets a key
+   today.
+3. **A song at a non-zero key downloads into `<name> (+N)/`** (e.g.
+   `Tush (+2)`; user's choice, 2026-12-20); key 0 keeps `<name>/`. Stats and
+   the summary keep the song's name. This settles the naming left open by
+   "2026-12-19: Phase 3 review outcome" item 2. Why a folder rather than a
+   filename suffix: track names stay the same, so the re-run skip and the
+   end-of-run check work unchanged.

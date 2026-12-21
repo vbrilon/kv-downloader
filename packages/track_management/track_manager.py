@@ -1,7 +1,9 @@
 """Track management for karaoke automation - discovery, isolation, and mixer controls"""
 
 import logging
+import math
 import time
+from collections import namedtuple
 
 from selenium.common.exceptions import (
     ElementClickInterceptedException,
@@ -34,6 +36,35 @@ from ..utils.bot_challenge import (
     BotChallengeError,
     is_challenge_page,
 )
+
+# The mixer state a browser download renders with. precount: "1"/"0" or None
+# (unreadable); pitch: key in semitones or None; has_precount_box: whether the
+# page has the intro-count checkbox at all.
+MixerState = namedtuple("MixerState", "precount pitch has_precount_box")
+
+UNKNOWN_MIXER_STATE = MixerState(None, None, True)
+
+# null until the mixer has built its tracks (the #precount checkbox arrives
+# with the track captions), as session_capture._read_mixer_tracks waits for.
+MIXER_STATE_JS = """
+var m = window.mixer;
+if (!(m && m.parameters && m.tracks && m.tracks.length > 0)) { return null; }
+return {
+  precount: m.parameters.precount !== undefined ? String(m.parameters.precount) : null,
+  pitch: (typeof m.pitch === 'number') ? m.pitch : null,
+  box: document.getElementById('precount') !== null
+};
+"""
+
+
+def _whole_number(value):
+    """`value` as an int if it is a finite whole number (Selenium may hand
+    back 2.0), else None."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value != int(value):
+        return None
+    return int(value)
 
 
 def _build_indexed_track_selector(track_element_selector, track_index):
@@ -699,15 +730,36 @@ class TrackManager:
             logging.error(f"❌ Error enabling intro count checkbox: {e}")
             logging.warning("⚠️ Could not enable intro count - continuing anyway")
             return False
-    
-    def adjust_key(self, song_url, target_key):
-        """Adjust the mixer key to the target value"""
+
+    def read_mixer_state(self, song_url):
+        """Read the live intro count and key from the song page's mixer.
+
+        The page can hold another song's or an earlier run's values
+        (docs/site-flow/2026-05-09-mixer-state-capture.md, "Live check, fix 4"),
+        so the browser path reads them right before each download. Waits up
+        to 10 s for the mixer to be built. Returns UNKNOWN_MIXER_STATE when
+        the state can't be read; re-raises only when Chrome is gone.
+        """
         try:
-            # Skip if target key is 0 (no adjustment needed)
-            if target_key == 0:
-                logging.info("🎵 Key adjustment: 0 (no change needed)")
-                return True
-            
+            self._navigate_to_song_if_needed(song_url)
+            raw = WebDriverWait(self.driver, 10).until(
+                lambda d: d.execute_script(MIXER_STATE_JS)
+            )
+            return MixerState(
+                raw.get("precount"),
+                _whole_number(raw.get("pitch")),
+                bool(raw.get("box")),
+            )
+        except (InvalidSessionIdException, NoSuchWindowException):
+            raise
+        except Exception as e:
+            logging.warning(f"⚠️ Could not read the mixer state: {e}")
+            return UNKNOWN_MIXER_STATE
+
+    def adjust_key(self, song_url, target_key):
+        """Adjust the mixer key to the target value. Key 0 is set too: the
+        site keeps a song's key across page loads (smoke 2026-12-20)."""
+        try:
             # Navigate to song page if needed
             if self.driver.current_url != song_url:
                 self.driver.get(song_url)
