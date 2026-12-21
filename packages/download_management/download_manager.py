@@ -28,12 +28,12 @@ from ..configuration.config import (
 )
 from ..configuration.selectors import DOWNLOAD_BUTTON_SELECTORS
 from ..di.interfaces import IChromeManager, IFileManager, IProgressTracker, IStatsReporter
-from ..utils.track_files import is_usable_track
 from ..utils import (
     ACTIVE_SOLO_CLASS_TOKENS,
     is_solo_button_active,
     js_click_with_scroll,
 )
+from ..utils.track_files import is_usable_track
 from .direct_api.direct_downloader import (
     identify_track_name,
     normalize_label,
