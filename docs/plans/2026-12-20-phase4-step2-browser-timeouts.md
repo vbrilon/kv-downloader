@@ -21,22 +21,38 @@ Background: item 7 of "2026-12-20: browser path file identity (Phase 4
 step 1)"; `docs/known-issues.md`, "Legacy Selenium fallback timeouts
 unbounded" and "First browser download click can get no dialog".
 
+## Terms
+
+- **Ledger, ruling, gate 2:** this plan runs under superpowers:executing-plans
+  (inline). Its ledger is `.superpowers/sdd/<plan>/progress.md`; a
+  "ruling" is a ledger line recording a deviation and why. Gate 2 is the
+  whole-branch code review after Task 5 (review plan, "Review gates").
+- **F33, F14…:** findings in `docs/investigations/2026-12-19-codebase-review-findings.md`.
+  **M1–M3:** step 1's deferred minors, restated in Task 4.
+- **Library copy:** the user's finished folder,
+  `~/Dropbox/New_Song_Tracks/<song>/`, the audio reference.
+- **"now"** is always `self._clock()`; all times are seconds on that clock.
+
 ## Global Constraints
 
-- Values: file start limit **60 s** from the click; late-file wait **30 s**
-  more; a growing partial extends the try up to **300 s** from the click;
-  a partial that hasn't grown for **30 s** ends the try; stop a song after
-  **3** consecutive failed browser tracks.
+- Values (the user's: 60, 30, 300, 3; the executor's, in the decision
+  entry: the 30 s stall): file start limit **60 s** from the click;
+  late-file wait **30 s** more; a growing partial extends the try up to
+  **300 s** from the click; a partial that hasn't grown for **30 s** ends
+  the try; stop a song after **3** consecutive failed browser tracks.
 - Each failed try is recorded in stats exactly once.
 - No deletions of functions, modules, CLI flags or tools (step 3 does those
   with evidence and the user's OK). `FileManager.wait_for_download_to_start`
   stays in the file; only its call from the browser path goes.
-  `DOWNLOAD_MAX_WAIT`, replaced by this step's constants, is removed.
+  `DOWNLOAD_MAX_WAIT`, replaced by this step's constants, is removed in
+  Task 2 (a constant this change replaces, not a feature; its only user
+  is `download_manager.py`).
 - No live run beyond the smoke run in "Smoke run", which needs the user's
   OK naming the song.
 - Tests: `/Users/victorbrilon/Code/kv-downloader/bin/python -m pytest tests/unit/ -q`,
   output redirected to a file. Lint: `bin/ruff check <files>`, no new
-  findings against `main`.
+  findings against `main` (compare with `git show main:<file>` written to
+  the scratchpad and checked the same way).
 - Log lines carry no secrets, cookies or account details.
 
 ## Review Focus
@@ -54,14 +70,14 @@ unbounded" and "First browser download click can get no dialog".
    propagates; a song switched from the direct path to the browser mid-way
    starts its browser count at 0.
 5. A try that ends by the deadline records "No download file" or "Download
-   stalled" once, and never also "Monitoring error".
+   incomplete" once, and never also "Monitoring error".
 
 ---
 
 ### Task 1: The deadline rule and its constants
 
 **Files:**
-- Modify: `packages/configuration/config.py:49` (replace `DOWNLOAD_MAX_WAIT`)
+- Modify: `packages/configuration/config.py:49` (add constants beside `DOWNLOAD_MAX_WAIT`)
 - Modify: `packages/download_management/download_manager.py` (module level, near `classify_download`)
 - Test: `tests/unit/test_browser_time_limits.py` (new)
 
@@ -96,13 +112,12 @@ def test_growth_capped_at_transfer_limit():
 
 - [ ] **Step 3: Implement.** Rule: `base = click_at + START + LATE`; with no
   growth return `base`; else `min(click_at + TRANSFER, max(base, last_growth_at + STALL))`.
-  Import the constants from `..configuration.config` (the module imports
-  config names already; drop `DOWNLOAD_MAX_WAIT` from that import list).
+  Import the constants from `..configuration.config` beside the names it
+  imports already.
 
-- [ ] **Step 4: Run them.** Expected: 4 passed. (The suite fails to import
-  until Task 2 replaces the `DOWNLOAD_MAX_WAIT` use; run only this file.)
+- [ ] **Step 4: Run them, then the suite.** Expected: 4 passed; suite green.
 
-- [ ] **Step 5:** Fold into Task 2's commit (the module doesn't import alone).
+- [ ] **Step 5: Commit** `feat: browser try deadline rule and constants`.
 
 ### Task 2: The monitor runs to the deadline; start detection is its own
 
@@ -133,20 +148,30 @@ def test_growth_capped_at_transfer_limit():
     (`_monitor_download_completion` → `start_completion_monitoring` →
     worker → `_initialize_monitoring_context`); `None` means "now".
   - Context keys: `click_at`, `last_growth_at` (None), `partials`
-    (dict name → size), `late_logged` (bool). `waited`/`max_wait` go.
+    (dict name → size, replaced each check), `late_logged` (bool).
+    `waited`/`max_wait` go. Growth = a partial name not in the previous
+    check's `partials` (its first sighting included) or a larger size for
+    the same name; a vanished or smaller partial is not growth.
   - `_check_for_in_progress_downloads(song_path, initial_files) -> dict[str, int]`:
     `.crdownload` files not in `initial_files`, name → size.
   - `_get_initial_file_snapshot` also includes `.crdownload` names.
   - `_handle_timeout(track_name, track_index, song_name, reason)`.
-    Reasons, exact: `"No download file"` (no new partial was ever seen),
-    `"Download stalled"` (one was).
+    Reasons, exact: `"No download file"` (`last_growth_at` never set),
+    `"Download incomplete"` (it was: stalled 30 s, or the 300 s cap).
+  - `DOWNLOAD_MAX_WAIT` leaves `config.py` and the import.
 
-Test helpers (in the test file): a `FakeClock` with `__call__` and
-`advance(s)`; `dm._clock = clock`; `dm._wait_for_check_interval =
+Test helpers (in the test file): a `FakeClock` with `__call__`,
+`advance(s)` and `at(t, fn)` (run `fn()` once when the clock first reaches
+`t` seconds after its start; `advance` runs due callbacks), which is how
+tests put files in the folder at given times; `dm._clock = clock`; `dm._wait_for_check_interval =
 lambda s: clock.advance(s)`; `dm._wait_for_download_readiness = Mock(return_value=True)`;
-`dm._check_and_handle_inline_popups = Mock()`; files written with step 1's
-`write_mp3`/`raw` helpers (import them from `test_browser_file_identity`
-or copy them). Folder at `tmp_path`.
+`dm._check_and_handle_inline_popups = Mock()`; `dm = make_dm()` and files
+written with `write_mp3(path)` / `raw(label, key="", dup="")` from
+`tests/unit/test_browser_file_identity.py` (import them). Folder at
+`tmp_path`; `initial_files` holds bare file names. Stats assertions read
+`dm.stats_reporter.record_track_completion.call_args_list` and its
+`error_message` keyword; `result` is the dict `{"success": False}`; the
+`1` passed to `_monitor_download_progress` is the track index.
 
 - [ ] **Step 1: Write the failing tests** (each builds a context with
   `_initialize_monitoring_context(tmp_path, "Bass", song_name="Song",
@@ -163,13 +188,15 @@ or copy them). Folder at `tmp_path`.
     `Drum Kit`'s raw file still present.
   - `test_growing_partial_extends_past_90s`: a new `x.mp3.crdownload` whose
     size grows by 1 KB each check until 150 s, then `raw("Bass")` appears
-    and the partial is removed. Assert success.
+    and the partial is removed. Assert success and no `"Late file"` line
+    (the late wait never began: growth was seen before 60 s).
   - `test_stalled_partial_ends_try`: a new partial written at 20 s that
     never grows. Assert failure at ~90 s (base wait) with
-    `"Download stalled"`; then the same with growth until 100 s and no
+    `"Download incomplete"`; then the same with growth until 100 s and no
     growth after: failure at ~130 s.
   - `test_partial_capped_at_300s`: growth every check forever. Assert
-    failure at ~300 s, `"Download stalled"`.
+    failure at ~300 s, `"Download incomplete"`.
+  ("~" = within the check interval: ≤ 2 s after the stated time.)
   - `test_leftover_partial_is_not_growth`: a partial present in
     `initial_files` that grows. Assert failure at ~90 s, `"No download file"`.
   - `test_renamed_partial_counts_as_growth`: `Unconfirmed 1.crdownload` at
@@ -183,30 +210,40 @@ or copy them). Folder at `tmp_path`.
   - `test_monitor_join_is_bounded`: `start_completion_monitoring` returns a
     thread Mock; assert `join` was called with
     `timeout=BROWSER_TRANSFER_LIMIT + 30`, and that a thread still alive
-    afterwards gives `False` with an ERROR log, no second stats record.
+    afterwards gives `False`, an ERROR log, and exactly one stats record,
+    made by the caller, `error_message="Monitoring did not finish"`.
 
 - [ ] **Step 2: Run them.** Expected: failures (unknown `click_at`, old
   timing).
 
 - [ ] **Step 3: Implement.**
-  - Click: return `self._clock()` after `js_click_with_scroll`; the 30 s
-    dialog wait stays (it sits inside the 60 s).
+  - Click: return `self._clock()` right after `js_click_with_scroll`
+    succeeds, before the 30 s dialog wait, which stays (it sits inside the
+    60 s). When the dialog never opens the click still returns its time
+    and the monitor runs as usual.
   - `_monitor_download_completion`: no `wait_for_download_to_start`, no
     "Download not detected" branch; start the monitor with `click_at`;
     `join(timeout=BROWSER_TRANSFER_LIMIT + 30)`; if the thread is alive
-    after it, log ERROR "monitoring for <track> did not finish" and return
-    False (the worker's own deadline makes this unreachable in practice).
+    after it, log ERROR `"❌ Monitoring for {track} did not finish"`, record
+    the failure once (`"Monitoring did not finish"`, progress 'failed') and
+    return False. The worker's own deadline makes this unreachable in
+    practice; if it ever finished later it could record a second time
+    (accepted: a ruling, not engineered around).
   - `_monitor_download_progress`: readiness wait gets
     `max_wait=max(0, click_at + BROWSER_FILE_START_LIMIT - now)`. Loop while
     `self._clock() < browser_try_deadline(click_at, last_growth_at)`: read
     new partials; a new name or a larger size sets `last_growth_at = now`;
     classify finished files exactly as now (accepted → handle and return;
-    unidentified → fail and return; other → keep waiting). Once past
+    unidentified → fail at once with today's `"Unidentified download file"`,
+    no late wait: the render landed; other → keep waiting). Once past
     `click_at + BROWSER_FILE_START_LIMIT` with no growth ever, log once at
     WARNING: `"⏳ No file for {track} 60 s after the click; waiting up to
-    30 s more for a late file before the next click"`. A file accepted after
-    that point logs INFO `"✅ Late file for {track}, {N} s after the click"`.
-    Keep the adaptive 1 s / 2 s check interval.
+    30 s more for a late file before the next click"` and set
+    `late_logged`. A file accepted while `late_logged` is set logs INFO
+    `"✅ Late file for {track}, {N} s after the click"` (N whole seconds).
+    Keep the adaptive 1 s / 2 s check interval as it is. Partials are read
+    only in the loop, after the readiness wait returns; that wait ends by
+    60 s after the click at the latest.
   - On exit by deadline: `_handle_timeout(..., reason)` with the reason by
     whether `last_growth_at` was ever set.
   - `_update_progress_if_needed`: progress from elapsed /
@@ -230,20 +267,29 @@ or copy them). Folder at `tmp_path`.
 **Interfaces:**
 - Consumes: `BROWSER_CASCADE_ABORT_AFTER` (Task 1).
 - Produces:
-  - `_download_tracks_browser(self, song, tracks, song_key) -> None`: calls
-    `_download_single_track` for each track with `BETWEEN_TRACKS_PAUSE`
-    between; after `BROWSER_CASCADE_ABORT_AFTER` consecutive `False`
-    results, logs ERROR `"❌ 3 browser downloads in a row failed for
-    '{song}': skipping its remaining tracks"` and skips the rest through
+  - `_download_tracks_browser(self, song, tracks, song_key) -> None`
+    (`song` the config dict, `song_key` passed through): calls
+    `_download_single_track(song, track, song_key)` for each track with
+    `time.sleep(BETWEEN_TRACKS_PAUSE)` after each attempted track, as the
+    loops do today; after `BROWSER_CASCADE_ABORT_AFTER` consecutive `False`
+    results, logs ERROR `f"❌ {N} browser downloads in a row failed for
+    '{song['name']}': skipping its remaining tracks"` (N from the constant)
+    and skips the rest, without pauses, through
     `_record_skip_due_to_cascade_abort(song, track, reason=...)`. A `True`
     (including skip-existing) resets the count. Exceptions propagate.
   - `_record_skip_due_to_cascade_abort(self, song, track, reason="skipped after consecutive direct-API failures")`;
-    the browser reason is `"skipped after 3 browser failures in a row"`.
+    the browser reason is `f"skipped after {N} browser failures in a row"`.
+  - The retry tiers keep calling `_attempt_track_download` directly; the
+    stop-after-3 applies to a song's first pass only.
   - All three browser loops call the helper. In the direct loop, the first
     time a track must go to the browser (`song_on_browser`, a run-wide
     switch, or the `BasketTimeoutError`/`DirectAPIRequestError` branch),
-    hand it `tracks_to_process[i:]` (from that track) and leave the loop;
-    the label-coverage warning after the loop still runs.
+    hand it the tracks from that one on and leave the loop: for the
+    `BasketTimeoutError`/`DirectAPIRequestError` branch that includes the
+    track that raised (as today); a run-wide switch is noticed at the top
+    of the next iteration, so the helper starts at the next track. The
+    direct path's own failure count doesn't carry over. The
+    `label_unverified` coverage warning after the loop still runs.
 
 - [ ] **Step 1: Write the failing tests** (automator built as in
   `tests/unit/test_automation_workflow.py`; `_download_single_track` mocked
@@ -261,8 +307,10 @@ or copy them). Folder at `tmp_path`.
   - `test_basket_timeout_hands_rest_to_helper`: the 2nd of 4 direct tracks
     raises `BasketTimeoutError` → helper gets tracks 2–4, the direct
     downloader is not called again.
-  - `test_skipped_browser_track_not_queued_for_retry`: after the cascade,
-    `failed_downloads` holds only the 3 tried tracks.
+  - `test_skipped_browser_track_not_queued_for_retry`: with
+    `_download_single_track` mocked, after the cascade `failed_downloads`
+    stays empty and `_track_reasons` holds the browser skip reason for the
+    2 skipped tracks.
 
 - [ ] **Step 2: Run them.** Expected: AttributeError
   (`_download_tracks_browser`).
@@ -292,7 +340,8 @@ or copy them). Folder at `tmp_path`.
   `msSinceLoad` (`Math.round(performance.now())`), `path`
   (`location.pathname`), `openOverlays` (count of
   `DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR`), `modalText` (first 200 chars of
-  the text of `.modal__content`, whitespace collapsed). No cookies, no
+  the text of `DOWNLOAD_MODAL_CONTENT_SELECTOR`, whitespace collapsed).
+  Both selectors from `..configuration.selectors`. No cookies, no
   query string.
 
 - [ ] **Step 1: Write the failing tests:**
@@ -316,9 +365,11 @@ or copy them). Folder at `tmp_path`.
 - [ ] **Step 3: Implement.** M1: `_find_new_completed_files` stops logging;
   `_check_for_new_downloads` logs `"✅ Found NEW completed download: …"`
   once per name (a context set `seen`), and its per-check "🔍 Checking…"
-  line goes to DEBUG. M2: the warning moves to
-  `_initialize_monitoring_context`, once, when `names` is empty. M3: when
-  the rename target exists, add `" (<track>.mp3 already exists)"`.
+  line goes to DEBUG. M2: the warning, text unchanged (`"⚠️ gate has no
+  song track list for '{track}': exact name match only"`), moves to
+  `_initialize_monitoring_context`, once, when `gate['names']` is empty.
+  M3: when `<song folder>/<track>.mp3` exists, the "not renamed" ERROR
+  ends `" ({track}.mp3 already exists)"`.
 
 - [ ] **Step 4: Run the file and the suite.** Expected: all pass.
 
@@ -330,8 +381,8 @@ or copy them). Folder at `tmp_path`.
   - Rewrite "Legacy Selenium fallback timeouts unbounded" as what remains:
     the per-try bound (~90 s, 5 min while growing), the stop-after-3, both
     retry tiers kept, and the worst case for an all-failing 11-track song
-    (3 tries × 90 s + 8 skipped, then Tier 1 and Tier 2 for the 3: about
-    13.5 min). Rename the section to "Legacy Selenium fallback: time
+    with no partials (3 tries × 90 s, 8 skipped; Tier 1 and Tier 2 retry
+    the 3 once each: 9 × 90 s ≈ 13.5 min, plus solo and pause time). Rename the section to "Legacy Selenium fallback: time
     limits (Phase 4 step 2)". Keep its "Also legacy-only (fix 6)"
     paragraph, minus the `wait_for_download_to_start` sentence (no longer
     on this path).
@@ -360,8 +411,9 @@ One run, after gate 2, on the user's OK naming the song: a `songs.yaml`
 song, browser-only (`SMOKE_BROWSER_ONLY=1`), key 0, scratch folder (recipe:
 `docs/validation/smoke-test-recipe.md`). Pass: every track downloaded;
 `tools/audio_check.py match` PASS against the library copy; per-track
-click-to-file times in line with the 2026-12-20 data; no try exceeds 90 s
-without a growing partial. If a no-dialog miss happens, the
+click-to-file times within the 2026-12-20 range (≤ ~40 s; median
+10–25 s); no try exceeds 90 s without a growing partial; no failed try
+other than at most one first-click miss. If a no-dialog miss happens, the
 `No-dialog page state` line goes into the known-issues section. Record in
 `docs/validation/2026-12-20-phase4-step2-smoke.md`.
 
