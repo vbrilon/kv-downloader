@@ -26,6 +26,24 @@ place with a warning**. Findings: F8, F14, F15, F16, F20, F26, F29 in
 
 ## Context for a fresh reader
 
+- Process terms: **gate 1** (adversarial review of this plan) and **gate 2**
+  (code review of the built branch) are defined in
+  `docs/plans/2026-12-19-REVIEW_PLAN.md` § "Review gates". The **ledger** is
+  the executing-plans progress file
+  (`.superpowers/sdd/<plan basename>/progress.md`); a **Ruling** is a
+  ledger line recording a deviation from this plan and why.
+- Earlier fixes this plan builds on: **fix 2** (direct-API safety) added
+  `is_usable_track`; **fix 4** (mixer state) added `_ensure_mixer_state`,
+  which reads the page's key and intro count before every browser
+  download and fails the track if they're wrong. Its smoke runs A (key +2)
+  and B (key 0) are the source of the filenames quoted below.
+- `_execute_download_action(button, track_index)` (`download_manager.py:335`)
+  wraps `_execute_download_click(button)` (`:172`) and updates progress.
+- Progress API: `self.progress_tracker.update_track_status(track_index, 'failed')`
+  when `self.progress_tracker and track_index`, as the existing failure
+  paths in `download_manager.py` do. Stats API:
+  `self.stats_reporter.record_track_completion(song_name, track_name, success=False, error_message=…)`.
+
 - Browser download flow, per track (`download_manager.download_current_mix`,
   `packages/download_management/download_manager.py:219`): navigate if
   needed → solo check (`_verify_track_selection_with_retry`) → click the
@@ -95,8 +113,16 @@ place with a warning**. Findings: F8, F14, F15, F16, F20, F26, F29 in
    the current track keeps waiting (Task 2 test). A later retry of the
    earlier track accepts it, since its label matches and it is < 300 s old.
 5. **Each failure is recorded once** in stats: a gate failure inside the
-   monitor must not also hit `_handle_timeout` (Task 2/3 tests assert one
-   `record_track_completion` call).
+   monitor must not also hit `_handle_timeout` (Task 2 and 3 tests assert one
+   `record_track_completion` call and no `_handle_timeout`).
+6. **A stray never poisons later tracks**: a file left in place by one
+   track is in the next track's snapshot, and only a `match` there counts
+   (Task 2 test `test_stray_in_snapshot_does_not_fail_later_track`).
+
+Added beyond the user's two choices, for the reviewers to weigh: the
+filename's key suffix must equal the song's key (`unidentified` otherwise).
+Fix 4 already checks the page's key before the click; this checks what the
+server actually rendered.
 
 ---
 
@@ -107,28 +133,38 @@ place with a warning**. Findings: F8, F14, F15, F16, F20, F26, F29 in
 - Test: `tests/unit/test_track_labels.py` (new)
 
 **Interfaces:**
-- Produces: `extract_label_from_filename(fname: Optional[str]) -> Optional[str]`
-  and `identify_track_name(label: Optional[str], names: Sequence[str]) -> Optional[int]`
-  (returns a position in `names`), both module-level in `direct_downloader.py`.
-- `extract_track_label(url)` becomes `extract_label_from_filename(extract_filename(url))`;
+- Produces, module-level in `direct_downloader.py`:
+  - `parse_download_filename(fname: Optional[str]) -> Optional[tuple[str, int]]`:
+    `(label, key)` or None when the name has no site label. `label` has
+    `_` turned into spaces, stripped, case kept (as `extract_track_label`
+    does today); `key` is the `[+-]\d+` suffix as an int, 0 when absent.
+  - `identify_track_name(label: Optional[str], names: Sequence[str]) -> Optional[int]`
+    (a position in `names`). Folding is the existing `normalize_label`
+    (accents stripped, lowercased, non-alphanumerics removed); exact match on
+    folded text first, then "folded label is a substring of the folded
+    name", each accepted only when exactly one name matches.
+- `extract_track_label(url)` becomes: `parsed = parse_download_filename(extract_filename(url))`;
+  return the label **only when the key is 0**, else None. So the direct path
+  behaves exactly as today (keyed names were None before and stay None;
+  keyed songs never use the direct path, fix 4).
   `identify_track(label, mixer_tracks)` maps the result of
   `identify_track_name(label, [t.description for t in mixer_tracks])` back
-  to `mixer_tracks[pos].index`. Their behaviour for every existing test is
-  unchanged.
+  to `mixer_tracks[pos].index`. Every existing test stays green unchanged.
 
 - [ ] **Step 1: Write the failing tests** in `tests/unit/test_track_labels.py`:
-  - `test_plain_label`: `"Creedence_Clearwater_Revival_Fortunate_Son(Drum_Kit_Custom_Backing_Track).mp3"` → `"Drum Kit"`.
-  - `test_keyed_label_plus` / `test_keyed_label_minus`: `…(Bass_Custom_Backing_Track+2).mp3` → `"Bass"`; `…(Bass_Custom_Backing_Track-3).mp3` → `"Bass"`.
-  - `test_chrome_duplicate_suffix`: `…(Bass_Custom_Backing_Track) (1).mp3` → `"Bass"`; also with `+2`.
-  - `test_title_with_parentheses`: `Ricky_Livin_la_Vida_Loca_(Radio_Edit)(Bass_Custom_Backing_Track).mp3` → `"Bass"`.
+  - `test_plain_label`: `"Creedence_Clearwater_Revival_Fortunate_Son(Drum_Kit_Custom_Backing_Track).mp3"` → `("Drum Kit", 0)`.
+  - `test_keyed_label_plus` / `test_keyed_label_minus`: `…(Bass_Custom_Backing_Track+2).mp3` → `("Bass", 2)`; `…(Bass_Custom_Backing_Track-3).mp3` → `("Bass", -3)`.
+  - `test_chrome_duplicate_suffix`: `…(Bass_Custom_Backing_Track) (1).mp3` → `("Bass", 0)`; `…(Bass_Custom_Backing_Track+2) (12).mp3` → `("Bass", 2)`.
+  - `test_title_with_parentheses`: `Ricky_Livin_la_Vida_Loca_(Radio_Edit)(Bass_Custom_Backing_Track).mp3` → `("Bass", 0)`.
   - `test_no_label`: `"Bass.mp3"`, `"song.mp3"`, `None`, `"x(Bass_Custom_Backing_Track).wav"` → `None`.
+  - `test_direct_path_keyed_url_still_none`: `extract_track_label("https://c/sl/k/abc/x(Bass_Custom_Backing_Track+2).mp3")` → `None`.
   - `test_identify_click_by_containment`: `identify_track_name("Click", ["Intro count Click", "Bass"])` → `0`.
   - `test_identify_punctuation`: `identify_track_name("Arr Electric Guitar", ["Arr. Electric Guitar", "Bass"])` → `0`.
   - `test_identify_exact_beats_containment`: `("Lead Vocal", ["Lead Vocal (ad lib)", "Lead Vocal"])` → `1`.
   - `test_identify_ambiguous`: `("Bass", ["Bass", "Bass"])` → `None`; `("Guitar", ["Electric Guitar", "Acoustic Guitar"])` → `None`.
   - `test_identify_unknown`: `("Kazoo", ["Bass"])` → `None`; `(None, ["Bass"])` → `None`.
 - [ ] **Step 2: Run them; expect ImportError / FAIL** (`-k track_labels`).
-- [ ] **Step 3: Implement.** Parse the stem (name without `.mp3`, case-insensitive):
+- [ ] **Step 3: Implement** `parse_download_filename`. Parse the stem (name without `.mp3`, case-insensitive):
   first strip one trailing Chrome suffix ` \(\d+\)`, then require it to end with
   `_custom_backing_track` followed by an optional `[+-]\d+` and `)`, then keep
   the existing backward paren-depth walk to find the opening `(`. Lift
@@ -148,30 +184,68 @@ place with a warning**. Findings: F8, F14, F15, F16, F20, F26, F29 in
 - Test: `tests/unit/test_browser_file_identity.py` (new)
 
 **Interfaces:**
-- Consumes: Task 1's `extract_label_from_filename`, `identify_track_name`.
-- Produces: `download_current_mix(..., song_track_names=None)`. When
-  `song_track_names` is None (a caller that doesn't pass it), the gate
-  compares the label against `[track_name]` alone.
-- Automator helper `_song_track_names(song) -> list[str]`: names from the
-  `self._song_tracks` entry whose song `is` this song; falls back to the
-  entry with the same `url`; `[]` if none (then the gate uses `[track_name]`).
+- Consumes: Task 1's `parse_download_filename`, `identify_track_name`.
+- Produces: `download_current_mix(..., song_track_names=None)`.
+  `key_adjustment` (already passed by both callers, unused today) becomes
+  the expected key.
+- Automator helper `_song_track_names(song) -> list[str]`: `self._song_tracks`
+  holds `(song_dict, tracks)` pairs, `tracks` being `discover_tracks`'
+  dicts. Return `[t['name'] for t in tracks]` of the pair whose song `is`
+  this song, else the first pair with the same `song['url']`, else `[]`.
+  Both browser call sites (`karaoke_automator.py:769` in
+  `_download_single_track`, `:967` in `_attempt_track_download`) pass
+  `song_track_names=self._song_track_names(song)`. `make_automator` is the
+  automator test factory in `tests/automator_helpers.py`.
 
-Behaviour of the monitor's file scan, per audio file that is not a
-`.crdownload` and is < 300 s old, and is either new since the snapshot or
-still has a raw name (the two existing conditions stay):
+**The gate.** Inputs: the file's name, `track_name`, `names` =
+`song_track_names` (if `track_name` is not in it, or it is None/empty, use
+`names + [track_name]` / `[track_name]`), the expected key. The target is
+`names.index(track_name)` (first occurrence). Classification, computed by
+one pure function `classify_download(fname, track_name, names, key) ->
+("match" | "other" | "unidentified", detail)` in `download_manager.py`:
 
-| Site label in the filename | Result |
+| Filename | Class |
 |---|---|
-| maps (Task 1) to the current track | accepted (today's rename and stats path) |
-| maps to another track of the song | not accepted; one WARNING per file: `⚠️ <file> is '<other>', not '<current>': leaving it in place`; keep waiting |
-| none, or ambiguous | **the track fails now**: ERROR `❌ <file> has no site track name (or an ambiguous one): not saving it as '<current>'`; the file is left in place; stats record one failure `"Unidentified download file"` |
+| label (Task 1) maps by `identify_track_name` to the target, and the key suffix equals the expected key (no suffix or `+0` = key 0) | `match` |
+| label maps to a different position | `other` |
+| no label; label maps to no track or ambiguously (`identify_track_name` → None); label matches but the key suffix differs | `unidentified` |
+
+Which files the scan considers (unchanged conditions: audio extension per
+`file_manager._is_audio_file` — `.mp3 .aif .wav .m4a`; `age` < 300 s, age
+being now − mtime; no sibling `<name>.crdownload`; "raw" means the name
+contains `custom_backing_track`, any case):
+
+- **New since the snapshot** (any name): classify it.
+  - `match` → candidate.
+  - `other` → not accepted; one WARNING per file name per track:
+    `⚠️ <file> is '<other>', not '<current>': leaving it in place`.
+  - `unidentified` → **fails the track** (see below), unless a `match`
+    candidate exists in the same scan; then it gets one ERROR line and is
+    left in place.
+- **In the snapshot and raw** (a file that landed before this track's
+  click, e.g. a late render of an earlier attempt): classify it; only
+  `match` makes it a candidate. `other` and `unidentified` are ignored
+  silently (DEBUG), so a stray left by an earlier track never fails a
+  later one.
+- Several candidates in one scan (e.g. a file and its Chrome ` (1)`
+  duplicate): accept the one with the newest mtime; the others are left
+  in place with one WARNING each.
+
+Unidentified failure: ERROR `❌ <file> has no usable site track name
+(<detail>): not saving it as '<current>'`; file left in place; progress
+'failed'; exactly one stats failure `"Unidentified download file"`;
+`_handle_timeout` not called; `result['success']` False.
 
 - The snapshot moves before the click: `download_current_mix` takes
   `initial_files = self._get_initial_file_snapshot(song_path)` right before
-  `_execute_download_action` and threads it to `_initialize_monitoring_context`
-  (which stops taking its own).
+  `_execute_download_action` and passes it through
+  `_monitor_download_completion` → `start_completion_monitoring` →
+  `_completion_monitor_worker` → `_initialize_monitoring_context` (new
+  `initial_files` parameter on each; the last stops taking its own).
 - A file already renamed by an earlier track (e.g. `Bass.mp3`) has no raw
   name and is in the snapshot, so it is never considered (unchanged).
+- The per-track WARNING dedupe is a `set` of file names stored in the
+  monitoring context dict (`context['warned']`).
 
 - [ ] **Step 1: Write the failing tests** (mocked driver, `tmp_path` song
   folder, real files ≥ 256 KiB with an `ID3` header; monitor called directly
@@ -182,6 +256,13 @@ still has a raw name (the two existing conditions stay):
   - `test_other_track_file_left_in_place`: a raw Bass file while monitoring "Drum Kit" (names include both) → Bass raw file untouched, no `Drum Kit.mp3`, one WARNING naming both; then a Drum Kit raw file appears on a later scan → accepted.
   - `test_unlabelled_file_fails_track`: a new `mystery.mp3` → `result['success']` False, file untouched, exactly one `record_track_completion(..., success=False, error_message="Unidentified download file")`, `_handle_timeout` not called.
   - `test_ambiguous_label_fails_track`: names `["Bass", "Bass"]`, file `(Bass_Custom_Backing_Track)` → fails as above.
+  - `test_unknown_label_fails_track`: new `(Kazoo_Custom_Backing_Track)` with names `["Bass", "Drum Kit"]` → fails as above.
+  - `test_wrong_key_suffix_fails_track`: key 0, new `(Drum_Kit_Custom_Backing_Track+2)` → fails as above; key 2 with the same file → accepted.
+  - `test_stray_in_snapshot_does_not_fail_later_track`: `mystery.mp3` and a raw Bass file (both < 300 s old) are in the snapshot; monitoring "Drum Kit" → no failure, no WARNING; a new Drum Kit raw file is then accepted.
+  - `test_existing_raw_match_accepted`: a raw Drum Kit file in the snapshot (landed before the click) → accepted on the first scan.
+  - `test_match_wins_over_unidentified_in_same_scan`: a new Drum Kit raw file and a new `mystery.mp3` in one scan → accepted; one ERROR about `mystery.mp3`; no failure.
+  - `test_duplicate_candidates_newest_wins`: new `…(Drum_Kit_Custom_Backing_Track).mp3` and `… (1).mp3` (newer mtime) → the ` (1)` file becomes `Drum Kit.mp3`; the other stays, one WARNING.
+  - `test_classify_download_table`: the pure function against each row of the table.
   - `test_snapshot_taken_before_click`: patch `_execute_download_action` to create a raw labelled file; the snapshot passed to the monitor does not contain it (assert via the context or by the log line "Found NEW").
   - `test_automator_passes_song_track_names`: `make_automator` with a registered song of tracks `["Bass", "Drum Kit"]`; `_download_single_track` calls `download_current_mix` with `song_track_names=["Bass", "Drum Kit"]`.
 - [ ] **Step 2: Run; expect FAIL.**
@@ -210,10 +291,12 @@ still has a raw name (the two existing conditions stay):
 
 - After the rename, the expected path is `song_path / f"{clean_track_name}.mp3"`
   as `clean_downloaded_filename` builds it (`track_name.replace('_', ' ').strip()`).
-  The track **succeeds only if** that path exists and `is_usable_track` is
-  True. Otherwise: ERROR naming the file and the reason
-  (`not renamed` — `clean_downloaded_filename` returned the raw path, e.g.
-  the target exists or the rename raised — or `not a usable MP3`), progress
+  Checked in this order: (1) `clean_downloaded_filename` must return that
+  expected path; if it returns anything else (it returns the raw path when
+  the target already exists or the rename raised), the reason is
+  `not renamed`, whatever the target file holds. (2) `is_usable_track(expected)`
+  must be True, else the reason is `not a usable MP3`. On either: ERROR
+  naming the file and the reason, progress
   'failed', one stats failure `"Downloaded file unusable"`; the file is left
   where it is (no delete).
 - `validate_audio_content` keeps running for its warnings; its result no
@@ -223,7 +306,10 @@ still has a raw name (the two existing conditions stay):
   ID3 header), `test_html_body_fails_track` (`<html>` bytes ≥ 256 KiB),
   `test_rename_target_exists_fails_track` (`Drum Kit.mp3` pre-exists and is
   in the snapshot, a new raw Drum Kit file arrives → raw file untouched,
-  track fails), each asserting one stats failure and `result['success']` False.
+  track fails), each asserting one stats failure, `result['success']` False
+  and `_handle_timeout` not called.
+  `clean_downloaded_filename`'s own name cleaning is not changed (F15 is
+  "validation errors ignored", F29 is "rename failure ignored").
 - [ ] **Step 2: Run; expect FAIL.** **Step 3: Implement.** **Step 4: Full suite PASS.**
 - [ ] **Step 5: Commit** `fix: a browser download that is unusable or not renamed fails the track (F15, F29)`.
 
@@ -255,11 +341,24 @@ still has a raw name (the two existing conditions stay):
 - **F26:** in `_verify_track_selection_state`, an exception while reading
   the other solo buttons sets `other_solos_inactive = False` (fail closed).
 
-- [ ] **Step 1: Failing tests:** `test_stale_dialog_closed_before_click`,
-  `test_stale_dialog_that_wont_close_fails_track`,
-  `test_adjust_key_false_on_mismatch`, `test_adjust_key_false_when_unreadable`,
-  `test_solo_check_uses_modern_markup` (driver returns elements only for
-  `.custom__mixer-track-line[data-index='2']`), `test_other_solo_read_error_fails_check`.
+- [ ] **Step 1: Failing tests:**
+  - `test_stale_dialog_closed_before_click`: `find_elements(overlay)` returns `[el]` then `[]`; the popup closer is called once and the button is clicked.
+  - `test_stale_dialog_that_wont_close_fails_track`: overlay always present → `download_current_mix` returns False, button not clicked, one stats failure with `error_message="DOWNLOAD_DIALOG_STILL_OPEN"`.
+  - `test_adjust_key_false_on_mismatch`: final key reads 1 for target 2 → False (today True).
+  - `test_adjust_key_false_when_unreadable`: final read raises → False (today True).
+  - `test_solo_check_uses_modern_markup`: driver returns elements only for `.custom__mixer-track-line[data-index='2']` and captions only for `.custom__mixer-track-caption-name` → `_verify_track_selection_state(name, 2)` and `track_manager._is_solo_button_active_for_index(2)` both True with an active solo button.
+  - `test_other_solo_read_error_fails_check`: `find_elements("button.track__solo")` raises → `_verify_track_selection_state` False.
+  The two "solo checks" are `DownloadManager._verify_track_selection_state`
+  and `TrackManager._is_solo_button_active_for_index`. Selector constants:
+  `TRACK_ELEMENT_SELECTOR = ".track, .custom__mixer-track-line"`,
+  `TRACK_CAPTION_SELECTOR = ".track__caption, .custom__mixer-track-caption-name"`
+  (`packages/configuration/selectors.py:34-35`); the builder is
+  `track_manager._build_indexed_track_selector`. A failed solo check
+  already blocks the download and fails the track
+  (`_validate_pre_download_requirements`); F26 only changes which reads
+  count as failed. `adjust_key`'s False doesn't stop the run: the caller
+  logs a WARNING, and fix 4's per-download check fails the track if the key
+  is wrong.
 - [ ] **Step 2: Run; expect FAIL.** **Step 3: Implement.** **Step 4: Full suite PASS.**
 - [ ] **Step 5: Commit** `fix: stale dialog, key result, solo-check selectors (F16, F14, F20, F26)`.
 
@@ -272,9 +371,10 @@ still has a raw name (the two existing conditions stay):
   folder until a retry claims them or the user deletes them; ambiguous
   track names fail browser downloads; the label format is the gate, so a
   site format change fails every browser download loudly.
-- `docs/site-flow/2026-05-08-download-modal-flow.md` (or the selectors
-  doc, whichever describes the downloaded filename): the filename format
-  with the three observed variants.
+- `docs/site-flow/2026-05-08-download-modal-flow.md`, new section
+  "Downloaded filename": the format, the observed plain and `+2` variants
+  (fix 4 runs A and B), the unobserved-but-handled Chrome ` (N)` and
+  negative-key forms, and that the browser path's gate relies on it.
 - `docs/architecture.md` § fallback/browser path: one paragraph on the gate.
 - `CLAUDE.md`: test count.
 - Doc-drift check over the claims these tasks changed.
@@ -282,7 +382,11 @@ still has a raw name (the two existing conditions stay):
 
 ## Smoke run (after gate 2)
 
-Browser-only mode of `docs/validation/smoke-test-recipe.md`, one song from
-`songs.yaml` (user's OK names it), scratch folder. PASS: all tracks, every
-`Found` line followed by an accepted label, no `Unidentified`, audio match
-against the library copy, exit 0.
+`docs/validation/smoke-test-recipe.md` with `SMOKE_BROWSER_ONLY=1` and
+`SMOKE_DOWNLOAD_FOLDER` set to a scratch folder; one song from `songs.yaml`
+(the user's OK names it). PASS: every track `.mp3` present, no
+`Unidentified download file` or `Downloaded file unusable` line, the final
+summary's success line, exit 0, and `tools/audio_check.py match <scratch
+song folder> <library song folder>` prints `PASS`. A keyed song is not
+re-run here: fix 4's run A covered the `+2` name and Task 1's tests cover
+its parsing.
