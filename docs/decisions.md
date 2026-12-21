@@ -469,3 +469,16 @@ source ids, which `trackslevels` needs, and no other field holds them
 non-zero key"). The user chose to record and stop over probing a
 capture-at-key-0 workaround: keyed songs are rare (none queued), so the
 gain is small. Evidence: `docs/validation/2026-12-20-direct-api-keyed-experiment.md`.
+
+## 2026-12-21: summary lists only this run's set-aside files
+
+What: the end-of-run summary ends with a `📦 SET ASIDE` list of the paths
+`set_aside` created during this run (PR #56). It doesn't make a run unclean.
+The record clears at the start of `run_automation`.
+
+Why: the user chose this over scanning every song folder of the run for
+`*.leftover*`. The scan would also show older runs' leftovers, but it would
+repeat the same files every run until they are deleted by hand. Trade-off
+accepted: older leftovers stay out of the summary; find them with the `find`
+in `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
+(`docs/known-issues.md`, "Direct-API safety limits").
