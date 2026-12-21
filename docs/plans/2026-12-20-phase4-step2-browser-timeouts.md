@@ -87,6 +87,10 @@ unbounded" and "First browser download click can get no dialog".
 - **The late-file wait narrows the render-shift gap, it doesn't close it**:
   a render later than 90 s, a try ended by an unidentified file, or a
   "Monitoring error" still lets the next click overlap a pending render.
+- **"Retries nothing" has one exception:** a stopped song's track that
+  had downloaded but whose `.mp3` vanished afterwards (the rename-revert
+  case) is still queued once by `_queue_missing_track_files`
+  (`karaoke_automator.py:914-925`); it recovers a track that did download.
 - **A monitor thread that outlives its join** (unreachable while its own
   deadline holds) is non-daemon: it keeps the driver in use and delays
   process exit, and may record a second failure.
