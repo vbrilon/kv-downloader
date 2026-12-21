@@ -14,10 +14,15 @@
 > live, Fastly challenged it). Fix 3 (file safety) merged in PR #36 (smoke:
 > *Tush* 10/10 via the browser). Fix 4 (mixer state after reload, F9,
 > F19, keyed-song folders) merged in PR #37 (smoke: *Fortunate Son* at +2
-> and back at 0, 7/7 each, via the browser). **Next:** fix 5 (F7) waits on
-> the hypotheses doc's live experiment; fix 6 (legacy path) waits on the
-> Phase 4 keep-or-delete decision. So Phase 3 has no runnable fix left:
-> Phase 4 is next unless the F7 experiment runs first.
+> and back at 0, 7/7 each, via the browser). **Phase 4 decided**
+> (2026-12-20, option 2: keep the browser path, fix it, bound it, delete
+> its dead code; `docs/decisions.md`, "the legacy Selenium path's role").
+> It runs in three steps; fix 6 is step 1. **Step 1** (browser file
+> identity, F8, F14–F16, F20, F26, F29) merged in PR #38 (smoke:
+> *Fortunate Son* browser-only at 0 and −1, 7/7 each, audio PASS).
+> **Next:** step 2 (timeouts, F33, a bounded wait for a late render),
+> then step 3 (deletions: evidence table, user OK at a ⏸). Fix 5 (F7)
+> still waits on the hypotheses doc's live experiment.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.

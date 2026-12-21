@@ -1,19 +1,22 @@
 # HANDOFF
 
-Last session: 2026-12-20 (no dated archive: state only). It built and
-merged **fix 4 (mixer state after reload: F9, F19, keyed-song folders) in
-PR #37**, with both gates and two smoke runs. Why: `docs/decisions.md`,
-"2026-12-20: mixer state after reload (Phase 3 fix 4)". Fixes 1–3 are in
-the review plan's STATUS line.
+Last session: 2026-12-20 (no dated archive: state only). It picked the
+legacy path's role (Phase 4, option 2) and built and merged **Phase 4
+step 1, browser file identity, in PR #38**. Gates 1 and 2 ran, plus two
+smoke runs. Why: `docs/decisions.md`, "2026-12-20: the legacy Selenium path's
+role (Phase 4)" and "2026-12-20: browser path file identity (Phase 4 step 1)".
 
 ## Next session: start here
 
 Read first, in order:
 1. [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md):
    the STATUS line, Ground rules, Review gates, then Phase 4.
-2. [`docs/investigations/2026-12-19-codebase-review-findings.md`](docs/investigations/2026-12-19-codebase-review-findings.md)
-   § "Proposed fix order" items 5–6 and § "Feed for Phase 4".
-3. [`docs/validation/smoke-test-recipe.md`](docs/validation/smoke-test-recipe.md),
+2. `docs/decisions.md`, the two Phase 4 entries above (item 7 of the
+   second says what step 2 owns).
+3. [`docs/known-issues.md`](docs/known-issues.md): "Legacy Selenium
+   fallback timeouts unbounded", "Browser file-identity limits (Phase 4
+   step 1)" and "First browser download click can get no dialog".
+4. [`docs/validation/smoke-test-recipe.md`](docs/validation/smoke-test-recipe.md),
    before any live run.
 
 Rules to keep in mind:
@@ -29,49 +32,42 @@ Rules to keep in mind:
   `--clear` (CLAUDE.md § Core facts).
 - Live runs follow the smoke recipe only. The user's standing OK
   (2026-12-20): any song in `songs.yaml`, scratch-folder mode.
-- The site remembers a song's key across page loads
-  (`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Live check, fix 4").
-  The code now sets key 0 explicitly; don't remove that.
 - Don't propose disguising requests to get past Fastly's bot check.
 - `sudo` can't go through the `!` prefix. Command lines for the user carry
   no `#`.
 
 Next actions:
-1. **Phase 3 has no runnable fix left.** Fix 5 (F7) waits on the live
-   experiment in
-   [`docs/investigations/2026-12-19-basket-503-hypotheses.md`](docs/investigations/2026-12-19-basket-503-hypotheses.md)
-   ("Experiment"); fix 6 waits on Phase 4. Ask the user which comes first:
-   - **Phase 4**: lay out the legacy-path options (plan § Phase 4) for the
-     user to pick (⏸). Its answer also decides fix 6.
-   - **The F7 experiment**: a scratch-folder smoke with a diagnostic mode.
-     It needs a run where Fastly doesn't challenge the direct path.
-2. Ask the user whether they have new songs to download; if yes, run the
+1. **Phase 4 step 2: bound the browser path's timeouts.** Scope: the
+   known-issues "timeouts unbounded" fix sketch, F33 (start detection fires
+   on any audio file, including a stray), a bounded wait for a late render
+   after a failed browser track, and the first-click miss. Plan it
+   (writing-plans), gate 1, build, gate 2, one smoke run.
+2. Then step 3: deletions, each with an evidence table and the user's OK.
+3. **Standing follow-up the user asked for:** when a Fastly CAPTCHA next
+   appears and the user solves it, run a scratch-folder direct-API smoke
+   at once (clearance lasts ~1 h). The user tells you when.
+4. Ask whether there are new songs to download; if yes, run the
    rename-revert confirm-cause procedure first
    (`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
    § "How to confirm the cause").
 
 ## Repo state
 
-- `main` includes PR #37 (fix 4).
-- Last verification (fix 4 branch):
-  - **PASS:** unit tests, 608 passed / 11 deselected.
+- `main` includes PR #38 (Phase 4 step 1).
+- Last verification (step 1 branch):
+  - **PASS:** unit tests, 661 passed / 11 deselected.
   - **PASS:** ruff on touched files (no new findings).
-  - **PASS:** gates 1 and 2, each with one re-review.
-  - **PASS:** smoke A, *Fortunate Son* at +2 with a forced page refresh:
-    folder `Fortunate Son (+2)`, 7/7, every server filename ends in `+2`.
-  - **PASS:** smoke B, same song at key 0: the page opened at the
-    remembered +2, was clicked down to 0, 7/7, audio match 7/7 against the
-    library copy.
-  - **NOT TESTED:** direct-API live. In B, capture failed after the key
-    change (`docs/known-issues.md` § "Mixer state limits (fix 4)", last
-    item), and A was keyed, which always uses the browser.
+  - **PASS:** gate 1 (with re-review) and gate 2 (two Important findings
+    fixed test-first).
+  - **PASS:** smoke A and B, *Fortunate Son* browser-only at 0 and −1
+    (`docs/validation/2026-12-20-phase4-step1-smoke.md`).
+  - **NOT TESTED:** direct-API live (Fastly).
 
 ## Blocked / waiting
 
 - Direct-API live check: waits for a run where Fastly doesn't challenge
   the direct path. That run also calibrates `tools/audio_check.py`'s `LOW`
   floor.
-- The rename-revert cause (and its prevention fix) waits on the user
-  downloading new songs while running the `fs_usage` capture.
-- Fix 5 (F7) waits on its experiment; fix 6 (legacy path) waits on the
-  Phase 4 decision.
+- The rename-revert cause waits on the user downloading new songs while
+  running the `fs_usage` capture.
+- Fix 5 (F7) waits on its experiment.
