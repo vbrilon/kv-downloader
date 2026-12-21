@@ -307,3 +307,37 @@ def test_rename_target_exists_fails_track(tmp_path, caplog):
     assert len(fails) == 1
     assert fails[0].kwargs["error_message"] == "Downloaded file unusable"
     dm._handle_timeout.assert_not_called()
+
+
+# --- gate 2 I1: no song track list → exact name only, end to end ---------
+
+def test_monitor_without_track_list_is_exact_only(tmp_path):
+    dm = make_dm()
+    ctx = dm._initialize_monitoring_context(tmp_path, "Synth Bass", song_name="Song",
+                                            initial_files=set())
+    write_mp3(tmp_path / raw("Bass"))
+    dm._wait_for_check_interval = Mock()
+    result = {"success": False}
+    dm._monitor_download_progress(ctx, 1, result)
+    assert result["success"] is False
+    assert not (tmp_path / "Synth Bass.mp3").exists()
+
+
+def test_download_current_mix_without_track_list_passes_empty_names(tmp_path):
+    dm = make_dm()
+    dm.file_manager = MagicMock(wraps=dm.file_manager)
+    dm.file_manager.setup_song_folder.return_value = tmp_path
+    dm._navigate_and_find_download_button = Mock(return_value=Mock())
+    dm._validate_pre_download_requirements = Mock(return_value=True)
+    dm._execute_download_action = Mock()
+    dm.file_manager.wait_for_download_to_start = Mock(return_value=True)
+    captured = {}
+
+    def fake_start(*args, **kwargs):
+        captured.update(kwargs)
+        return Mock()
+
+    dm.start_completion_monitoring = fake_start
+    dm.download_current_mix("https://x/song.html", "Synth Bass", song_folder="Song",
+                            track_index=1, song_name="Song")
+    assert captured["gate"]["names"] == []

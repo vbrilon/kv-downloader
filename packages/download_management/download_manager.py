@@ -45,6 +45,11 @@ from .direct_api.direct_downloader import (
     parse_download_filename,
 )
 
+# How long a dialog left open by the previous track gets to close after the
+# close click: 12 checks, 0.25 s apart (~3 s).
+STALE_DIALOG_CLOSE_CHECKS = 12
+STALE_DIALOG_CLOSE_INTERVAL = 0.25
+
 
 def classify_download(fname, track_name, names, key):
     """Decide whether a downloaded file is the track being downloaded.
@@ -245,7 +250,12 @@ class DownloadManager:
         if self.driver.find_elements(By.CSS_SELECTOR, DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR):
             logging.info("Closing a download dialog left open by the previous track")
             self._check_and_handle_inline_popups()
-            if self.driver.find_elements(By.CSS_SELECTOR, DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR):
+            # The site may drop `is-open` a moment after the close click.
+            for _ in range(STALE_DIALOG_CLOSE_CHECKS):
+                if not self.driver.find_elements(By.CSS_SELECTOR, DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR):
+                    break
+                time.sleep(STALE_DIALOG_CLOSE_INTERVAL)
+            else:
                 logging.error("❌ The previous download dialog is still open; not clicking download")
                 raise Exception("DOWNLOAD_DIALOG_STILL_OPEN")
 
@@ -288,7 +298,7 @@ class DownloadManager:
                 track_name; a downloaded file is accepted only when its site
                 label names track_name among them (classify_download)
         """
-        gate = {'names': list(song_track_names or [track_name]),
+        gate = {'names': list(song_track_names or []),
                 'expected_key': key_adjustment or 0}
         # Setup download context and progress tracking
         song_folder, song_name, track_index = self._setup_download_context(
@@ -545,10 +555,10 @@ class DownloadManager:
 
         initial_files: the folder's audio files before the click (taken by
         download_current_mix); None takes the snapshot here. gate:
-        {'names', 'expected_key'} for classify_download; None means the
-        track's own name only, at key 0.
+        {'names', 'expected_key'} for classify_download; None means no song
+        track list (exact name match only), at key 0.
         """
-        gate = gate or {'names': [track_name], 'expected_key': 0}
+        gate = gate or {'names': [], 'expected_key': 0}
         if initial_files is None:
             initial_files = self._get_initial_file_snapshot(song_path)
         context = {

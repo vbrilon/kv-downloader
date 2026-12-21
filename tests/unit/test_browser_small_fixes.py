@@ -59,7 +59,8 @@ def test_stale_dialog_that_wont_close_fails_track(tmp_path):
     dm._navigate_and_find_download_button = Mock(return_value=button)
     dm._validate_pre_download_requirements = Mock(return_value=True)
     with patch("packages.download_management.download_manager.js_click_with_scroll",
-               return_value=True) as click:
+               return_value=True) as click, \
+         patch("packages.download_management.download_manager.time.sleep"):
         ok = dm.download_current_mix(URL, "Bass", song_folder="Song", track_index=1,
                                      song_name="Song", song_track_names=["Bass"])
     assert ok is False
@@ -167,3 +168,19 @@ def test_other_solo_read_error_fails_check():
     with patch("packages.download_management.download_manager.is_solo_button_active",
                return_value=True):
         assert make_dm(driver)._verify_track_selection_state("Bass", 2) is False
+
+
+# --- gate 2 I2: give a closing dialog time to go --------------------------
+
+def test_stale_dialog_that_closes_slowly_is_not_a_failure():
+    # Still "open" on the first two checks after the close click, then gone.
+    driver = _driver_with_overlay([[Mock()], [Mock()], [Mock()], []])
+    dm = make_dm(driver)
+    dm._check_and_handle_inline_popups = Mock()
+    button = Mock(text="Download")
+    button.get_attribute.return_value = ""
+    with patch("packages.download_management.download_manager.js_click_with_scroll",
+               return_value=True) as click, \
+         patch("packages.download_management.download_manager.time.sleep"):
+        dm._execute_download_click(button)
+    click.assert_called_once()
