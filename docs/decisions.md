@@ -358,3 +358,18 @@ Not changed, with reasons in the baseline file: the 90 s missed-dialog
 wait (stays until a missed click is shown to start no render; item 4 of
 "browser path time limits" still holds), the direct-API render poll, and
 the small fixed sleeps.
+
+## 2026-12-20: no more 503 experiment rounds for now
+
+Context: `docs/investigations/2026-12-19-basket-503-hypotheses.md`,
+"Experiment 1" (one 503'd render finished within 30 s with the right
+audio; the polling triggered Fastly's challenge).
+
+The user agreed (2026-12-20) to stop there. Why: a few more samples can't
+show that a 503'd render *always* finishes in time with the right audio,
+which is what shortening the browser miss wait or fix 5 (F7) would need;
+the saving is ~1–3 min per batch on infrequent runs; each round costs live
+runs and risks a CAPTCHA. The click recorder keeps logging every browser
+miss on real runs. If fix 5 is pursued later, fund the content check
+against each track's source audio (hypotheses doc, "Stronger alternative")
+rather than more timing samples.

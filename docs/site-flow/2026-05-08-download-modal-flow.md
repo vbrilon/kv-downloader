@@ -24,7 +24,8 @@
    if (typeof this.getMixCallback === "function") this.getMixCallback();
    this.editMix();
    ```
-   `editMix()` makes the backend request that triggers server mix generation. The download URL is delivered into the modal asynchronously when the server is done. We **cannot** bypass the modal trivially via JS — `getMix()` returns void; the URL only appears via the modal.
+   `editMix()` makes the backend request that triggers server mix generation. The download URL is delivered into the modal asynchronously when the server is done.
+   Measured 2026-12-20 (click recorder): `editMix()` sends `XHR GET /basket.php` within ~3 ms of the click, and **basket.php does not reply until the mix is built** (0.5–13.3 s); only then does the page fetch `begin_download.html` and open the dialog. A render longer than Fastly's ~15 s first-byte cutoff therefore returns a 503 and no dialog ever opens (`docs/known-issues.md`, "First browser download click can get no dialog"). We **cannot** bypass the modal trivially via JS — `getMix()` returns void; the URL only appears via the modal.
 
 ## Implications for Phase 3 (modal flow rework)
 

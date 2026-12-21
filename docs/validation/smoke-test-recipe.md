@@ -74,7 +74,20 @@ sys.exit(ka.exit_code_for(ok, False))
 Download the song whole, so no folder is left half-filled. Run it in the
 background (a Fastly CAPTCHA pops up a Chrome window for the user to solve).
 Afterwards copy `logs/automation.log` to the scratchpad: the next run
-overwrites it.
+overwrites it. Copy it even when the run fails or is interrupted: a copy
+chained after the runner (`…; cp logs/automation.log …`) did not happen
+after a Ctrl-C on 2026-12-20, the next run overwrote the log, and only the
+console's warnings survived. Copy it by hand before starting another run.
+
+Each run imports the code under test when it starts. In a series of
+background runs, editing the worktree mid-series gives later runs
+different code: record which commit each run used.
+
+Page JavaScript (e.g. `CLICK_RECORDER_JS`) can be checked before a live run
+in a throwaway headless Chrome (`--user-data-dir` a temp folder, never
+`chrome_profile/`) against a local fake page served by
+`http.server`, which mimics the site's calls: done for the click recorder
+(`docs/validation/2026-12-20-click-probe-smoke.md`, last paragraph).
 
 > First live run of the branch and scratch-folder modes: 2026-12-19 (Phase 2
 > deletions branch, *Fortunate Son*, 7 tracks, twice). Both worked as
