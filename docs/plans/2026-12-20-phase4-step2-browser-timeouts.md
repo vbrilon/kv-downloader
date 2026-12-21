@@ -169,7 +169,9 @@ def test_growth_capped_at_transfer_limit():
     `:29`'s `lambda p:` follows the new `_check_for_in_progress_downloads`
     signature. Their hand-made context dicts (`:36-38`, `:70-72`,
     `:97-99`, `:121-123`) are built with `_initialize_monitoring_context`
-    instead, so they carry the new keys.
+    instead, so they carry the new keys; their
+    `_check_for_in_progress_downloads` mocks (`:63`, `:90`, `:114`) return
+    `{}` (the new dict contract), not `[]`.
   - Any other test the suite shows using `context['waited']`/`['max_wait']`.
 - Test: `tests/unit/test_browser_time_limits.py`
 
@@ -345,8 +347,9 @@ lambda s: clock.advance(s)`; `dm._wait_for_download_readiness = Mock(return_valu
     '{song['name']}': skipping its remaining tracks"` (N from the constant)
     and skips the rest, without pauses, through
     `_record_skip_due_to_cascade_abort(song, track, reason=...)`. It also
-    removes this song's entries from `failed_downloads` (their reasons stay
-    in `_track_reasons`), so a stopped song is retried nowhere, as on the
+    removes this song's entries from `failed_downloads`, matched by
+    identity (`f['song'] is song`: the same URL at another key is another
+    song), their reasons staying in `_track_reasons`, so a stopped song is retried nowhere, as on the
     direct path (the user's choice, 2026-12-20). A `True`
     (including skip-existing) resets the count. Exceptions propagate.
   - `_record_skip_due_to_cascade_abort(self, song, track, reason="skipped after consecutive direct-API failures")`;
@@ -385,7 +388,7 @@ lambda s: clock.advance(s)`; `dm._wait_for_download_readiness = Mock(return_valu
   - `test_stopped_song_is_not_retried`: `_download_single_track` mocked
     to append a `failed_downloads` entry for its track and return False;
     after the stop, `failed_downloads` has no entry for this song (an entry
-    for another song stays), and `_track_reasons` holds the browser skip
+    for the same URL at another key stays), and `_track_reasons` holds the browser skip
     reason for the 2 skipped tracks.
   - `test_run_wide_switch_counts_the_switching_track`: the 1st direct
     track raises `BotChallengeError` twice (run-wide switch), browser
