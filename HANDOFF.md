@@ -56,12 +56,12 @@ Next actions:
 
 ## Repo state
 
-- `main` after the Phase 5 folder-poll PR; the primary checkout may lag
-  (don't run git there).
-- Last verification (Phase 5): **PASS** unit tests 639 passed / 11
-  deselected; **PASS** ruff (no new findings); **PASS** review (no
-  Critical/Important); **PASS** smoke, *Fortunate Son* browser-only 7/7,
-  audio 7/7.
+- `main` after the click-recorder PR; the primary checkout may lag (don't
+  run git there).
+- Last verification (click recorder): **PASS** unit tests 651 passed / 11
+  deselected; **PASS** ruff (no new findings); **PASS** review (3 Important
+  fixed); **PASS** smoke, *Tush* 10/10, *Plush* 10/10, *One Way Or Another*
+  11/11 browser-only, audio PASS on all.
 - **NOT TESTED live:** late-file wait, stall, stop-after-3 (unit-tested);
   direct-API (Fastly); a `show_progress=False` run (unit-tested).
 
