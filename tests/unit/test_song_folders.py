@@ -142,10 +142,8 @@ def test_song_folder_creation():
         print("📁 Testing download with song folder...")
         time.sleep(2)  # Wait for UI update
 
-        # track_index is required so the manager skips the legacy fallback path
-        # that relies on a `tracks` attribute the DI ProgressTrackerAdapter does
-        # not expose. track_name must match the soloed track because the
-        # download manager verifies the active selection before downloading.
+        # track_name must match the soloed track because the download
+        # manager verifies the active selection before downloading.
         try:
             auto_ok = automator.download_manager.download_current_mix(
                 song_url,
@@ -286,12 +284,11 @@ def test_cleanup_partial_downloads_handles_missing_folder(tmp_path, monkeypatch)
 
 def test_setup_file_management_keeps_existing_tracks(tmp_path, monkeypatch):
     """The legacy browser path's real folder-setup chain (DownloadManager ->
-    FileManagerAdapter -> FileManager) must return the song folder and never
+    FileManager) must return the song folder and never
     wipe tracks already in it."""
     from unittest.mock import Mock
 
     import packages.configuration.config as cfg
-    from packages.di.adapters import FileManagerAdapter
     from packages.download_management.download_manager import DownloadManager
     from packages.file_operations.file_manager import FileManager
 
@@ -304,7 +301,7 @@ def test_setup_file_management_keeps_existing_tracks(tmp_path, monkeypatch):
 
     dm = DownloadManager(
         driver=Mock(), wait=Mock(), progress_tracker=Mock(),
-        file_manager=FileManagerAdapter(FileManager()),
+        file_manager=FileManager(),
         chrome_manager=Mock(), stats_reporter=Mock(),
     )
 

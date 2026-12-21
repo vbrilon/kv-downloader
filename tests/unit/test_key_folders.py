@@ -77,6 +77,15 @@ def test_download_manager_stats_use_song_name():
     assert context["song_name"] == "Tush"
 
 
+def test_setup_download_context_without_progress_tracker():
+    """The automator passes progress_tracker=None when the progress display
+    is off; setting up a track's download must still work."""
+    dm = _download_manager()
+    dm.progress_tracker = None
+    _, song_name, track_index = dm._setup_download_context(URL, "Bass", "Tush", 1)
+    assert (song_name, track_index) == ("Tush", 1)
+
+
 def test_download_manager_stats_fall_back_to_folder():
     dm = _download_manager()
     _, song_name, _ = dm._setup_download_context(URL, "Bass", "Tush", 1)

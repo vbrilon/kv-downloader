@@ -16,7 +16,7 @@ from packages.authentication import LoginManager
 from packages.browser import ChromeManager
 from packages.configuration import ConfigurationManager
 from packages.configuration.config import BETWEEN_TRACKS_PAUSE, BROWSER_CASCADE_ABORT_AFTER
-from packages.di.factory import create_container_with_dependencies, create_download_manager_factory
+from packages.download_management import DownloadManager
 from packages.file_operations import FileManager
 from packages.progress import ProgressTracker, StatsReporter
 from packages.track_management import TrackManager
@@ -115,17 +115,14 @@ class KaraokeVersionAutomator:
             self.driver, self.wait, challenge_solver=self._solve_bot_challenge
         )
         
-        # Set up dependency injection container
-        self.di_container = create_container_with_dependencies(
-            chrome_manager=self.chrome_manager,
-            file_manager=self.file_manager,
+        self.download_manager = DownloadManager(
+            self.driver,
+            self.wait,
             progress_tracker=self.progress,
-            stats_reporter=self.stats
+            file_manager=self.file_manager,
+            chrome_manager=self.chrome_manager,
+            stats_reporter=self.stats,
         )
-        
-        # Create download manager using dependency injection
-        download_manager_factory = create_download_manager_factory(self.di_container)
-        self.download_manager = download_manager_factory(self.driver, self.wait)
         
         # Connect track manager with progress tracker (still using setter for now)
         if self.progress:

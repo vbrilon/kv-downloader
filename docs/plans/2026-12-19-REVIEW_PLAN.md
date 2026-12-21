@@ -24,9 +24,10 @@
 > tracks) merged in PR #39 (smoke: *Fortunate Son* browser-only, 7/7, audio
 > PASS). **Step 3** (deletions approved at the ⏸: A1–A4, B1–B8, C1 and
 > the file-info cache) merged in PR #40 (smoke: *Fortunate Son*
-> browser-only, 7/7, audio PASS). **Next:** remove `packages/di/` in its own
-> PR (section D of `docs/investigations/2026-12-20-phase4-step3-deletion-candidates.md`),
-> then Phase 5.
+> browser-only, 7/7, audio PASS). `packages/di/` removed in its own PR
+> (section D of `docs/investigations/2026-12-20-phase4-step3-deletion-candidates.md`;
+> smoke: *Fortunate Son* browser-only, 7/7, audio PASS). **Phase 4 done.**
+> **Next:** Phase 5.
 > Fix 5 (F7) still waits on the hypotheses doc's live experiment.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any

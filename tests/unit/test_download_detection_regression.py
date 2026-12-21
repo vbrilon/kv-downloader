@@ -22,8 +22,6 @@ from unittest.mock import Mock
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from packages.di.adapters import FileManagerAdapter
-from packages.di.factory import create_container_with_dependencies
 from packages.file_operations.file_manager import FileManager
 
 
@@ -31,14 +29,12 @@ class TestDownloadDetectionRegression(TestCase):
     """Test download detection and file processing regression scenarios"""
     
     def setUp(self):
-        """Set up test environment with real and adapter file managers"""
+        """Set up test environment with a real file manager"""
         self.temp_dir = Path(tempfile.mkdtemp())
         self.song_folder = self.temp_dir / "Journey_Any Way You Want It"
         self.song_folder.mkdir(exist_ok=True)
-        
-        # Create real FileManager and adapter
+
         self.real_file_manager = FileManager()
-        self.adapter = FileManagerAdapter(self.real_file_manager)
         
         # Mock download filename that would actually be downloaded
         self.downloaded_filename = "Journey_Any_Way_You_Want_It(Intro_Count_(Click_+_Key)_Custom_Backing_Track).mp3"
@@ -52,41 +48,6 @@ class TestDownloadDetectionRegression(TestCase):
         import shutil
         if self.temp_dir.exists():
             shutil.rmtree(self.temp_dir)
-    
-    def test_adapter_method_coverage_for_detection(self):
-        """Test that adapter has all methods needed for download detection"""
-        required_methods = [
-            '_is_audio_file',
-            'clean_downloaded_filename'
-        ]
-        
-        for method_name in required_methods:
-            with self.subTest(method=method_name):
-                self.assertTrue(
-                    hasattr(self.adapter, method_name),
-                    f"FileManagerAdapter missing method: {method_name}"
-                )
-    
-    def test_di_container_integration(self):
-        """Test that the DI container properly wires the FileManagerAdapter"""
-        mock_chrome_manager = Mock()
-        
-        # Create container with real FileManager
-        container = create_container_with_dependencies(
-            chrome_manager=mock_chrome_manager,
-            file_manager=self.real_file_manager
-        )
-        
-        # Get the file manager from container
-        file_manager_from_di = container.get(type(self.adapter).__bases__[0])  # Get IFileManager
-        
-        # Verify it's an adapter wrapping our real file manager
-        self.assertIsInstance(file_manager_from_di, FileManagerAdapter)
-        self.assertEqual(file_manager_from_di._file_manager, self.real_file_manager)
-        
-        # Verify critical methods work
-        test_filename = self.downloaded_filename.lower()
-        self.assertTrue(file_manager_from_di._is_audio_file(test_filename))
     
     def test_generic_backing_track_file_renaming_bug_regression(self):
         """

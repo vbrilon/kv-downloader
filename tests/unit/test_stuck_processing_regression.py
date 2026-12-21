@@ -21,7 +21,6 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock
 
-from packages.di.adapters import FileManagerAdapter
 from packages.download_management.download_manager import DownloadManager
 from packages.file_operations.file_manager import FileManager
 
@@ -37,7 +36,7 @@ class TestStuckProcessingRegression(TestCase):
         self.song_folder.mkdir()
         self.dm = DownloadManager(
             driver=Mock(), wait=Mock(), progress_tracker=Mock(),
-            file_manager=FileManagerAdapter(FileManager()),
+            file_manager=FileManager(),
             chrome_manager=Mock(), stats_reporter=Mock(),
         )
 

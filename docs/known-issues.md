@@ -170,10 +170,11 @@ track if one turns up.
 
 ## First browser download click can get no dialog
 
-**Severity:** Low (costs ~90 s and one retry per miss). Seen in 3 of 6
+**Severity:** Low (costs ~90 s and one retry per miss). Seen in 4 of 7
 browser smoke runs on 2026-12-20: twice on a song's first track (step 1
-runs, `docs/validation/2026-12-20-phase4-step1-smoke.md`) and twice
-mid-song in one run (`docs/validation/2026-12-20-phase4-step3-smoke.md`).
+runs, `docs/validation/2026-12-20-phase4-step1-smoke.md`), twice
+mid-song in one run (`docs/validation/2026-12-20-phase4-step3-smoke.md`)
+and once mid-song (`docs/validation/2026-12-20-remove-di-smoke.md`).
 
 The click produces no download dialog within 30 s and no file in the 60 s
 after; the try fails and the Tier 1 retry downloads the track correctly.

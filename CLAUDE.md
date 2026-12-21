@@ -21,7 +21,7 @@ setup, direct-HTTP per-track downloads.
   link, Homebrew removed that formula: rebuild the venv (README setup).
   Never use plain `venv .` or `--clear` here: the env dir is the repo
   root, so the first overwrites `.gitignore` and the second wipes the repo.
-- **Tests**: `bin/python -m pytest tests/unit/` — 674 tests as of
+- **Tests**: `bin/python -m pytest tests/unit/` — 637 tests as of
   2026-12-20.
 - **Lint/format**: `bin/ruff check .` and `bin/ruff format --check .`
   (`.pre-commit-config.yaml` also lists black, but pre-commit isn't
@@ -39,7 +39,7 @@ setup, direct-HTTP per-track downloads.
 | When you're doing… | Read… |
 |---|---|
 | User-facing setup (install, songs.yaml format, CLI flags) | `README.md` |
-| Anything structural — new package, refactor, DI rewiring, error-handling change | [`docs/architecture.md`](docs/architecture.md) |
+| Anything structural — new package, refactor, component wiring, error-handling change | [`docs/architecture.md`](docs/architecture.md) |
 | Current per-track perf budget + reliability data | [`docs/baselines/`](docs/baselines/) — newest file wins |
 | Working on a specific in-flight feature, OR brainstorming a new design/feature (check for cancelled approaches first) | [`docs/plans/`](docs/plans/) — newest plan wins; cancelled plans include rationale ("don't retry this") |
 | Site DOM behavior, modal open/close, hidden inputs, mixer init script | [`docs/site-flow/`](docs/site-flow/) |
