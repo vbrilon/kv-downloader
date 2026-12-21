@@ -606,8 +606,9 @@ class KaraokeVersionAutomator:
         """Direct-API download that survives a mid-song Fastly challenge.
 
         Reloading the song page routes the challenge through
-        verify_song_access (user solves it in visible mode; headless raises
-        BotChallengeError, stopping the batch). The fresh clearance cookies
+        verify_song_access (_solve_bot_challenge: a headless run pops up a
+        visible window for the user; BotChallengeError, stopping the batch,
+        only if it isn't solved in time). The fresh clearance cookies
         are copied into the HTTP session and the track is retried once.
 
         If HTTP is still challenged while the browser is not, the clearance

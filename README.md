@@ -126,7 +126,8 @@ interrupted (Ctrl-C).
 
 ## 📁 Download Organization
 
-Files are organized in the `downloads/` folder:
+Files are organized in the folder set by `DOWNLOAD_FOLDER` in `.env`
+(default `./downloads/`), one subfolder per song:
 
 ```
 downloads/

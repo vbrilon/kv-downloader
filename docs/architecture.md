@@ -112,7 +112,7 @@ download manager. ~2× faster per track than the legacy path.
 | Module | Role |
 |---|---|
 | `trackslevels.py` | Pure functions for the `trackslevels` query param. Bare-numeric edges (precount flag) preserved verbatim — changing them returns HTTP 500. |
-| `direct_downloader.py` | `DirectDownloader.download_track()`. Calls `basket.php` with new trackslevels, polls `begin_download.html` until the CDN URL hash flips, fetches MP3. Maintains `_last_hash` so subsequent calls skip the re-snapshot. 3× retry with exponential backoff on transient CDN failures. Rejects a fetched body that isn't a whole MP3 (HTML, empty, short of `Content-Length`, under the track floor, no MP3 header); sets an existing `.part` aside as `.part.leftover` first. |
+| `direct_downloader.py` | `DirectDownloader.download_track()`. Calls `basket.php` with new trackslevels, polls `begin_download.html` until a render is both fresh (the CDN URL hash flips) and labelled as the requested track by the server's filename (hash-only, counted in `label_unverified`, when the label can't be resolved), fetches MP3. Maintains `_last_hash` so subsequent calls skip the re-snapshot. 3× retry with exponential backoff on transient CDN failures. Rejects a fetched body that isn't a whole MP3 (HTML, empty, short of `Content-Length`, under the track floor, no MP3 header); sets an existing `.part` aside as `.part.leftover` first. |
 | `session_capture.py` | `capture_session(driver, song_url)` reads cookies, UA, and the basket template from the page's inline `mixer.setLevels` script. Pure parser is unit-tested; Selenium glue is verified by smoke runs. |
 
 ### Reliability: the fallback chain

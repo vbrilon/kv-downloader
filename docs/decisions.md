@@ -373,3 +373,36 @@ runs and risks a CAPTCHA. The click recorder keeps logging every browser
 miss on real runs. If fix 5 is pursued later, fund the content check
 against each track's source audio (hypotheses doc, "Stronger alternative")
 rather than more timing samples.
+
+## 2026-12-20: codebase review complete (Phase 6)
+
+Context: the 2026-12-19 review plan, deleted at the end of Phase 6 (last
+version: `git show f9fb2f3:docs/plans/2026-12-19-REVIEW_PLAN.md`). Entries
+above that cite `docs/plans/2026-12-19-REVIEW_PLAN.md` mean that version.
+
+Phase 6 (PRs #48, #49 and this one): doc-drift over README,
+`docs/architecture.md`, `tools/README.md`, CLAUDE.md and
+`docs/known-issues.md`; where doc and code disagreed and neither was a
+regression, the user chose "fix the docs to match the code". The user chose
+to fix, not record, the last 3 bare `except:` (the popup closer now also
+runs on the main thread, so they swallowed Ctrl-C); smoke:
+`docs/validation/2026-12-20-phase6-small-fixes-smoke.md`. The remaining
+E402s (tests and tools set `sys.path` before importing, to run as scripts)
+are ignored per file in `pyproject.toml`; the one E741 was renamed.
+
+"Done when", checked 2026-12-20:
+- Unit tests in a worktree: **PASS** (658 passed, 11 deselected). In the
+  primary checkout after `pull --ff-only`: run by the user after this merge
+  (the agent may not run git there); result in the handoff.
+- Ruff: no `F401`, `F541`, `I001`, no deprecated-config warning; `E722`
+  and `F841` zero everywhere: **PASS** (`ruff check .` reports 0).
+- Remaining rule codes recorded with a reason: **PASS** (`pyproject.toml`
+  per-file ignores).
+- Every Phase 2–5 item decided, implemented or recorded: **PASS**. F7
+  (fix 5) is parked by "no more 503 experiment rounds for now"; F27 (slow
+  first solo) did not show in the Phase 5 measurement (solo, verify, click
+  ~0.5 s); F31 and F32 went to `docs/known-issues.md`, "Phase 3 minor
+  findings left open".
+- Docs pass the doc-drift check: **PASS** for the claims checked. Dated
+  records (investigations, baselines, validation notes, handoff archives)
+  were left as written.
