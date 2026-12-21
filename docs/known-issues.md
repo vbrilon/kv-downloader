@@ -217,23 +217,25 @@ which a bot check could notice; no CAPTCHA appeared in the first 3 runs.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 
-**Severity:** Low–Medium. Costs time, not data: on 2026-10-13 three of
-~65 tracks took 317 s, 481 s and 353 s, with no retries and complete,
-label-verified files.
+**Severity:** Low. Costs time, not data: on 2026-10-13 three of ~65 tracks
+took 317 s, 481 s and 353 s, with no retries and complete, label-verified
+files.
 
 **Source:** `docs/investigations/2026-10-13-legacy-download-external-volume.md`
 § "Also found".
 
-**What we know:** the render wait is capped at 25 s and no retries or 503s
-were logged, so the time was most likely the CDN transfer — `_fetch_mp3`'s
-`timeout=180` is per-read, so a slow trickle never trips it. Not proven:
-step timing (`basket/render/transfer` on each `✅ direct-API` line) was only
-added afterwards (PR #5).
+**Mitigated 2026-12-20** (`docs/decisions.md`, "MP3 transfer deadline"): each
+fetch try now has a total deadline, `MP3_TRANSFER_DEADLINE_S` (90 s), and
+`_fetch_mp3_with_retry` reconnects after one.
 
-**Fix sketch:** once a slow line confirms `transfer` dominates, add a total
-deadline (e.g. 60 s) to the streaming loop in `_fetch_mp3` that raises
-`MP3FetchError` so `_fetch_mp3_with_retry` reconnects. (A short read against
-`Content-Length` is already rejected, since fix 2.)
+**Still open:**
+- Not proven that the transfer was the slow step (step timing came later,
+  PR #5), nor that a reconnect is faster than a slow CDN. Watch real runs for
+  `transfer passed the 90s deadline` warnings and for the `transfer` time on
+  `✅ direct-API` lines; if all 3 tries keep hitting it, raise the deadline
+  or drop the retry for this case.
+- The deadline is checked as each chunk arrives, so a connection sending
+  nothing at all still waits out the per-read `timeout=180`.
 
 ---
 

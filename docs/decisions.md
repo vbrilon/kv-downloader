@@ -420,3 +420,24 @@ are ignored per file in `pyproject.toml`; the one E741 was renamed.
   calling `setup_folders()` before `setup_driver()` in `karaoke_automator.py`
   and `tools/probe_track_mapping.py`; a missing drive now raises before
   Chrome starts. Test: `test_missing_download_root_fails_before_chrome_starts`.
+
+## 2026-12-20: MP3 transfer deadline
+
+What: `_fetch_mp3` gives each fetch try a total deadline,
+`MP3_TRANSFER_DEADLINE_S` = 90 s (`direct_downloader.py`). Past it the try
+raises `MP3FetchError`, the `.part` is removed, and `_fetch_mp3_with_retry`
+reconnects (3 tries). Test: `TestTransferDeadline`.
+
+Why: the request's `timeout=180` is per read, so a slow trickle never trips
+it; three tracks took 5–8 min on 2026-10-13. The user chose to build it
+before a slow `transfer` time was logged (the known-issue's precondition),
+since the elimination evidence is strong and the downside is bounded.
+
+Trade-offs accepted:
+- 90 s, not the sketch's 60 s: about 7× the slowest normal transfer seen
+  (12.2 s, 5.7 MB), leaving room for a long song on a slow connection.
+- Worst case, 3 tries each hit the deadline: about 4.5 min, then the track
+  fails as other fetch errors do. Close to the old worst case.
+- The live smoke can't make the CDN slow: the new path is covered by unit
+  tests only. Open questions stay in `docs/known-issues.md`, "Slow
+  direct-API MP3 transfers".

@@ -44,6 +44,12 @@ from .trackslevels import MixerTrack, build_trackslevels
 
 logger = logging.getLogger(__name__)
 
+# Total time one MP3 fetch try may take. The request's `timeout=180` is per
+# read, so a slow trickle never trips it (2026-10-13: three tracks took
+# 317-481 s). Past this the try fails and `_fetch_mp3_with_retry` reconnects.
+# Normal transfers take 2-12 s (docs/decisions.md, "MP3 transfer deadline").
+MP3_TRANSFER_DEADLINE_S = 90.0
+
 
 # ----------------------------------------------------------------------
 # Errors
@@ -612,6 +618,7 @@ class DirectDownloader:
         # re-runs skip any existing .mp3, so a truncated one left by an
         # interrupted run would never be re-fetched.
         part = dest.with_name(dest.name + ".part")
+        deadline = time.monotonic() + MP3_TRANSFER_DEADLINE_S
         try:
             with self.session.get(
                 url, headers=headers, stream=True, timeout=180
@@ -642,6 +649,12 @@ class DirectDownloader:
                         for chunk in r.iter_content(1 << 16):
                             f.write(chunk)
                             size += len(chunk)
+                            if time.monotonic() > deadline:
+                                raise MP3FetchError(
+                                    f"transfer passed the "
+                                    f"{MP3_TRANSFER_DEADLINE_S:.0f}s deadline "
+                                    f"after {size} bytes"
+                                )
                     self._check_mp3_body(r, part, size, url)
                     os.replace(part, dest)
                 finally:

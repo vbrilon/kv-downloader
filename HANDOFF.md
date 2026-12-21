@@ -41,7 +41,7 @@ Next actions:
    § "How to confirm the cause". Then the real run downloads into the
    real folder (new songs only).
 2. Otherwise, ask the user what to work on next. Candidates, smallest
-   first (`docs/known-issues.md`): a total deadline on slow direct-API MP3 transfers; verifying
+   first (`docs/known-issues.md`): verifying
    direct-API at a changed key (needs a live run).
    Check `docs/plans/` for cancelled approaches before designing anything.
 
