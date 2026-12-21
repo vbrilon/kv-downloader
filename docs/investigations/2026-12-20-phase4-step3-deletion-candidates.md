@@ -5,8 +5,11 @@ Routed from the CLAUDE.md doc index and the review plan
 findings doc's "Feed for Phase 4", the dead-code inventory § 4 (`packages/di/`),
 known-issues "Leftovers from the Phase 2 deletions", and the deferred minors
 from Phase 4 step 2. Re-checked by grep at `f46a310` (main after PR #39);
-line numbers are from that commit. **Nothing here is deleted until the user
-approves it**; the outcome goes in `docs/decisions.md`.
+line numbers are from that commit. **Outcome (2026-12-20):** the user approved
+A1–A4, B1–B8 and C1, and they were deleted in PR #40 (`docs/decisions.md`,
+"Phase 4 step 3 deletions"). Deleting A2 left the file-info cache and
+`FILE_OPERATION_MAX_WAIT` with no caller; the user approved those too (see
+"Found while deleting"). D waits for its own PR.
 
 "Callers" counts production code (`karaoke_automator.py`, `packages/`,
 `tools/`); tests and docs are listed apart. The grep for each row is the
@@ -76,3 +79,15 @@ a large deletion diff. Or keep it: it costs reading time, not run time.
   used by `tools/probe_track_mapping.py` (a kept tool). Keep.
 - The single `try` around the partial scan and the float in the readiness
   warning (step 2 minors): small fixes, not deletions; Phase 6.
+
+## Found while deleting
+
+- **With A2:** `FileManager`'s 2-second file-info cache
+  (`_invalidate_cache_if_expired`, `_get_cached_path_info`,
+  `_cache_path_info`, `_get_file_info`, `_scan_directory_cached`), the
+  `_matches_karaoke_patterns` helper, their DI-adapter forwarders and the
+  `FILE_OPERATION_MAX_WAIT` setting: only the deleted method used them.
+  Approved by the user at a second ⏸ and deleted.
+- **With A1 and A4:** `TRACK_MATCH_MIN_RATIO` and
+  `PROGRESS_UPDATE_LOG_INTERVAL`, constants only those functions read.
+  Deleted with them.
