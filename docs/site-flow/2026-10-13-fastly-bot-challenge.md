@@ -80,6 +80,13 @@ to the download folder's volume — see
   `verify_song_access` catches it.
 - `capture_session` navigates on its own only if not already on the song
   page (normally it is, right after `verify_song_access`).
+- **Repeated `begin_download.html` requests from the browser trigger the
+  challenge.** 2026-12-20, a diagnostic polled it with the page's own
+  `fetch` every ~3.7 s after a basket.php 503: 13 polls (47 s) got the
+  MP3 link, then every reply was the challenge page, the next two browser
+  tracks failed and the next song asked for a CAPTCHA. A normal click makes
+  one such request. Keep diagnostic polling sparse and short
+  (`docs/investigations/2026-12-19-basket-503-hypotheses.md`, "Experiment 1").
 - A `CaptureError` on the first song page right after a solved CAPTCHA was
   transient on 2026-12-19 (rerun was clean); see
   `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`

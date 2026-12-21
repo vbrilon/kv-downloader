@@ -8,7 +8,8 @@ browser path and made its folder poll 0.5 s
 ([`docs/baselines/2026-12-20-browser-path-phase5.md`](docs/baselines/2026-12-20-browser-path-phase5.md)).
 Last, a click recorder found that a "no dialog" miss was a basket.php 503,
 not a lost click (`docs/known-issues.md`, "First browser download click can
-get no dialog").
+get no dialog"), and a first 503 experiment plus a direct-API smoke ran
+(`docs/investigations/2026-12-19-basket-503-hypotheses.md`, "Experiment 1").
 
 ## Next session: start here
 
@@ -46,9 +47,10 @@ Next actions:
    "Done when" list, outcome to `docs/decisions.md`, delete the plan).
 2. Small fixes for Phase 6: one try/except wraps the whole partial scan in
    `_check_for_in_progress_downloads`; the readiness warning prints a float.
-3. **Standing follow-up the user asked for:** when a Fastly CAPTCHA next
-   appears and the user solves it, run a scratch-folder direct-API smoke
-   at once (clearance lasts ~1 h). The user tells you when.
+3. **503 experiment, round 2** (only if the user wants it): the first round
+   caught one 503 (late render done within 30 s, right audio) but its
+   polling triggered Fastly's challenge. Design and cost: hypotheses doc,
+   "Experiment 1". Ask before any live run.
 4. Ask whether there are new songs to download; if yes, run the
    rename-revert confirm-cause procedure first
    (`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
@@ -62,13 +64,14 @@ Next actions:
   deselected; **PASS** ruff (no new findings); **PASS** review (3 Important
   fixed); **PASS** smoke, *Tush* 10/10, *Plush* 10/10, *One Way Or Another*
   11/11 browser-only, audio PASS on all.
-- **NOT TESTED live:** late-file wait, stall, stop-after-3 (unit-tested);
-  direct-API (Fastly); a `show_progress=False` run (unit-tested).
+- Direct-API live: **PASS** 2026-12-20, *Fortunate Son* 7/7, audio 7/7
+  (`docs/validation/2026-12-20-direct-api-smoke.md`). Stop-after-3 ran
+  live once (the experiment, *Just A Girl*).
+- **NOT TESTED live:** stall (unit-tested); a `show_progress=False` run
+  (unit-tested).
 
 ## Blocked / waiting
 
-- Direct-API live check: needs a CAPTCHA solve first (follow-up 3). That
-  run also calibrates `tools/audio_check.py`'s `LOW` floor.
 - The missed-dialog wait (~90 s per miss): the one recorded miss was a
   basket.php 503, so the wait protects against a late render and stays.
   Shortening it needs fix 5's experiment (when does a 503'd render
