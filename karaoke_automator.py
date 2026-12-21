@@ -27,7 +27,12 @@ from packages.utils.bot_challenge import (
     notify_user,
     wait_for_clearance,
 )
-from packages.utils.track_files import is_usable_track, set_aside
+from packages.utils.track_files import (
+    clear_set_aside_record,
+    is_usable_track,
+    set_aside,
+    set_aside_this_run,
+)
 
 # Chrome died: nothing else in the run can work. Re-raised past the
 # per-track `except Exception` handlers so the run stops.
@@ -207,6 +212,7 @@ class KaraokeVersionAutomator:
         One song's unexpected error is recorded and the run moves on; only
         the run-stoppers (Chrome gone, an unsolved CAPTCHA) end the batch.
         """
+        clear_set_aside_record()
         try:
             if not self._setup_automation_session():
                 return False
@@ -1098,7 +1104,9 @@ class KaraokeVersionAutomator:
 
     def _display_failure_summary(self):
         """Print the end-of-run summary. Returns True only when every expected
-        track is on disk, no song failed, and the run wasn't cut short."""
+        track is on disk, no song failed, and the run wasn't cut short.
+        Files set aside this run are listed either way; they don't make the
+        run unclean."""
         clean = not (self._final_missing or self._song_failures
                      or self._flag_error or self._abort_reason)
         if clean:
@@ -1106,6 +1114,7 @@ class KaraokeVersionAutomator:
                 print("\n✅ All tracks downloaded successfully!")
             else:
                 logging.info("All tracks downloaded successfully!")
+            self._report_set_aside_files()
             return True
 
         lines = []
@@ -1131,7 +1140,23 @@ class KaraokeVersionAutomator:
         log = logging.info if self.show_progress else logging.error
         for line in lines:
             log(line)
+        self._report_set_aside_files()
         return False
+
+    def _report_set_aside_files(self):
+        """List every file set aside as `.leftover` this run (never deleted:
+        the user checks and deletes them)."""
+        paths = set_aside_this_run()
+        if not paths:
+            return
+        lines = [f"📦 SET ASIDE ({len(paths)}), kept for you to check and delete:"]
+        lines += [f"  - {path}" for path in paths]
+        if self.show_progress:
+            print("\n".join(lines))
+        # Printed already: file only. Otherwise WARNING, so the console shows it.
+        log = logging.info if self.show_progress else logging.warning
+        for line in lines:
+            log(line)
 
     def _finish_song_processing(self, song):
         """Complete song processing and cleanup"""

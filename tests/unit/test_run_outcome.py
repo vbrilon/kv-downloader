@@ -6,6 +6,7 @@ Plan: docs/plans/2026-12-20-honest-reporting.md (findings F1-F4, F13, F24,
 F25 in docs/investigations/2026-12-19-codebase-review-findings.md).
 """
 
+import logging
 from unittest.mock import Mock, patch
 
 import pytest
@@ -15,6 +16,7 @@ import karaoke_automator
 from packages.download_management.direct_api.direct_downloader import MixGenTimeout
 from packages.progress.stats_reporter import StatsReporter
 from packages.utils.bot_challenge import BotChallengeError
+from packages.utils.track_files import clear_set_aside_record, set_aside, set_aside_this_run
 from tests.automator_helpers import BASS, DRUMS, FAKE_MP3, SONG, make_automator, write_track
 
 SUCCESS = "All tracks downloaded successfully"
@@ -508,3 +510,69 @@ def test_interrupt_before_first_song_says_so(automator):
         automator.run_automation()
 
     assert "before any song's tracks were listed" in automator._abort_reason
+
+
+# --- Set-aside files are listed (docs/known-issues.md, "Direct-API safety limits")
+
+
+def test_clean_summary_lists_files_set_aside_this_run(automator, song_dir, capsys):
+    clear_set_aside_record()
+    junk = song_dir / "Bass.mp3.part"
+    junk.write_bytes(b"partial")
+    moved = set_aside(junk)
+
+    assert automator._display_failure_summary() is True
+    out = capsys.readouterr().out
+    assert f"✅ {SUCCESS}!" in out
+    assert "SET ASIDE (1)" in out
+    assert str(moved) in out
+    clear_set_aside_record()
+
+
+def test_unclean_summary_lists_files_set_aside_this_run(automator, song_dir, capsys):
+    clear_set_aside_record()
+    junk = song_dir / "Bass.mp3"
+    junk.write_bytes(b"<html>")
+    moved = set_aside(junk)
+    automator._abort_reason = "interrupted"
+
+    assert automator._display_failure_summary() is False
+    out = capsys.readouterr().out
+    assert "SET ASIDE (1)" in out and str(moved) in out
+    clear_set_aside_record()
+
+
+def test_no_set_aside_block_when_nothing_was_set_aside(automator, capsys):
+    clear_set_aside_record()
+
+    automator._display_failure_summary()
+
+    assert "SET ASIDE" not in capsys.readouterr().out
+
+
+def test_set_aside_list_reaches_the_console_without_progress_display(
+        automator, song_dir, caplog):
+    clear_set_aside_record()
+    junk = song_dir / "Bass.mp3.part"
+    junk.write_bytes(b"partial")
+    moved = set_aside(junk)
+    automator.show_progress = False
+
+    with caplog.at_level(logging.INFO):
+        assert automator._display_failure_summary() is True
+
+    listed = [r for r in caplog.records if str(moved) in r.getMessage()]
+    assert listed and all(r.levelno == logging.WARNING for r in listed)
+    clear_set_aside_record()
+
+
+def test_run_automation_forgets_set_asides_of_an_earlier_run(automator, tmp_path):
+    clear_set_aside_record()
+    old = tmp_path / "old.mp3"
+    old.write_bytes(b"x")
+    set_aside(old)
+    automator._setup_automation_session = Mock(return_value=False)
+
+    automator.run_automation()
+
+    assert set_aside_this_run() == []

@@ -19,6 +19,21 @@ MIN_TRACK_BYTES = 256 * 1024
 
 LEFTOVER_SUFFIX = ".leftover"
 
+# Every path set_aside created since the last clear: the end-of-run summary
+# lists them, so they aren't only a mid-run WARNING the progress display
+# can scroll away.
+_set_aside_paths: list[Path] = []
+
+
+def set_aside_this_run() -> list[Path]:
+    """The paths set_aside created since clear_set_aside_record()."""
+    return list(_set_aside_paths)
+
+
+def clear_set_aside_record() -> None:
+    """Start a new run's record of set-aside paths."""
+    _set_aside_paths.clear()
+
 
 def has_mp3_header(head: bytes) -> bool:
     """True for an ID3 tag or an MPEG audio frame sync."""
@@ -43,8 +58,9 @@ def is_usable_track(path: Path) -> bool:
 
 
 def set_aside(path: Path) -> Path:
-    """Rename `path` to the first free `<name>.leftover[.N]` beside it and
-    return the new path. Never overwrites; OSError propagates."""
+    """Rename `path` to the first free `<name>.leftover[.N]` beside it,
+    record the new path for the summary, and return it. Never overwrites;
+    OSError propagates."""
     size = path.stat().st_size
     candidate = path.with_name(path.name + LEFTOVER_SUFFIX)
     n = 0
@@ -52,5 +68,6 @@ def set_aside(path: Path) -> Path:
         n += 1
         candidate = path.with_name(f"{path.name}{LEFTOVER_SUFFIX}.{n}")
     os.rename(path, candidate)
+    _set_aside_paths.append(candidate)
     logger.warning(f"set aside {path.name} ({size} bytes) as {candidate.name}")
     return candidate

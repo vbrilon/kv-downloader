@@ -21,8 +21,8 @@ setup, direct-HTTP per-track downloads.
   link, Homebrew removed that formula: rebuild the venv (README setup).
   Never use plain `venv .` or `--clear` here: the env dir is the repo
   root, so the first overwrites `.gitignore` and the second wipes the repo.
-- **Tests**: `bin/python -m pytest tests/unit/` — 662 tests as of
-  2026-12-20.
+- **Tests**: `bin/python -m pytest tests/unit/` — 668 tests as of
+  2026-12-21.
 - **Lint/format**: `bin/ruff check .` and `bin/ruff format --check .`
   (`.pre-commit-config.yaml` also lists black, but pre-commit isn't
   installed in the venv).

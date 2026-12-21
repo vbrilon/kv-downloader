@@ -83,15 +83,14 @@ staging too.
 **Source:** gate 2 review of Phase 3 fix 2, 2026-12-20
 (`docs/decisions.md`, "2026-12-20: direct-API safety").
 
-**Fix sketch:** list set-aside paths in the end-of-run summary; apply the
-basket.php never-sent test to begin_download errors so a dead network fails
-the track instead.
+**Fix sketch:** apply the basket.php never-sent test to begin_download
+errors so a dead network fails the track instead.
 
 - `.leftover` files (set-aside junk `.mp3`, a kept `.part`, or a `.crdownload`
-  set aside at song start) are only
-  logged, as a WARNING mid-run that the progress display can scroll away;
-  the summary doesn't list them. They pile up one per run for a track that
-  keeps downloading junk. Check with the `find` in
+  set aside at song start) are listed in the summary of the run that set
+  them aside (since 2026-12-21), not in later runs'. They pile up one per
+  run for a track that keeps downloading junk, until deleted by hand. Find
+  older ones with the `find` in
   `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`.
 - After a bot check on the MP3 fetch, the retry can't succeed for a track
   whose server label names no known track (hash-only fallback): the same
