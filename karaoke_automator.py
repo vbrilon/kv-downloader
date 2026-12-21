@@ -15,7 +15,7 @@ from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowEx
 from packages.authentication import LoginManager
 from packages.browser import ChromeManager
 from packages.configuration import ConfigurationManager
-from packages.configuration.config import BETWEEN_TRACKS_PAUSE
+from packages.configuration.config import BETWEEN_TRACKS_PAUSE, BROWSER_CASCADE_ABORT_AFTER
 from packages.di.factory import create_container_with_dependencies, create_download_manager_factory
 from packages.file_operations import FileManager
 from packages.progress import ProgressTracker, StatsReporter
@@ -453,9 +453,32 @@ class KaraokeVersionAutomator:
             # checks the key on the page before every download.
             logging.info(f"🎵 key {key:+d}: browser downloads (direct-API not verified at a changed key)")
 
-        for track in tracks_to_process:
-            self._download_single_track(song, track, song_key)
+        self._download_tracks_browser(song, tracks_to_process, song_key)
+
+    def _download_tracks_browser(self, song, tracks, song_key):
+        """Browser downloads for `tracks` of one song. After
+        BROWSER_CASCADE_ABORT_AFTER failed tracks in a row the song is
+        stopped: the rest are skipped and the song's queued failures leave
+        the retry queue, so it is retried nowhere this run (docs/decisions.md,
+        "2026-12-20: browser path time limits", items 3 and 5)."""
+        consecutive_failures = 0
+        for position, track in enumerate(tracks):
+            if self._download_single_track(song, track, song_key):
+                consecutive_failures = 0
+            else:
+                consecutive_failures += 1
             time.sleep(BETWEEN_TRACKS_PAUSE)  # Brief pause between tracks
+            if consecutive_failures >= BROWSER_CASCADE_ABORT_AFTER:
+                rest = tracks[position + 1:]
+                logging.error(
+                    f"❌ {consecutive_failures} browser downloads in a row failed for "
+                    f"'{song['name']}': skipping its remaining tracks")
+                reason = f"skipped after {BROWSER_CASCADE_ABORT_AFTER} browser failures in a row"
+                for skipped in rest:
+                    self._record_skip_due_to_cascade_abort(song, skipped, reason=reason)
+                self.failed_downloads = [f for f in self.failed_downloads
+                                         if f['song'] is not song]
+                return
 
     def _download_all_tracks_direct_api(self, song, tracks_to_process, song_key):
         """Direct-API path: capture the session once, then download every
@@ -480,9 +503,7 @@ class KaraokeVersionAutomator:
                 f"❌ direct-API capture failed: {e} — falling back to legacy "
                 f"Selenium download for this song"
             )
-            for track in tracks_to_process:
-                self._download_single_track(song, track, song_key)
-                time.sleep(BETWEEN_TRACKS_PAUSE)
+            self._download_tracks_browser(song, tracks_to_process, song_key)
             return
 
         # The render follows these params, not the page: send the song's key
@@ -531,13 +552,11 @@ class KaraokeVersionAutomator:
 
         consecutive_failures = 0
         abort_remaining = False
-        song_on_browser = False
-        for track in tracks_to_process:
-            if song_on_browser or not self.direct_api:
-                # Fast path untrusted or blocked for this song: use the browser.
-                self._download_single_track(song, track, song_key)
-                time.sleep(BETWEEN_TRACKS_PAUSE)
-                continue
+        for position, track in enumerate(tracks_to_process):
+            if not self.direct_api:
+                # Fast path blocked for the run: the browser takes the rest.
+                self._download_tracks_browser(song, tracks_to_process[position:], song_key)
+                break
             if abort_remaining:
                 self._record_skip_due_to_cascade_abort(song, track)
                 continue
@@ -557,13 +576,12 @@ class KaraokeVersionAutomator:
                     f"tracks; switching the rest of '{song['name']}' to "
                     f"browser downloads"
                 )
-                song_on_browser = True
-                self._download_single_track(song, track, song_key)
-                time.sleep(BETWEEN_TRACKS_PAUSE)
-                continue
+                self._download_tracks_browser(song, tracks_to_process[position:], song_key)
+                break
             if not self.direct_api:
-                time.sleep(BETWEEN_TRACKS_PAUSE)
-                continue
+                # Run-wide switch on this track: the browser takes it and the rest.
+                self._download_tracks_browser(song, tracks_to_process[position:], song_key)
+                break
             if success:
                 consecutive_failures = 0
             else:
@@ -604,7 +622,8 @@ class KaraokeVersionAutomator:
         If HTTP is still challenged while the browser is not, the clearance
         has expired and there is no CAPTCHA to solve (seen 2026-10-13, ~1h
         after a solve). The rest of the run switches to browser downloads,
-        starting with this track.
+        starting with this track: this sets direct_api False and returns
+        None, and the caller hands the track and the rest to the browser.
         """
         try:
             return self._download_single_track_direct_api(
@@ -625,18 +644,17 @@ class KaraokeVersionAutomator:
                     "switching to browser downloads for the rest of this run"
                 )
                 self.direct_api = False
-                self._download_single_track(song, track, song_key)
                 return None
 
-    def _record_skip_due_to_cascade_abort(self, song, track):
+    def _record_skip_due_to_cascade_abort(self, song, track,
+                                          reason="skipped after consecutive direct-API failures"):
         """Skip a track without attempting it — used after the direct-API
-        path has hit the consecutive-failure cap for a song. A track already
-        on disk (from an earlier run) still counts as present."""
+        or browser path has hit its consecutive-failure cap for a song. A
+        track already on disk (from an earlier run) still counts as present."""
         track_name = self.sanitize_filename(track['name'])
         if self._track_file_already_exists(song, track_name):
             self._record_skip_existing(song, track, track_name)
             return
-        reason = "skipped after consecutive direct-API failures"
         logging.warning(f"⏭️  Skipping {track_name}: {reason}")
         if self.progress:
             self.progress.update_track_status(track['index'], 'failed')

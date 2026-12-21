@@ -35,7 +35,7 @@ packages/
 - **`config.py`**: centralized constants — WebDriver timeouts
   (`WEBDRIVER_DEFAULT_TIMEOUT`, …), sleep intervals
   (`PROGRESS_UPDATE_INTERVAL`, …), retry limits and polling intervals
-  (`DOWNLOAD_MAX_WAIT`, …), file-match ratios, UI constants.
+  (`BROWSER_FILE_START_LIMIT`, …), file-match ratios, UI constants.
   Consumers bind values at import (`from ...config import X`). To
   override a value at run time or in a test, patch it in the consuming
   module, e.g. `packages.file_operations.file_manager.FILE_OPERATION_MAX_WAIT`.
@@ -142,7 +142,9 @@ The Tier 1 (same song) and Tier 2 (end of run) legacy retries in
 `karaoke_automator` take legacy-path failures, plus any track counted as
 downloaded whose final `<track>.mp3` is missing from the song folder
 (`_queue_missing_track_files`, added 2026-12-19). A retry entry leaves the
-queue only when its retry succeeds.
+queue only when its retry succeeds, or when the browser path stops its song
+after 3 failed tracks in a row (`_download_tracks_browser`; then the song
+is retried nowhere this run).
 
 ### End of run: the summary is the song folder
 
@@ -212,8 +214,9 @@ are still wrong. Why: `docs/decisions.md`,
 - `_execute_download_action()` — click + progress update
 - `_monitor_download_completion()` — Chrome download manager monitoring
 
-Cross-mode (headless vs visible) timing differences are accommodated by
-a 30 s server-generation buffer before active monitoring kicks in.
+Each browser try has one deadline counted from the click, and a song
+stops after 3 failed browser tracks in a row: `docs/decisions.md`,
+"2026-12-20: browser path time limits (Phase 4 step 2)".
 
 ---
 

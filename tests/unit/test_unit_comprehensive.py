@@ -269,7 +269,6 @@ class TestDownloadFunctionality(unittest.TestCase):
         # Set up mock file manager
         mock_file_manager = Mock()
         mock_file_manager.setup_song_folder.return_value = Path("/tmp/test")
-        mock_file_manager.wait_for_download_to_start.return_value = True
 
         # progress_tracker.tracks must be iterable for _setup_download_context's fallback lookup
         mock_progress_tracker = Mock()
@@ -295,6 +294,7 @@ class TestDownloadFunctionality(unittest.TestCase):
                 res['success'] = True
             stub_thread = Mock()
             stub_thread.join = Mock()
+            stub_thread.is_alive.return_value = False
             return stub_thread
 
         with patch.object(download_manager, 'extract_song_folder_name', return_value="Test Song"), \
@@ -337,7 +337,6 @@ class TestDownloadFunctionality(unittest.TestCase):
         # Set up mock file manager
         mock_file_manager = Mock()
         mock_file_manager.setup_song_folder.return_value = Path("/tmp/test")
-        mock_file_manager.wait_for_download_to_start.return_value = True
 
         # progress_tracker.tracks must be iterable for _setup_download_context's fallback lookup
         mock_progress_tracker = Mock()
@@ -361,6 +360,7 @@ class TestDownloadFunctionality(unittest.TestCase):
                 res['success'] = True
             stub_thread = Mock()
             stub_thread.join = Mock()
+            stub_thread.is_alive.return_value = False
             return stub_thread
 
         with patch.object(download_manager, 'extract_song_folder_name', return_value="Test Song"), \

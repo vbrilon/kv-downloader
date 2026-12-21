@@ -92,11 +92,11 @@ def test_classify_detail_names_the_key():
     assert "key suffix +2, expected +0" in detail
 
 
-def test_fallback_without_names_is_exact_only(caplog):
-    with caplog.at_level(logging.WARNING):
-        cls, _ = classify_download(raw("Bass"), "Synth Bass", None, 0)
+def test_fallback_without_names_is_exact_only():
+    # The "no song track list" warning is the monitor's, once per track
+    # (test_browser_time_limits.test_no_list_warning_once).
+    cls, _ = classify_download(raw("Bass"), "Synth Bass", None, 0)
     assert cls == "unidentified"
-    assert "no song track list" in caplog.text
 
 
 # --- the monitor ------------------------------------------------------
@@ -235,13 +235,12 @@ def test_snapshot_taken_before_click(tmp_path):
     dm._validate_pre_download_requirements = Mock(return_value=True)
     dm._execute_download_action = Mock(
         side_effect=lambda *a, **k: write_mp3(tmp_path / raw("Drum_Kit")))
-    dm.file_manager.wait_for_download_to_start = Mock(return_value=True)
     captured = {}
 
     def fake_start(*args, **kwargs):
         captured.update(kwargs)
         t = Mock()
-        t.join = Mock()
+        t.is_alive.return_value = False
         return t
 
     dm.start_completion_monitoring = fake_start
@@ -330,12 +329,13 @@ def test_download_current_mix_without_track_list_passes_empty_names(tmp_path):
     dm._navigate_and_find_download_button = Mock(return_value=Mock())
     dm._validate_pre_download_requirements = Mock(return_value=True)
     dm._execute_download_action = Mock()
-    dm.file_manager.wait_for_download_to_start = Mock(return_value=True)
     captured = {}
 
     def fake_start(*args, **kwargs):
         captured.update(kwargs)
-        return Mock()
+        t = Mock()
+        t.is_alive.return_value = False
+        return t
 
     dm.start_completion_monitoring = fake_start
     dm.download_current_mix("https://x/song.html", "Synth Bass", song_folder="Song",
