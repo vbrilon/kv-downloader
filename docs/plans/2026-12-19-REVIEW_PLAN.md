@@ -20,9 +20,10 @@
 > It runs in three steps; fix 6 is step 1. **Step 1** (browser file
 > identity, F8, F14–F16, F20, F26, F29) merged in PR #38 (smoke:
 > *Fortunate Son* browser-only at 0 and −1, 7/7 each, audio PASS).
-> **Next:** step 2 (timeouts, F33, a bounded wait for a late render),
-> then step 3 (deletions: evidence table, user OK at a ⏸). Fix 5 (F7)
-> still waits on the hypotheses doc's live experiment.
+> **Step 2** (browser time limits, F33, late-file wait, stop after 3 failed
+> tracks) merged in PR #39 (smoke: *Fortunate Son* browser-only, 7/7, audio
+> PASS). **Next:** step 3 (deletions: evidence table, user OK at a ⏸).
+> Fix 5 (F7) still waits on the hypotheses doc's live experiment.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.

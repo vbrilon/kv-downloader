@@ -1,21 +1,23 @@
 # HANDOFF
 
 Last session: 2026-12-20 (no dated archive: state only). It picked the
-legacy path's role (Phase 4, option 2) and built and merged **Phase 4
-step 1, browser file identity, in PR #38**. Gates 1 and 2 ran, plus two
-smoke runs. Why: `docs/decisions.md`, "2026-12-20: the legacy Selenium path's
-role (Phase 4)" and "2026-12-20: browser path file identity (Phase 4 step 1)".
+legacy path's role (Phase 4, option 2) and merged **Phase 4 step 1
+(browser file identity, PR #38)** and **step 2 (browser time limits,
+PR #39)**, each with both gates and smoke runs. Why: `docs/decisions.md`,
+the three 2026-12-20 Phase 4 entries.
 
 ## Next session: start here
 
 Read first, in order:
 1. [`docs/plans/2026-12-19-REVIEW_PLAN.md`](docs/plans/2026-12-19-REVIEW_PLAN.md):
    the STATUS line, Ground rules, Review gates, then Phase 4.
-2. `docs/decisions.md`, the two Phase 4 entries above (item 7 of the
-   second says what step 2 owns).
+2. [`docs/investigations/2026-12-19-codebase-review-findings.md`](docs/investigations/2026-12-19-codebase-review-findings.md)
+   § "Feed for Phase 4" (the deletion candidates) and
+   [`docs/investigations/2026-12-19-dead-code-inventory.md`](docs/investigations/2026-12-19-dead-code-inventory.md)
+   (the evidence-table format).
 3. [`docs/known-issues.md`](docs/known-issues.md): "Legacy Selenium
-   fallback timeouts unbounded", "Browser file-identity limits (Phase 4
-   step 1)" and "First browser download click can get no dialog".
+   fallback timeouts unbounded" (what remains after step 2) and "First
+   browser download click can get no dialog".
 4. [`docs/validation/smoke-test-recipe.md`](docs/validation/smoke-test-recipe.md),
    before any live run.
 
@@ -37,31 +39,37 @@ Rules to keep in mind:
   no `#`.
 
 Next actions:
-1. **Phase 4 step 2: bound the browser path's timeouts.** Scope: the
-   known-issues "timeouts unbounded" fix sketch, F33 (start detection fires
-   on any audio file, including a stray), a bounded wait for a late render
-   after a failed browser track, and the first-click miss. Plan it
-   (writing-plans), gate 1, build, gate 2, one smoke run.
-2. Then step 3: deletions, each with an evidence table and the user's OK.
-3. **Standing follow-up the user asked for:** when a Fastly CAPTCHA next
+1. **Phase 4 step 3: deletions.** Build the evidence table for the
+   "Feed for Phase 4" items (now including
+   `FileManager.wait_for_download_to_start`, which has no production caller
+   since step 2), show it to the user (⏸), delete only what they approve.
+2. Step 2's deferred minors (none blocking), for step 3 or later:
+   `_update_progress_if_needed` can no longer fire (browser progress %
+   never shows); the direct loop's top `if not self.direct_api` branch is
+   unreachable; one try/except around the whole partial scan; the
+   readiness warning prints a float. The first two are deletion candidates.
+3. The first-click miss: when a run logs `🔎 No-dialog page state`, read
+   it (known-issues) before proposing a fix.
+4. **Standing follow-up the user asked for:** when a Fastly CAPTCHA next
    appears and the user solves it, run a scratch-folder direct-API smoke
    at once (clearance lasts ~1 h). The user tells you when.
-4. Ask whether there are new songs to download; if yes, run the
+5. Ask whether there are new songs to download; if yes, run the
    rename-revert confirm-cause procedure first
    (`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
    § "How to confirm the cause").
 
 ## Repo state
 
-- `main` includes PR #38 (Phase 4 step 1).
-- Last verification (step 1 branch):
-  - **PASS:** unit tests, 661 passed / 11 deselected.
+- `main` includes PR #39 (Phase 4 step 2).
+- Last verification (step 2 branch):
+  - **PASS:** unit tests, 692 passed / 11 deselected.
   - **PASS:** ruff on touched files (no new findings).
-  - **PASS:** gate 1 (with re-review) and gate 2 (two Important findings
-    fixed test-first).
-  - **PASS:** smoke A and B, *Fortunate Son* browser-only at 0 and −1
-    (`docs/validation/2026-12-20-phase4-step1-smoke.md`).
-  - **NOT TESTED:** direct-API live (Fastly).
+  - **PASS:** gate 1 (three reviewers, one re-review) and gate 2 (no
+    Critical/Important).
+  - **PASS:** smoke, *Fortunate Son* browser-only, 7/7 in 1 m 46 s, audio
+    7/7 (`docs/validation/2026-12-20-phase4-step2-smoke.md`).
+  - **NOT TESTED live:** late-file wait, stall, stop-after-3, no-dialog
+    probe (unit-tested); direct-API (Fastly).
 
 ## Blocked / waiting
 
