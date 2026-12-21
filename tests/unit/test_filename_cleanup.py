@@ -184,6 +184,24 @@ class TestFilenameCleanup(unittest.TestCase):
                 self.assertTrue(result_path.exists())
                 self.assertFalse(original_file.exists())
 
+    def test_sanitized_track_name_is_kept_verbatim(self):
+        """The caller passes the sanitized name (`Synth 1/2` → `Synth 1_2`);
+        the end-of-run check and the re-run skip look for exactly
+        `<sanitized name>.mp3`, as the direct-API path writes it, so the
+        rename must not turn `_` into a space."""
+        for track_name in ("Synth 1_2", "Lead_Vocal", "What_ (Live)"):
+            with self.subTest(track_name=track_name):
+                case_dir = Path(tempfile.mkdtemp(dir=self.temp_dir))
+                original_file = case_dir / "Artist_Song(Custom_Backing_Track).mp3"
+                original_file.write_text("test mp3 content")
+
+                result_path = self.file_manager.clean_downloaded_filename(
+                    original_file, track_name=track_name)
+
+                self.assertEqual(result_path.name, f"{track_name}.mp3")
+                self.assertTrue(result_path.exists())
+
+
 def run_manual_test():
     """Manual test showing before/after filename examples"""
     print("🧹 FILENAME CLEANUP TEST")
