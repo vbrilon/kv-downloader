@@ -322,7 +322,8 @@ The user's choices (2026-12-20):
    on the direct path. Worst case for an all-failing song: ~4.5 min, not
    ~13.5. A re-run picks the song up again.
 
-Executor's additions: a partial that stops growing for 30 s ends the try;
+Executor's additions: a partial that stops growing for 30 s ends the try,
+but never before 90 s after the click (the late-file wait still applies);
 start detection is the monitor's own (only files new since the click count,
 F33), so `FileManager.wait_for_download_to_start` leaves the browser path
 (its removal is step 3's, with evidence); both retry tiers stay for
