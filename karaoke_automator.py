@@ -27,12 +27,7 @@ from packages.utils.bot_challenge import (
     notify_user,
     wait_for_clearance,
 )
-from packages.utils.track_files import (
-    clear_set_aside_record,
-    is_usable_track,
-    set_aside,
-    set_aside_this_run,
-)
+from packages.utils.track_files import find_leftovers, is_usable_track, set_aside
 
 # Chrome died: nothing else in the run can work. Re-raised past the
 # per-track `except Exception` handlers so the run stops.
@@ -74,7 +69,8 @@ logging.basicConfig(
 class KaraokeVersionAutomator:
     """Main automation class that coordinates all functionality"""
     
-    def __init__(self, headless=False, show_progress=True, config_file="songs.yaml", max_tracks_per_song=None, direct_api=True):
+    def __init__(self, headless=False, show_progress=True, config_file="songs.yaml", max_tracks_per_song=None, direct_api=True,
+                 keep_leftovers=False):
         """
         Initialize automator
 
@@ -85,11 +81,14 @@ class KaraokeVersionAutomator:
             max_tracks_per_song (int): Maximum tracks to process per song (None = all tracks)
             direct_api (bool): Use direct-API HTTP path (default). Set False to fall back
                 to the legacy Selenium per-track download flow.
+            keep_leftovers (bool): Keep `.leftover` files even in a complete
+                song folder (the end of the run deletes them otherwise).
         """
         self.headless = headless
         self.show_progress = show_progress
         self.max_tracks_per_song = max_tracks_per_song
         self.direct_api = direct_api
+        self.keep_leftovers = keep_leftovers
         self.config_manager = ConfigurationManager(config_file)
         self.progress = ProgressTracker(show_display=show_progress) if show_progress else None
         self.stats = StatsReporter()  # Always track stats
@@ -103,6 +102,8 @@ class KaraokeVersionAutomator:
         self._flag_error = None  # the end-of-run check itself failed
         self._abort_reason = None  # the run ended early (exception, interrupt)
         self._run_stopped = False  # Chrome gone or CAPTCHA unsolved: no more songs
+        self._leftovers_deleted = []  # .leftover paths deleted at end of run
+        self._leftovers_kept = []  # (path, reason) for .leftover files kept
 
         # Initialize browser manager
         self.chrome_manager = ChromeManager(headless=headless)
@@ -212,7 +213,6 @@ class KaraokeVersionAutomator:
         One song's unexpected error is recorded and the run moves on; only
         the run-stoppers (Chrome gone, an unsolved CAPTCHA) end the batch.
         """
-        clear_set_aside_record()
         try:
             if not self._setup_automation_session():
                 return False
@@ -290,6 +290,10 @@ class KaraokeVersionAutomator:
         except Exception as e:
             logging.error(f"Could not check for missing track files: {e}")
             self._flag_error = str(e)
+        try:
+            self._clean_up_leftovers()
+        except Exception as e:
+            logging.error(f"Could not clean up .leftover files: {e}")
         summary_result = self._display_failure_summary()
 
         self._generate_final_reports(failed=failed)
@@ -1114,7 +1118,7 @@ class KaraokeVersionAutomator:
                 print("\n✅ All tracks downloaded successfully!")
             else:
                 logging.info("All tracks downloaded successfully!")
-            self._report_set_aside_files()
+            self._report_leftovers()
             return True
 
         lines = []
@@ -1140,17 +1144,65 @@ class KaraokeVersionAutomator:
         log = logging.info if self.show_progress else logging.error
         for line in lines:
             log(line)
-        self._report_set_aside_files()
+        self._report_leftovers()
         return False
 
-    def _report_set_aside_files(self):
-        """List every file set aside as `.leftover` this run (never deleted:
-        the user checks and deletes them)."""
-        paths = set_aside_this_run()
-        if not paths:
+    def _clean_up_leftovers(self):
+        """End of run: in each song folder of the run whose every track (not
+        only the --max-tracks ones) has a usable .mp3, delete the `.leftover`
+        files, this run's and earlier runs'. Elsewhere, or with
+        --keep-leftovers, keep and list them: a leftover can be the only copy
+        of a track (docs/decisions.md, "2026-12-21: delete leftovers once the
+        song is complete")."""
+        from packages.configuration import config as _config
+        self._leftovers_deleted, self._leftovers_kept = [], []
+        seen = set()
+        for song, tracks in self._song_tracks:
+            folder = Path(_config.DOWNLOAD_FOLDER) / self._song_folder_name(song)
+            if folder in seen:
+                continue
+            seen.add(folder)
+            leftovers = find_leftovers(folder)
+            if not leftovers:
+                continue
+            if self.keep_leftovers:
+                reason = "--keep-leftovers"
+            elif self._song_complete_on_disk(song, tracks):
+                reason = None
+            else:
+                reason = "not every track of the song has a usable .mp3"
+            for path in leftovers:
+                if reason:
+                    self._leftovers_kept.append((path, reason))
+                    continue
+                try:
+                    path.unlink()
+                except OSError as e:
+                    self._leftovers_kept.append((path, f"delete failed: {e}"))
+                    continue
+                logging.info(f"🗑️ Deleted {path}")
+                self._leftovers_deleted.append(path)
+
+    def _song_complete_on_disk(self, song, tracks):
+        """True when every track has a usable .mp3; an unreadable one counts
+        as missing."""
+        try:
+            return all(self._track_file_already_exists(song, self.sanitize_filename(t['name']))
+                       for t in tracks)
+        except OSError:
+            return False
+
+    def _report_leftovers(self):
+        """List the `.leftover` files deleted and kept at the end of the run."""
+        lines = []
+        if self._leftovers_deleted:
+            lines.append(f"🗑️ DELETED {len(self._leftovers_deleted)} LEFTOVER(S), song complete:")
+            lines += [f"  - {path}" for path in self._leftovers_deleted]
+        if self._leftovers_kept:
+            lines.append(f"📦 LEFTOVERS KEPT ({len(self._leftovers_kept)}), check and delete by hand:")
+            lines += [f"  - {path}: {reason}" for path, reason in self._leftovers_kept]
+        if not lines:
             return
-        lines = [f"📦 SET ASIDE ({len(paths)}), kept for you to check and delete:"]
-        lines += [f"  - {path}" for path in paths]
         if self.show_progress:
             print("\n".join(lines))
         # Printed already: file only. Otherwise WARNING, so the console shows it.
@@ -1222,6 +1274,9 @@ if __name__ == "__main__":
                        help='Force fresh login instead of using saved session')
     parser.add_argument('--max-tracks', type=int, default=None,
                        help='Maximum tracks per song to process (default: all tracks)')
+    parser.add_argument('--keep-leftovers', action='store_true',
+                       help='Keep .leftover files even in a complete song folder '
+                            '(the end of the run deletes them otherwise).')
     parser.add_argument('--legacy-selenium-download', action='store_true',
                        help='Opt out of the direct-HTTP download path and use the legacy Selenium '
                             'click-driven flow instead. ~2x slower per track but useful for '
@@ -1250,6 +1305,7 @@ if __name__ == "__main__":
             show_progress=True,
             max_tracks_per_song=args.max_tracks,
             direct_api=not args.legacy_selenium_download,
+            keep_leftovers=args.keep_leftovers,
         )
         
         # Override login method if force login requested

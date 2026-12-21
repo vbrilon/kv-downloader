@@ -11,11 +11,9 @@ import pytest
 
 from packages.utils.track_files import (
     MIN_TRACK_BYTES,
-    clear_set_aside_record,
     has_mp3_header,
     is_usable_track,
     set_aside,
-    set_aside_this_run,
 )
 
 
@@ -91,16 +89,3 @@ def test_set_aside_never_overwrites(tmp_path):
     assert (tmp_path / "X.mp3.leftover").read_bytes() == b"first"
     assert (tmp_path / "X.mp3.leftover.1").read_bytes() == b"second"
 
-
-def test_set_aside_records_each_new_path_for_the_summary(tmp_path):
-    clear_set_aside_record()
-    first = tmp_path / "X.mp3"
-    first.write_bytes(b"a")
-    second = tmp_path / "Y.mp3.part"
-    second.write_bytes(b"b")
-
-    moved = [set_aside(first), set_aside(second)]
-
-    assert set_aside_this_run() == moved
-    clear_set_aside_record()
-    assert set_aside_this_run() == []

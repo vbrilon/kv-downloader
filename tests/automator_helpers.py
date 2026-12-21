@@ -45,4 +45,7 @@ def make_automator():
     a._flag_error = None
     a._abort_reason = None
     a._run_stopped = False
+    a.keep_leftovers = False
+    a._leftovers_deleted = []
+    a._leftovers_kept = []
     return a
