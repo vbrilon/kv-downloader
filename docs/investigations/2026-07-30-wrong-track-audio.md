@@ -57,7 +57,8 @@ hash-only and are counted with an end-of-song warning.
 - Server says `"Click"` where the DOM says `"Intro count Click"` — exact
   equality would silently disable verification for track 0 of every song.
 - A leftmost-`(` regex breaks on parenthesized song titles; parse the
-  label by walking backward from the `_Custom_Backing_Track)` suffix.
+  label by walking backward from its closing paren (format:
+  `docs/site-flow/download-filename-format.md`).
 - Existing test fixtures use label-less CDN URLs — they exercise the
   fallback path, which is why they must stay green.
 

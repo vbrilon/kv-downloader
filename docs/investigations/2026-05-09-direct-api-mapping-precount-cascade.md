@@ -46,8 +46,8 @@ A few techniques here were non-obvious and worth preserving:
 ### 1. URL filename = server's authoritative track label
 
 `begin_download.html` returns an `<a href="...mp3">` whose filename is
-generated server-side from the soloed track's name, e.g.
-`Led_Zeppelin_Good_Times_Bad_Times(Drum_Kit_Custom_Backing_Track).mp3`.
+generated server-side from the soloed track's name (format:
+`docs/site-flow/download-filename-format.md`).
 That filename tells you, definitively, which track the server
 *thought* it was rendering. Compare it against the DOM-derived name we
 saved the file under — any mismatch surfaces a mapping bug instantly.

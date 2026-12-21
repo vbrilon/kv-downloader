@@ -138,6 +138,36 @@ track if one turns up.
   `/<N>.mp3` yet. Next step: log the first bad URL, path only (no query
   string), and wait for the URLs to settle after a key change.
 
+## Browser file-identity limits (Phase 4 step 1)
+
+**Severity:** Low to medium.
+
+**Source:** Phase 4 step 1 gate 1 review, 2026-12-20 (`docs/decisions.md`,
+"2026-12-20: browser path file identity").
+
+- **Render shift.** The filename proves which track was requested, not the
+  audio (`docs/site-flow/download-filename-format.md`). If a browser track
+  fails while its render is still in flight (dialog never opened,
+  "Download not detected" after ~60 s, or the 90 s monitor timeout), the
+  next track is clicked with that render pending. Should the site then
+  shift audio as basket.php did on 2026-10-13, the next file has the right
+  name and the wrong audio, and is saved. Not observed on the browser path.
+  **Fix sketch** (Phase 4 step 2): after such a failure, wait a bounded
+  time for the late file before the next click.
+- **Strays.** A file naming another track, or a second copy, stays in the
+  song folder under its raw name until the user deletes it. While one is
+  there, start detection returns at once for later tracks (see "Also
+  legacy-only (fix 6)" below; F33, step 2); the monitor still gates.
+- **Negative keys.** The site's suffix for a key below 0 is not observed;
+  `-N` is assumed. If it differs, every browser track of such a song fails
+  with `key suffix …, expected -N`. Conversely, if a `-N` suffix were a
+  duplicate counter rather than a key (old fixtures show
+  `(Custom_Backing_Track-1)`, origin unknown), a correct key-0 file would
+  fail with `key suffix -1, expected +0`.
+- **Ambiguous track names** (two tracks whose names fold to the same text,
+  or a label contained in two names): the file can't be identified and the
+  track fails. Not seen on any song.
+
 ## Slow direct-API MP3 transfers (5–8 min)
 
 **Severity:** Low–Medium. Costs time, not data: on 2026-10-13 three of
