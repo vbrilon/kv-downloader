@@ -256,8 +256,8 @@ class TestCaptureSession:
         from packages.download_management.direct_api import session_capture
         orig = session_capture._read_mixer_tracks
         try:
-            session_capture._read_mixer_tracks = lambda d, l, max_wait=0.1: orig(
-                d, l, max_wait=0.1
+            session_capture._read_mixer_tracks = lambda d, log, max_wait=0.1: orig(
+                d, log, max_wait=0.1
             )
             with pytest.raises(CaptureError) as exc:
                 capture_session(

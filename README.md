@@ -52,16 +52,16 @@ Then run the CSV converter to automatically search and generate `songs.yaml`:
 
 ```bash
 # Basic usage - generates songs_generated.yaml
-python csv_to_songs.py list.csv
+python -m tools.csv_to_songs list.csv
 
 # With visible browser for debugging
-python csv_to_songs.py list.csv --debug
+python -m tools.csv_to_songs list.csv --debug
 
 # Preview without writing files
-python csv_to_songs.py list.csv --dry-run
+python -m tools.csv_to_songs list.csv --dry-run
 
 # Custom output file
-python csv_to_songs.py list.csv --output my_songs.yaml
+python -m tools.csv_to_songs list.csv --output my_songs.yaml
 ```
 
 The converter will:
@@ -100,6 +100,9 @@ python karaoke_automator.py --debug
 
 # Force fresh login (bypass saved session)
 python karaoke_automator.py --force-login
+
+# Download at most N tracks per song (e.g. a quick test)
+python karaoke_automator.py --max-tracks 2
 
 # Opt out of the direct-HTTP path and use the legacy Selenium click flow
 # (slower; useful for A/B comparison or if the site changes the inline
@@ -272,15 +275,16 @@ python karaoke_automator.py --force-login
 Run the test suite to verify functionality:
 
 ```bash
-# Run all tests
-python tests/run_tests.py
-
-# Run only regression tests (quick verification)
-python tests/run_tests.py --regression-only
-
-# Run specific test categories
+# Unit tests (offline, safe to run any time)
 python tests/run_tests.py --unit-only
+
+# Regression and integration tests: these open Chrome and use your
+# real account on the live site
+python tests/run_tests.py --regression-only
 python tests/run_tests.py --integration-only
+
+# All of the above (also live)
+python tests/run_tests.py
 ```
 
 ### Getting Help
@@ -296,7 +300,7 @@ python tests/run_tests.py --integration-only
 ## 🔧 Technical Details
 
 ### Requirements
-- Python 3.8+
+- Python 3.14 (the version the venv is built with; see Setup)
 - Chrome browser (latest version)
 - Internet connection
 - Karaoke-Version.com account with purchased songs

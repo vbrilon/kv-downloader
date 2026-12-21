@@ -18,13 +18,14 @@ packages/
 ├── authentication/        # Login, session persistence, chrome_profile reuse
 ├── browser/               # Chrome setup, download-path management
 ├── configuration/         # YAML parsing, validation, constants, site selectors
+├── csv_converter/         # CSV → songs.yaml search (used only by tools/csv_to_songs.py)
 ├── download_management/
 │   ├── download_manager.py   # Legacy Selenium per-track flow (fallback)
 │   └── direct_api/           # Default direct-HTTP flow (post 2026-05-08)
 ├── file_operations/       # File cleanup, path rewriting, audio validation
 ├── progress/              # Live progress bar + stats reporter
 ├── track_management/      # Track discovery, solo isolation, mixer controls
-└── utils/                 # Logging, error handling
+└── utils/                 # Logging, error handling, bot check, click helpers, solo state, track files
 ```
 
 ---
@@ -33,8 +34,8 @@ packages/
 
 - **`config.py`**: centralized constants — WebDriver timeouts
   (`WEBDRIVER_DEFAULT_TIMEOUT`, …), sleep intervals
-  (`PROGRESS_UPDATE_INTERVAL`, …), retry limits and polling intervals
-  (`BROWSER_FILE_START_LIMIT`, …), file-match ratios, UI constants.
+  (`PROGRESS_UPDATE_INTERVAL`, …), retry limits, polling intervals and the
+  browser path's time limits (`BROWSER_FILE_START_LIMIT`, …), file-match ratios, UI constants.
   Consumers bind values at import (`from ...config import X`). To
   override a value at run time or in a test, patch it in the consuming
   module, e.g. `packages.download_management.download_manager.BROWSER_FILE_START_LIMIT`.
@@ -43,8 +44,10 @@ packages/
   `docs/investigations/2026-12-19-dead-code-inventory.md` § 1). A
   "rollback via config constant" therefore means editing `config.py`.
 - **`config_manager.py`**: `songs.yaml` parsing + validation.
-- **`selectors.py`**: site CSS/XPath selectors (single source of truth;
-  see `docs/site-flow/selectors.md`).
+- **`selectors.py`**: site CSS/XPath selectors (see
+  `docs/site-flow/selectors.md`). Not the only home: about 30 literal
+  selectors remain in `track_manager.py` and `download_manager.py`, so grep
+  the code too when the site changes.
 
 ---
 
@@ -63,7 +66,8 @@ automator's `FileManager`, `ChromeManager`, `StatsReporter` and
 
 ## Error handling (`packages/utils/error_handling.py`)
 
-Decorators for consistent failure modes:
+Decorators for Selenium and validation calls. Only `login_manager.py` uses
+them in production code; `ErrorContext` is used only by its tests:
 - **`@selenium_safe`** — Selenium operations
 - **`@validation_safe`** — bool-returning validation methods
 - **`ErrorContext`** — context manager for compound operations
@@ -78,15 +82,19 @@ adaptive timeouts:
 
 | Track type | Solo activation timeout |
 |------------|-------------------------|
-| Standard, ≤8-track song | 7s |
+| Standard, ≤8-track song | 8s |
 | Standard, 9+-track song | 10s |
 | Bass / drums | 10s |
-| Click | 12s |
+
+(`_wait_for_solo_activation` uses `max(8, type timeout)`, so the 7 s
+`SOLO_ACTIVATION_DELAY_SIMPLE` never applies on its own.)
 
 **Solo isolation** (`solo_track`) is two-phase:
-1. **Phase 1**: poll button class/ARIA/data-state at 200 ms; 8 s cap.
+1. **Phase 1**: poll button class/ARIA/data-state every 200 ms (300 ms
+   for click tracks), up to the timeout in the table above.
 2. **Phase 2**: deterministic DOM signal that the audio server has
-   synced (typically 0.3-2 s).
+   synced (typically 0.3-2 s; capped at ~5.3 s: 0.3 s, then 25 polls at
+   200 ms).
 
 `ensure_only_track_active()` clears just the conflicting solos
 (selective) instead of all solos (full clear) to avoid race conditions
@@ -118,7 +126,7 @@ direct-API attempt
    │ MixGenTimeout / BasketUpdateError / MP3FetchError / wrong-track render
    ▼
 its reason is noted for the summary; next track continues
-   │ N consecutive failures
+   │ 2 consecutive failures
    ▼
 cascade abort: the song's remaining tracks are skipped
 
@@ -187,14 +195,16 @@ Anything new that prints after a song can fail must do the same. Unit tests
 built with `tests/automator_helpers.make_automator()` set `progress = None`
 and can't see this; use a real `ProgressTracker(show_display=False)`.
 
-`capture_session` failures (script structure changed, marker missing)
-short-circuit the entire song to legacy on the first track, since
-without `template_params` direct-API can't run at all.
+`capture_session` runs once per song, before any track. A `CaptureError`
+(script structure changed, marker missing) sends the whole song to the
+browser, since without `template_params` direct-API can't run at all. Any
+other exception from it reaches the per-song error handler and fails the
+song.
 
 ### Fallback: legacy Selenium (`download_manager.py`)
 
 Active when `--legacy-selenium-download` is passed, when
-`capture_session` raises, for every song with a `key` other than 0 (no
+`capture_session` raises `CaptureError`, for every song with a `key` other than 0 (no
 direct-API render at a changed key is verified yet), for the rest of a
 song after a basket.php 503 or another request that may still render
 (§ "Reliability: the fallback chain"), and for the rest of the run when
@@ -208,11 +218,18 @@ On a mismatch it reloads and sets them again, and fails the track if they
 are still wrong. Why: `docs/decisions.md`,
 "2026-12-20: mixer state after reload".
 
-`download_current_mix()` orchestrates four focused methods:
+`download_current_mix()` sets up the try (`_setup_download_context`,
+`_setup_file_management`, `_get_initial_file_snapshot`), then:
 - `_navigate_and_find_download_button()` — page navigation + button location
 - `_validate_pre_download_requirements()` — pre-click validation with retry
-- `_execute_download_action()` — click + progress update
-- `_monitor_download_completion()` — Chrome download manager monitoring
+- `_execute_download_action()` — click + progress update. The click itself
+  (`_execute_download_click`) first closes a download dialog left open by
+  the previous track, and installs the click recorder (`🔎 Click record`
+  log lines; `docs/known-issues.md`, "First browser download click can get
+  no dialog").
+- `_monitor_download_completion()` — starts a thread that polls the song
+  folder every `DOWNLOAD_CHECK_INTERVAL` (0.5 s), accepts only files new
+  since the click, and stops at the try's deadline.
 
 Each browser try has one deadline counted from the click, and a song
 stops after 3 failed browser tracks in a row: `docs/decisions.md`,
@@ -249,9 +266,10 @@ stops after 3 failed browser tracks in a row: `docs/decisions.md`,
 
 | Sink | Purpose |
 |---|---|
-| `logs/automation.log` | Operational tracking (production); emoji-prefixed for fast visual scan. |
-| `logs/debug.log` | Verbose debug — only when `--debug` is passed. |
+| `logs/automation.log` | Operational tracking; emoji-prefixed for fast visual scan. Written only without `--debug`. |
+| `logs/debug.log` | Verbose debug; written instead of `automation.log` when `--debug` is passed. |
 | `logs/automation_stats.json` | Structured per-track outcomes + success rates. |
+| `logs/automation_stats_failed.json` | The same, written instead when the run failed. |
 
 Known noise: `Could not find target button` warnings during multi-step
 selector trials are harmless; they're DEBUG-worthy but emitted at WARN.
@@ -261,10 +279,14 @@ Filtering them out in tooling is fine.
 
 ## Testing & regressions
 
-- **117+ unit tests** (`tests/unit/`) — see `tests/run_tests.py` for the
-  organized runner.
-- **Regression suite**: `python tests/run_tests.py --regression-only` —
-  guards against the 2× regression that prompted the perf overhaul.
+- **Unit tests** (`tests/unit/`): command and current count in `CLAUDE.md`
+  § Core facts.
+- **`tests/run_tests.py` is live except `--unit-only`.** It runs the
+  regression and integration files directly (`python <file>`), which
+  bypasses the `live` marker: `--regression-only` logs in, discovers
+  tracks, sets up the mixer and solos on the real site in Chrome. It is a
+  core-function check, not a timing guard. Live runs follow
+  `docs/validation/smoke-test-recipe.md`.
 - **Unit tests must patch `DOWNLOAD_FOLDER`** (`monkeypatch.setattr(
   packages.configuration.config, "DOWNLOAD_FOLDER", str(tmp_path))`) before
   reaching any track-file code: under pytest, even from a worktree, it

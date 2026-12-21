@@ -57,7 +57,7 @@ staging too.
   `name` and key share a folder, so the second is skipped as already
   downloaded.
 - Never expected, so never listed: a track that `discover_tracks` drops on
-  an element error (`track_manager.py:151-153`), and a `songs.yaml` entry
+  an element error (`track_manager.py:182-184`), and a `songs.yaml` entry
   the config manager rejects (`config_manager.py:96-97`).
 - Two tracks with the same sanitized name share one file, so the second is
   reported present: the one case here that still prints the success line.
