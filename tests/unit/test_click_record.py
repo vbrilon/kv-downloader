@@ -16,23 +16,42 @@ from tests.unit.test_browser_time_limits import FakeClock, make_dm
 
 def test_summary_of_a_good_click():
     record = {"t0": 1000, "events": [
-        {"kind": "click", "t": 0, "target": "A"},
+        {"kind": "click", "t": 0, "target": "A", "trusted": False},
         {"kind": "getMix", "t": 1},
         {"kind": "editMix", "t": 2},
-        {"kind": "xhr", "t": 3, "method": "GET", "path": "/basket.php"},
-        {"kind": "xhr-done", "t": 5210, "path": "/basket.php", "status": 200},
+        {"kind": "xhr", "t": 3, "method": "GET", "path": "/basket.php", "id": 1},
+        {"kind": "xhr-done", "t": 5210, "path": "/basket.php", "id": 1, "status": 200},
     ]}
     assert summarize_click_record(record) == (
-        "click A +0 ms, getMix +1 ms, editMix +2 ms, "
-        "XHR GET /basket.php +3 ms, /basket.php → 200 +5210 ms")
+        "click A (untrusted) +0 ms, getMix +1 ms, editMix +2 ms, "
+        "XHR GET /basket.php #1 +3 ms, #1 → 200 +5210 ms")
 
 
 def test_summary_marks_a_request_with_no_reply_as_pending():
     record = {"t0": 0, "events": [
-        {"kind": "fetch", "t": 4, "path": "/basket.php"},
+        {"kind": "fetch", "t": 4, "path": "/basket.php", "id": 1},
     ]}
     assert summarize_click_record(record) == (
-        "FETCH /basket.php +4 ms, /basket.php → pending")
+        "FETCH /basket.php #1 +4 ms, #1 → pending")
+
+
+def test_pending_is_per_request_not_per_path():
+    record = {"t0": 0, "events": [
+        {"kind": "xhr", "t": 1, "method": "GET", "path": "/basket.php", "id": 1},
+        {"kind": "xhr-done", "t": 5, "path": "/basket.php", "id": 1, "status": 200},
+        {"kind": "xhr", "t": 9, "method": "GET", "path": "/basket.php", "id": 2},
+    ]}
+    assert summarize_click_record(record).endswith("#2 → pending")
+
+
+def test_reply_to_an_earlier_click_is_marked_stale_and_hides_nothing():
+    record = {"t0": 0, "events": [
+        {"kind": "stale-xhr-done", "t": 40, "path": "/basket.php", "id": 3, "status": 200},
+        {"kind": "xhr", "t": 900, "method": "GET", "path": "/basket.php", "id": 1},
+    ]}
+    assert summarize_click_record(record) == (
+        "stale reply /basket.php #3 → 200 +40 ms (an earlier click's request), "
+        "XHR GET /basket.php #1 +900 ms, #1 → pending")
 
 
 def test_summary_of_nothing_recorded():
@@ -46,8 +65,8 @@ def test_summary_without_a_record():
 
 def test_summary_never_shows_a_query_string():
     record = {"t0": 0, "events": [
-        {"kind": "xhr", "t": 1, "method": "GET", "path": "/basket.php?s=1&bkac=x"},
-        {"kind": "xhr-done", "t": 9, "path": "/basket.php?s=1", "status": 200},
+        {"kind": "xhr", "t": 1, "method": "GET", "path": "/basket.php?s=1&bkac=x", "id": 1},
+        {"kind": "stale-xhr-done", "t": 9, "path": "/basket.php?s=1", "id": 2, "status": 200},
     ]}
     summary = summarize_click_record(record)
     assert "?" not in summary and "bkac" not in summary
@@ -116,3 +135,19 @@ def test_recorder_failure_never_stops_the_click(caplog):
     assert "CLICK" in calls
     assert isinstance(result, float)
     assert _record_lines(caplog) == ["🔎 Click record (dialog opened): unavailable"]
+
+
+def test_failed_try_reads_the_record_again(tmp_path, caplog):
+    from tests.unit.test_browser_time_limits import monitor
+
+    clock = FakeClock()
+    dm = make_dm(clock)
+    dm.driver.execute_script.return_value = {"t0": 0, "events": [
+        {"kind": "xhr", "t": 1, "method": "GET", "path": "/basket.php", "id": 1},
+        {"kind": "xhr-done", "t": 70000, "path": "/basket.php", "id": 1, "status": 503},
+    ]}
+    with caplog.at_level(logging.INFO):
+        result = monitor(dm, clock, tmp_path)
+    assert result["success"] is False
+    assert _record_lines(caplog) == [
+        "🔎 Click record (end of failed try): XHR GET /basket.php #1 +1 ms, #1 → 503 +70000 ms"]

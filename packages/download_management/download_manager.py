@@ -104,39 +104,59 @@ def classify_download(fname, track_name, names, key):
 # no dialog"): did a click that got no dialog reach `mixer.getMix` and send
 # the request that starts the server's render (`editMix` → basket.php)?
 # Installed before each click; records click events, getMix/editMix calls and
-# the page's XHR/fetch requests, by path only (no query string), as ms after
-# the install. Every recording step swallows its own errors, so the page's
-# own code always runs. Evidence only: nothing decides on it.
+# the page's XHR/fetch requests, by path only (no query string; another host
+# is named), as ms after the install. Each request gets an id within its
+# click's record; a reply to a request sent under an earlier record is noted
+# as `stale-…`, so it can't pass for this click's reply. Every recording
+# step swallows its own errors, so the page's own code always runs. Evidence
+# only: nothing decides on it.
 CLICK_RECORDER_JS = """
 (function () {
   const now = () => Math.round(performance.now());
+  const hide = function (obj, key, value) {
+    Object.defineProperty(obj, key, {value: value, enumerable: false, writable: true, configurable: true});
+  };
   if (!window.__kvNote) {
-    window.__kvNote = function (kind, data) {
+    hide(window, '__kvNote', function (kind, data, sentUnder) {
       try {
         const rec = window.__kvClickRecord;
-        if (rec) rec.events.push(Object.assign({kind: kind, t: now() - rec.t0}, data || {}));
+        if (!rec) return;
+        if (sentUnder && sentUnder !== rec) kind = 'stale-' + kind;
+        rec.events.push(Object.assign({kind: kind, t: now() - rec.t0}, data || {}));
       } catch (e) {}
-    };
+    });
     const note = window.__kvNote;
+    const nextId = function () {
+      try { const rec = window.__kvClickRecord; return rec ? ++rec.lastId : 0; } catch (e) { return 0; }
+    };
     const pathOf = function (u) {
-      try { return new URL(String(u), location.href).pathname; } catch (e) { return '?'; }
+      try {
+        const url = new URL(String(u), location.href);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return '(' + url.protocol.replace(':', '') + ')';
+        const path = url.pathname.slice(0, 100);
+        return url.host === location.host ? path : url.host + path;
+      } catch (e) { return '?'; }
     };
     document.addEventListener('click', function (ev) {
-      note('click', {target: ev.target && ev.target.tagName});
+      note('click', {target: ev.target && ev.target.tagName, trusted: ev.isTrusted});
     }, true);
     const open = XMLHttpRequest.prototype.open;
     const send = XMLHttpRequest.prototype.send;
     XMLHttpRequest.prototype.open = function (method, url) {
-      try { this.__kv = {method: String(method).toUpperCase(), path: pathOf(url)}; } catch (e) {}
+      try { hide(this, '__kv', {method: String(method).toUpperCase(), path: pathOf(url)}); } catch (e) {}
       return open.apply(this, arguments);
     };
     XMLHttpRequest.prototype.send = function () {
       try {
         const info = this.__kv || {};
         const xhr = this;
-        note('xhr', {method: info.method, path: info.path});
-        xhr.addEventListener('loadend', function () {
-          note('xhr-done', {path: info.path, status: xhr.status});
+        const sentUnder = window.__kvClickRecord;
+        const id = nextId();
+        note('xhr', {method: info.method, path: info.path, id: id});
+        ['load', 'error', 'abort', 'timeout'].forEach(function (ev) {
+          xhr.addEventListener(ev, function () {
+            note('xhr-done', {path: info.path, id: id, status: ev === 'load' ? xhr.status : ev}, sentUnder);
+          });
         });
       } catch (e) {}
       return send.apply(this, arguments);
@@ -144,12 +164,17 @@ CLICK_RECORDER_JS = """
     if (window.fetch) {
       const realFetch = window.fetch;
       window.fetch = function (input) {
-        let path = '?';
-        try { path = pathOf(input && input.url ? input.url : input); note('fetch', {path: path}); } catch (e) {}
+        let path = '?', id = 0, sentUnder = null;
+        try {
+          path = pathOf(input && input.url ? input.url : input);
+          sentUnder = window.__kvClickRecord;
+          id = nextId();
+          note('fetch', {path: path, id: id});
+        } catch (e) {}
         const result = realFetch.apply(this, arguments);
         try {
-          result.then(function (r) { note('fetch-done', {path: path, status: r.status}); },
-                      function () { note('fetch-done', {path: path, status: 'error'}); });
+          result.then(function (r) { note('fetch-done', {path: path, id: id, status: r.status}, sentUnder); },
+                      function () { note('fetch-done', {path: path, id: id, status: 'error'}, sentUnder); });
         } catch (e) {}
         return result;
       };
@@ -161,14 +186,17 @@ CLICK_RECORDER_JS = """
       try {
         const real = mixer[name];
         if (typeof real === 'function' && !real.__kv) {
-          const wrapped = function () { window.__kvNote(name); return real.apply(this, arguments); };
-          wrapped.__kv = true;
-          mixer[name] = wrapped;
+          const wrapped = function () {
+            try { window.__kvNote(name); } catch (e) {}
+            return real.apply(this, arguments);
+          };
+          hide(wrapped, '__kv', true);
+          hide(mixer, name, wrapped);
         }
       } catch (e) {}
     });
   }
-  window.__kvClickRecord = {t0: now(), events: []};
+  hide(window, '__kvClickRecord', {t0: now(), events: [], lastId: 0});
   return true;
 })();
 """
@@ -178,8 +206,9 @@ CLICK_RECORD_READ_JS = "return window.__kvClickRecord || null;"
 
 def summarize_click_record(record):
     """One log line for a click record (CLICK_RECORDER_JS): each event with
-    its ms after the install; a request with no reply is `pending`. Paths
-    only: anything from a `?` on is dropped."""
+    its ms after the install. Requests are `#id`; one with no reply is
+    `pending`, and a `stale reply` is an earlier click's request answering.
+    Paths only: anything from a `?` on is dropped."""
     if not isinstance(record, dict):
         return "no record (recorder not installed)"
     events = sorted(record.get("events") or [], key=lambda e: e.get("t", 0))
@@ -193,19 +222,22 @@ def summarize_click_record(record):
     for e in events:
         kind, t = e.get("kind"), e.get("t")
         if kind == "click":
-            parts.append(f"click {e.get('target') or '?'} +{t} ms")
+            trusted = "" if e.get("trusted") else " (untrusted)"
+            parts.append(f"click {e.get('target') or '?'}{trusted} +{t} ms")
         elif kind in ("xhr", "fetch"):
             method = f" {e['method']}" if e.get("method") else ""
-            parts.append(f"{kind.upper()}{method} {path(e)} +{t} ms")
+            parts.append(f"{kind.upper()}{method} {path(e)} #{e.get('id')} +{t} ms")
         elif kind in ("xhr-done", "fetch-done"):
-            replied.add(path(e))
-            parts.append(f"{path(e)} → {e.get('status')} +{t} ms")
+            replied.add(e.get("id"))
+            parts.append(f"#{e.get('id')} → {e.get('status')} +{t} ms")
+        elif kind in ("stale-xhr-done", "stale-fetch-done"):
+            parts.append(f"stale reply {path(e)} #{e.get('id')} → {e.get('status')} "
+                         f"+{t} ms (an earlier click's request)")
         else:
             parts.append(f"{kind} +{t} ms")
     for e in events:
-        if e.get("kind") in ("xhr", "fetch") and path(e) not in replied:
-            parts.append(f"{path(e)} → pending")
-            replied.add(path(e))
+        if e.get("kind") in ("xhr", "fetch") and e.get("id") not in replied:
+            parts.append(f"#{e.get('id')} → pending")
     return ", ".join(parts)
 
 
@@ -842,6 +874,9 @@ class DownloadManager:
 
             self._wait_for_check_interval(context['check_interval'])
 
+        # What became of the click's requests by now: a reply after the
+        # 30 s read (or none) says whether a render was in flight.
+        self._log_click_record("end of failed try")
         self._handle_timeout(track, track_index, context['song_name'],
                              "No download file" if context['last_growth_at'] is None
                              else "Download incomplete")
