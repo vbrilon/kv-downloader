@@ -262,9 +262,9 @@ Accepted limits: `docs/known-issues.md`, "Browser file-identity limits
 2. **A new file with no site label fails the track; a file naming another
    track is left in place with a warning** (both the user's choices,
    2026-12-20). Why: the first can't be identified, so saving it risks a
-   wrong track reported as success; the second is most likely a late file
-   of an earlier track, which a later attempt of that track can still use
-   only by downloading again.
+   wrong track reported as success; the second is most likely an earlier
+   track's late render, so it says nothing about the current track, and
+   deleting it isn't this code's call.
 3. **Two additions of the executor's, kept through gate 1:** (a) the
    filename's key suffix must equal the song's key; it checks what the
    server rendered, where fix 4 checks the page. (b) A label that names no
