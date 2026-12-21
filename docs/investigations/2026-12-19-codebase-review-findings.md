@@ -78,6 +78,10 @@ The 503 hypotheses and the conditions for staying on direct-API after a
   broke; fixed in Phase 6. Lesson: a rejection that rests on *where* code
   runs expires when a caller is added; re-check rejections that cite a call
   site whenever a change adds a caller.
+- **F31's "the value is never sent"** was wrong: `_call_basket` copies the
+  whole `template_params` dict into the request. Lesson: before acting on a
+  "never used" finding, trace consumers that pass the whole container
+  (`dict(...)`, `**kwargs`, `urlencode(params)`), not only reads by key.
 
 ## Proposed fix order
 
