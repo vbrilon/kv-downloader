@@ -275,6 +275,8 @@ Filtering them out in tooling is fine.
   Selenium glue.
 
 Critical-path tests to keep green: download detection (visible +
-headless), completion monitoring, `DownloadManager` wiring,
-trackslevels parser, direct downloader retry behavior, session capture
-script-parser.
+headless), completion monitoring, trackslevels parser, direct downloader
+retry behavior, session capture script-parser.
+`DownloadManager` wiring is checked only by the live-marked
+`tests/unit/test_attribute_structure.py` (deselected by default) and by
+smoke runs.
