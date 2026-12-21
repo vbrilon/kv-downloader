@@ -38,7 +38,7 @@ packages/
   (`BROWSER_FILE_START_LIMIT`, …), file-match ratios, UI constants.
   Consumers bind values at import (`from ...config import X`). To
   override a value at run time or in a test, patch it in the consuming
-  module, e.g. `packages.file_operations.file_manager.FILE_OPERATION_MAX_WAIT`.
+  module, e.g. `packages.download_management.download_manager.BROWSER_FILE_START_LIMIT`.
   Setting `config.X` afterwards changes nothing; that is why the deleted
   A/B baseline tester never varied anything (see
   `docs/investigations/2026-12-19-dead-code-inventory.md` § 1). A
@@ -222,8 +222,6 @@ stops after 3 failed browser tracks in a row: `docs/decisions.md`,
 
 ## File operations (`packages/file_operations/`)
 
-- **Caching**: 2-second TTL on file-info reads; pre-compiled
-  audio/karaoke-suffix matchers. ~60-80% fewer file-system calls.
 - **Browser-path file identity** (`download_manager.classify_download`):
   the folder is snapshotted before each download click, and only a file
   that is new since then, whose site filename names the current track at

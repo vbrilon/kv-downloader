@@ -220,7 +220,6 @@ def test_duplicate_candidates_newest_wins(tmp_path, caplog):
 def test_snapshot_sees_rename_made_just_before(tmp_path):
     dm = make_dm()
     f = write_mp3(tmp_path / raw("Drum_Kit"))
-    dm.file_manager._scan_directory_cached(tmp_path)  # warm the 2 s cache
     f.rename(tmp_path / "Drum Kit.mp3")
     snap = dm._get_initial_file_snapshot(tmp_path)
     assert "Drum Kit.mp3" in snap

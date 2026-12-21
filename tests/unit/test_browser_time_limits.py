@@ -263,12 +263,11 @@ def _through_download_current_mix(tmp_path, clock, thread):
     return dm, ok, captured
 
 
-def test_browser_path_skips_start_detection(tmp_path):
+def test_monitor_gets_the_click_time(tmp_path):
     clock = FakeClock()
     thread = Mock()
     thread.is_alive.return_value = False
-    dm, _, captured = _through_download_current_mix(tmp_path, clock, thread)
-    dm.file_manager.wait_for_download_to_start.assert_not_called()
+    _, _, captured = _through_download_current_mix(tmp_path, clock, thread)
     assert captured["click_at"] == clock()
 
 

@@ -33,11 +33,6 @@ class IFileManager(ABC):
 
     # Methods used by DownloadManager but previously not declared
     @abstractmethod
-    def wait_for_download_to_start(self, track_name: str, song_path, track_index=None):
-        """Block until a download is detected or timeout; returns bool."""
-        pass
-
-    @abstractmethod
     def clean_downloaded_filename(self, file_path, track_name=None):
         """Normalize/clean the filename for a downloaded file; returns new Path."""
         pass
