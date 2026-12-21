@@ -167,7 +167,9 @@ def test_growth_capped_at_transfer_limit():
     two that end by timeout don't spin 90 real seconds. `:77`'s
     `_handle_timeout` assertion gains the reason (`"No download file"`);
     `:29`'s `lambda p:` follows the new `_check_for_in_progress_downloads`
-    signature.
+    signature. Their hand-made context dicts (`:36-38`, `:70-72`,
+    `:97-99`, `:121-123`) are built with `_initialize_monitoring_context`
+    instead, so they carry the new keys.
   - Any other test the suite shows using `context['waited']`/`['max_wait']`.
 - Test: `tests/unit/test_browser_time_limits.py`
 
@@ -236,8 +238,9 @@ lambda s: clock.advance(s)`; `dm._wait_for_download_readiness = Mock(return_valu
   - `test_partial_capped_at_300s`: growth every check forever. Assert
     failure at ~300 s, `"Download incomplete"`.
   ("~" = within two check intervals: ≤ 4 s after the stated time.)
-  - `test_file_in_last_interval_is_found`: `raw("Bass")` written 1 s
-    before the deadline, between two checks. Assert success (the loop
+  - `test_file_in_last_interval_is_found`: `raw("Bass")` written at
+    89.5 s (`at(89.5, …)`, firing during the 89→90 advance, after the
+    last in-loop check). Assert success (the loop
     scans once more after the deadline).
   - `test_early_file_not_called_late`: the readiness wait (mocked) advances
     the clock to 60 s and `raw("Bass")` was written at 20 s. Assert success
