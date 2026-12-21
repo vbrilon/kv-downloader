@@ -104,6 +104,11 @@ python karaoke_automator.py --force-login
 # Download at most N tracks per song (e.g. a quick test)
 python karaoke_automator.py --max-tracks 2
 
+# Keep .leftover files (set-aside partial or junk downloads). By default
+# the end of the run deletes them from every song folder whose tracks are
+# all present, and lists what it deleted and kept
+python karaoke_automator.py --keep-leftovers
+
 # Opt out of the direct-HTTP path and use the legacy Selenium click flow
 # (slower; useful for A/B comparison or if the site changes the inline
 # mixer init script)

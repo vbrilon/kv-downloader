@@ -173,11 +173,15 @@ usable is set aside as `<name>.mp3.leftover` (then `.leftover.1`, …) so the
 new download can take the name; the direct-API fetch does the same to an
 existing `<name>.mp3.part`, and song start does it to every `.crdownload`
 in the song folder (`FileManager.cleanup_partial_downloads`). Nothing is
-deleted or overwritten, and a file
-that can't be read is never moved (the song fails instead). The summary
-ends with a `📦 SET ASIDE` list of every path `set_aside` created this run
-(clean run or not; it doesn't make a run unclean). Why and the
-measured floor: `docs/decisions.md`, "2026-12-20: direct-API safety".
+overwritten, and a file that can't be read is never moved (the song fails
+instead). At the end of the run, after the missing-track check,
+`_clean_up_leftovers` deletes every `.leftover` (`find_leftovers`) in each
+song folder of the run whose every track, not only the `--max-tracks` ones,
+has a usable `.mp3`; elsewhere, or with `--keep-leftovers`, they are kept.
+The summary lists both (`🗑️ DELETED`, `📦 LEFTOVERS KEPT` with the reason);
+neither makes a run unclean. Why and the measured floor: `docs/decisions.md`,
+"2026-12-20: direct-API safety" and "2026-12-21: delete leftovers once the
+song is complete".
 
 One song's unexpected error is recorded and the run moves on. Two errors
 stop the run: Chrome gone (`CHROME_GONE`) and an unsolved Fastly CAPTCHA

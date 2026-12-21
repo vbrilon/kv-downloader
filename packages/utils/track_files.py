@@ -2,13 +2,16 @@
 
 A track counts as present only when it passes `is_usable_track`: re-runs
 skip present tracks, so a junk or truncated `<track>.mp3` would otherwise
-never be downloaded again. Files are set aside, never deleted or
-overwritten. Why and the measurement behind the floor: `docs/decisions.md`,
-"2026-12-20: direct-API safety".
+never be downloaded again. Files are set aside, never overwritten; the
+end of the run deletes them only from a song folder whose every track is
+present (`KaraokeVersionAutomator._clean_up_leftovers`). Why and the
+measurement behind the floor: `docs/decisions.md`, "2026-12-20: direct-API
+safety" and "2026-12-21: delete leftovers once the song is complete".
 """
 
 import logging
 import os
+import re
 import stat
 from pathlib import Path
 
@@ -19,20 +22,17 @@ MIN_TRACK_BYTES = 256 * 1024
 
 LEFTOVER_SUFFIX = ".leftover"
 
-# Every path set_aside created since the last clear: the end-of-run summary
-# lists them, so they aren't only a mid-run WARNING the progress display
-# can scroll away.
-_set_aside_paths: list[Path] = []
+# A name set_aside gives: `<name>.leftover` or `<name>.leftover.<N>`.
+_LEFTOVER_NAME = re.compile(r".+\.leftover(\.\d+)?")
 
 
-def set_aside_this_run() -> list[Path]:
-    """The paths set_aside created since clear_set_aside_record()."""
-    return list(_set_aside_paths)
-
-
-def clear_set_aside_record() -> None:
-    """Start a new run's record of set-aside paths."""
-    _set_aside_paths.clear()
+def find_leftovers(folder: Path) -> list[Path]:
+    """The files in `folder` named as set_aside names them, sorted. A
+    missing folder has none."""
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir()
+                  if _LEFTOVER_NAME.fullmatch(p.name) and p.is_file())
 
 
 def has_mp3_header(head: bytes) -> bool:
@@ -58,9 +58,8 @@ def is_usable_track(path: Path) -> bool:
 
 
 def set_aside(path: Path) -> Path:
-    """Rename `path` to the first free `<name>.leftover[.N]` beside it,
-    record the new path for the summary, and return it. Never overwrites;
-    OSError propagates."""
+    """Rename `path` to the first free `<name>.leftover[.N]` beside it and
+    return the new path. Never overwrites; OSError propagates."""
     size = path.stat().st_size
     candidate = path.with_name(path.name + LEFTOVER_SUFFIX)
     n = 0
@@ -68,6 +67,5 @@ def set_aside(path: Path) -> Path:
         n += 1
         candidate = path.with_name(f"{path.name}{LEFTOVER_SUFFIX}.{n}")
     os.rename(path, candidate)
-    _set_aside_paths.append(candidate)
     logger.warning(f"set aside {path.name} ({size} bytes) as {candidate.name}")
     return candidate
