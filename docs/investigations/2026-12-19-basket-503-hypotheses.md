@@ -28,6 +28,22 @@ H1 with H2 are the most likely. Logging elapsed time and `body[:200]` on the
 503 (findings F30) is the cheapest step and separates most of these in one run.
 Done in fix 2 (2026-12-20): the 503 message carries both.
 
+## Browser-path evidence (2026-12-20)
+
+The browser path hits basket.php 503s too; they showed up as "no dialog"
+misses, not as failures, so "browser 0/21" under H2 undercounted. The click
+recorder (`docs/known-issues.md`, "First browser download click can get no
+dialog") logged 32 browser clicks over 3 songs, each spaced by the 90 s or
+render-length gaps of the browser path:
+- 31 good: basket.php replied in 0.5–13.3 s (median 5.8 s; 7 over 10 s);
+- 1 miss: basket.php **503 after 15.5 s** (Fastly's first-byte cutoff).
+
+This supports H1 (the slow tail reaches the cutoff) and weakens H2 (a
+browser basket call, sent well after the previous render, still got a
+503). One 503 is a small sample; the recorder stays on, so every browser
+run adds data. Afterwards the browser path waited 90 s before the next
+click and the next tracks' audio was correct.
+
 ## Can a song stay on direct-API after a 503?
 
 With today's code, no: re-sending puts a second render in flight, and the
