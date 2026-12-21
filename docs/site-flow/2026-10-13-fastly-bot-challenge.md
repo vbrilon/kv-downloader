@@ -33,7 +33,9 @@ After they expired the picture flipped:
 
 So with no clearance cookie there is nothing for the user to solve, and the
 direct-API path stays blocked until the browser is challenged and solved
-again. Watch the cookie count in `capture_session: snapshotted N cookies`:
+again. This blocked state is the default, not a penalty that expires:
+waiting (hours or a day) does not unblock it. What makes the site show the
+CAPTCHA again is unknown (seen 2026-10-13 and 2026-12-19). Watch the cookie count in `capture_session: snapshotted N cookies`:
 it dropped 8 → 7 when one `_fs_ch_*` cookie expired.
 
 Solving in the user's everyday Chrome does nothing for the tool: it uses its

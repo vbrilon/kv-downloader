@@ -143,7 +143,12 @@ inventories them for dead code.
   "Deleted" means a module, function, CLI flag, tool or feature; ruff's
   removal of unused imports and variables is not covered. A grep that finds
   no importer is not proof: check CLI flags, `tools/`, tests, docs and the
-  README too.
+  README too. For each candidate, also list the helpers, attributes and
+  config constants only it uses, so the ⏸ covers them: in step 3, deleting
+  one method left a whole file cache unused and needed a second ⏸. When a
+  deletion rewrites a function that touches user files, have the reviewer
+  load the `origin/main` version beside the new one and compare outputs on
+  generated inputs (step 3: ~139k filename cases, 0 differences).
 - **Live runs:** only via `docs/validation/smoke-test-recipe.md`, one user OK
   per run (one OK may cover a named set of runs), naming the song. Downloads
   hit the user's real account. Which download folder to use: decision
