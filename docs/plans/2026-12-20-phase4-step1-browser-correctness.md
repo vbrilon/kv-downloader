@@ -108,9 +108,10 @@ on the deletion list; F27 (slow first solo after a reload) is speed, Phase 5.
   `FileManagerAdapter(FileManager())` (`packages/di/adapters.py`), as
   `tests/unit/test_stuck_processing_regression.py:42-43` does. Patch
   `_wait_for_download_readiness` → True and `_wait_for_check_interval` with
-  a `side_effect` that performs the test's next file event and then
-  `fm._file_manager._path_cache.clear()` (`FileManagerAdapter` keeps the
-  real `FileManager` in `_file_manager`, `packages/di/adapters.py:27`).
+  a `side_effect` that performs the test's next file event. (Task 2 makes
+  the monitor list the folder uncached, so the new code needs no cache
+  clearing; `FileManagerAdapter` keeps the real `FileManager` in
+  `_file_manager`, `packages/di/adapters.py:27`, if a test needs it.)
 - No deletions in this step (step 3 owns them, with the user's OK).
   `_does_file_match_track` and `track_match` stay, unused.
 - Log lines name the track and the file; no URLs with query strings.
@@ -236,11 +237,16 @@ fall back on).
   300 s age test go).
 - `_check_for_new_downloads(context) -> tuple[Optional[Path], list[Path]]`:
   `(accepted, unidentified)`.
-- `_get_initial_file_snapshot(song_path)`: every file for which
+- `_get_initial_file_snapshot(song_path)` and `_find_new_completed_files`
+  both list the folder **directly** (`song_path.iterdir()`, regular files
+  only), not through `_scan_directory_cached`: its 2 s cache could hand
+  track B's snapshot track A's pre-rename listing, so `A.mp3` would look
+  new and unlabelled and fail B. The snapshot keeps every file for which
   `file_manager._is_audio_file` is true (so `.m4a` too; today it lists
-  `.mp3 .aif .wav` only). Monitor tests pass a literal `initial_files`
-  set; a test that builds it with `_get_initial_file_snapshot` must clear
-  `_path_cache` after creating its file (the scans share a cache key).
+  `.mp3 .aif .wav` only). Test `test_snapshot_sees_rename_made_just_before`:
+  list the folder through `_scan_directory_cached` (warming the cache),
+  rename a raw file to `Drum Kit.mp3`, snapshot at once → contains
+  `Drum Kit.mp3`, not the raw name.
 - Automator `_song_track_names(song) -> list[str]`:
   `[self.sanitize_filename(t['name']) for t in tracks]` for the `(s, tracks)`
   pair in `self._song_tracks` with `s is song`, else the first with
@@ -284,7 +290,10 @@ containment would accept `(Bass_…)` as `Synth Bass`. Anything else is
 
 The snapshot moves before the click: `download_current_mix` calls
 `initial_files = self._get_initial_file_snapshot(song_path)` right before
-`_execute_download_action` and passes it down.
+`_execute_download_action` and passes it down. Until Task 3 changes its
+signature, `_monitor_download_progress` passes `[accepted]` to
+`_handle_completed_download` and sets `result['success'] = True` after it,
+as today.
 
 - [ ] **Step 1: Write the failing tests** (Global Constraints' monitor
   fixture; files ≥ 256 KiB starting `ID3`; `track_index=1`):
@@ -420,7 +429,13 @@ The snapshot moves before the click: `download_current_mix` calls
 - `docs/known-issues.md`: the two Known limits above (render shift;
   strays), linking the existing "Found existing download file" note
   instead of restating it; a song at a negative key fails every browser
-  track if the site's suffix isn't `-N`.
+  track if the site's suffix isn't `-N`. Conversely, if a `-N` suffix is a
+  duplicate counter rather than a key (old test fixtures show
+  `(Custom_Backing_Track-1)`, and the cleanup comment in
+  `file_manager.py` mentions `(Drum_Kit_Custom_Backing_Track-1)`; origin
+  unknown), a correct key-0 file named that way fails with `key suffix -1,
+  expected +0`: loud, and the entry says what it means. Smoke run B
+  settles the negative-key form.
 - Drift the findings doc ties to this code (§ "Doc drift found"):
   `docs/architecture.md` "audio validation confirms" (~:229) and
   "Cross-mode detection" (~:224) plus one paragraph on the gate;
