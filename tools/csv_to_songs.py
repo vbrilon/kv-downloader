@@ -6,10 +6,10 @@ Reads a CSV file with song/artist pairs, searches karaoke-version.com,
 and generates a songs.yaml file with matching URLs.
 
 Usage:
-    python csv_to_songs.py list.csv
-    python csv_to_songs.py list.csv --output my_songs.yaml
-    python csv_to_songs.py list.csv --debug     # Visible browser
-    python csv_to_songs.py list.csv --dry-run   # Search without writing files
+    python -m tools.csv_to_songs list.csv
+    python -m tools.csv_to_songs list.csv --output my_songs.yaml
+    python -m tools.csv_to_songs list.csv --debug     # Visible browser
+    python -m tools.csv_to_songs list.csv --dry-run   # Search without writing files
 """
 
 import argparse
@@ -51,10 +51,10 @@ def parse_args():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog='''
 Examples:
-    python csv_to_songs.py list.csv
-    python csv_to_songs.py list.csv --output my_songs.yaml
-    python csv_to_songs.py list.csv --debug
-    python csv_to_songs.py list.csv --dry-run
+    python -m tools.csv_to_songs list.csv
+    python -m tools.csv_to_songs list.csv --output my_songs.yaml
+    python -m tools.csv_to_songs list.csv --debug
+    python -m tools.csv_to_songs list.csv --dry-run
         '''
     )
 

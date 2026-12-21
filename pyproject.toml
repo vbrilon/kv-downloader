@@ -6,6 +6,12 @@ extend-exclude = ["tools/archive"]
 select = ["E", "F", "I"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+# Tests and tools put the repo root on sys.path before importing packages/,
+# so they also run as plain scripts (tests/run_tests.py runs them that way).
+"tests/**" = ["E402"]
+"tools/*.py" = ["E402"]
+
 [tool.mypy]
 python_version = "3.10"
 ignore_missing_imports = true
