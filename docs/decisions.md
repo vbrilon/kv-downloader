@@ -436,8 +436,11 @@ since the elimination evidence is strong and the downside is bounded.
 Trade-offs accepted:
 - 90 s, not the sketch's 60 s: about 7× the slowest normal transfer seen
   (12.2 s, 5.7 MB), leaving room for a long song on a slow connection.
-- Worst case, 3 tries each hit the deadline: about 4.5 min, then the track
-  fails as other fetch errors do. Close to the old worst case.
+- Worst case: a try ends at the first chunk after 90 s, and one read can
+  still wait the per-read `timeout=180`, so a try can last ~270 s and 3 tries
+  ~13.5 min; a steady trickle ends nearer 3 × 90 s. Then the track fails as
+  other fetch errors do. Before, a trickle had no bound. Tightening the
+  per-read timeout was left out of scope.
 - The live smoke can't make the CDN slow: the new path is covered by unit
   tests only. Open questions stay in `docs/known-issues.md`, "Slow
   direct-API MP3 transfers".
