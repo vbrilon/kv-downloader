@@ -31,8 +31,10 @@
 > `docs/baselines/2026-12-20-browser-path-phase5.md`; one change approved
 > and merged, the browser folder poll at 0.5 s (smoke: *Fortunate Son*
 > browser-only, 7/7, audio PASS; `docs/decisions.md`, "Phase 5: browser
-> folder poll"). **Next:** Phase 6.
-> Fix 5 (F7) still waits on the hypotheses doc's live experiment.
+> folder poll"). Missed-dialog evidence: a click recorder (PR #45) showed
+> the miss is a basket.php 503; experiment 1 (PR #46) and the decision
+> "no more 503 experiment rounds for now" leave fix 5 (F7) parked.
+> **Next:** Phase 6.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any
 > open ⏸). `HANDOFF.md` only points here.
