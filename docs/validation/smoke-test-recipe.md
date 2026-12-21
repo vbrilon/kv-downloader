@@ -21,10 +21,11 @@ runner in the scratchpad.
 
 - **cwd is always the primary checkout** (the repo root, never a worktree):
   `chrome_profile/` and `logs/` are cwd-relative.
-- **`PYTHONPATH`** is the code under test: the primary checkout for `main`,
-  or the worktree path for a branch (worktrees have no `.env` or Chrome
-  profile, and the branch must never be checked out in the
-  primary).
+- **`PYTHONPATH`** is the code under test: the worktree path for a branch
+  (worktrees have no `.env` or Chrome profile, and the branch must never be
+  checked out in the primary). For `main`, use a fresh worktree too: the
+  primary checkout often lags `origin/main`, and agents may not run git there
+  to update it.
 - **Which `.env` loads depends on how Python was started**: `config.py`
   calls `load_dotenv()` with no path. Run as a script, it searches upward
   from `config.py`'s folder, so a worktree's code finds none. Under
@@ -160,6 +161,13 @@ bin/python tools/audio_check.py dupes <song folder>
   timing offset between renders lowers the score (a 30 ms shift took a
   drum track to ~0.65 in review); if a fresh render shows one, add a small
   lag search.
+- **`match` can't confirm a key.** Against a key-0 reference, tracks
+  rendered at +2 still PASS: pitched tracks score 0.93–0.98, and click and
+  drums (never re-pitched) 1.000 (2026-12-20,
+  `docs/validation/2026-12-20-direct-api-keyed-experiment.md`). A score just
+  under 1.000 hints at a pitch change; confirm a key by ear or against a
+  reference at the same key. A keyed run also changes the key the site
+  remembers for that song (`docs/known-issues.md`, "Mixer state limits").
 
 ## Reading a page's mixer script
 
