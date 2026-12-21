@@ -392,7 +392,7 @@ class TrackManager:
         logging.warning(f"   Track-specific timeout was {track_type_timeout}s, actual timeout used: {max_wait}s")
         return False
     
-    def _retry_solo_activation(self, solo_button, track_name, track_index=None):
+    def _retry_solo_activation(self, solo_button, track_name, track_index):
         """Retry solo activation with aggressive clicking"""
         logging.info(f"🔄 Final retry attempt for {track_name}")
         
@@ -432,15 +432,11 @@ class TrackManager:
         logging.error("   Track may have timing issues or site-specific problems")
         return False
     
-    def _finalize_solo_activation(self, track_name, track_index=None):
+    def _finalize_solo_activation(self, track_name, track_index):
         """Wait for audio server sync via DOM polling; brief safety buffer if needed."""
         logging.info(f"⏳ Waiting for audio server to process solo state for {track_name}...")
 
-        audio_server_ready = (
-            self._wait_for_audio_server_sync(track_index)
-            if track_index is not None
-            else False
-        )
+        audio_server_ready = self._wait_for_audio_server_sync(track_index)
 
         if audio_server_ready:
             # Tier 1 perf tweak (2026-05-08): no post-detection buffer.

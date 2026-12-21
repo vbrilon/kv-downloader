@@ -45,7 +45,6 @@ RETRY_VERIFICATION_DELAY = 2
 
 # Retry and Loop Constants
 SOLO_BUTTON_MAX_RETRIES = 3
-FILE_OPERATION_MAX_WAIT = 30
 # Browser download tries (docs/decisions.md, "2026-12-20: browser path time
 # limits (Phase 4 step 2)"); seconds, counted from the download click.
 BROWSER_FILE_START_LIMIT = 60   # a file must appear by then
@@ -70,10 +69,8 @@ DOWNLOAD_ACTIVE_WINDOW_S = 30
 # UI Constants
 PROGRESS_BAR_WIDTH = 20
 LOG_INTERVAL_SECONDS = 10
-PROGRESS_UPDATE_LOG_INTERVAL = 20
 
 # File Matching Constants
 FILE_MATCH_MIN_RATIO = 0.3
 FILE_MATCH_HIGH_RATIO = 0.7
-TRACK_MATCH_MIN_RATIO = 0.6
 

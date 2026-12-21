@@ -23,9 +23,7 @@ from ..configuration.config import (
     BROWSER_TRANSFER_LIMIT,
     DOWNLOAD_CHECK_INTERVAL,
     LOG_INTERVAL_SECONDS,
-    PROGRESS_UPDATE_LOG_INTERVAL,
     RETRY_VERIFICATION_DELAY,
-    TRACK_MATCH_MIN_RATIO,
     WEBDRIVER_DEFAULT_TIMEOUT,
     WEBDRIVER_SHORT_TIMEOUT,
 )
@@ -144,21 +142,6 @@ class DownloadManager:
         # suffix, fix 4). Callers that pass no name use the folder.
         song_name = song_name or song_folder
         
-        # Update progress tracker
-        # Use provided track_index if available, otherwise try to find by name.
-        # `tracks` is not part of the IProgressTracker contract — adapters may
-        # not expose it — so look it up defensively rather than assuming.
-        if track_index is None:
-            tracks = getattr(self.progress_tracker, 'tracks', None) or []
-            for track in tracks:
-                if track_name.lower() in track['name'].lower() or track['name'].lower() in track_name.lower():
-                    track_index = track['index']
-                    logging.debug(f"Found track index {track_index} for {track_name}")
-                    break
-
-            if track_index is None:
-                logging.warning(f"Could not find track index for {track_name}")
-        
         if track_index is not None:
             logging.debug(f"Updating progress for track {track_index}: {track_name}")
             self.progress_tracker.update_track_status(track_index, 'downloading')
@@ -183,10 +166,6 @@ class DownloadManager:
             logging.info(f"✅ Updated Chrome download path to: {song_path}")
         except Exception as e:
             logging.warning(f"⚠️ Could not update Chrome download path: {e}")
-            logging.info("💡 Files may download to default location and will be moved automatically")
-        
-        # Store song path for backup file moving
-        self.song_path = song_path
         
         return song_path
 
@@ -604,7 +583,6 @@ class DownloadManager:
             'late_logged': False,
             'next_progress_log': 5,
             'next_idle_log': LOG_INTERVAL_SECONDS,
-            'next_progress_update': PROGRESS_UPDATE_LOG_INTERVAL,
             'initial_files': set(initial_files),
             'names': list(gate['names']),
             'expected_key': gate['expected_key'],
@@ -618,9 +596,8 @@ class DownloadManager:
         return context
     
     def _list_audio_files(self, song_path):
-        """The song folder's audio files, listed directly: the file manager's
-        2 s scan cache could return a listing from before the previous
-        track's rename."""
+        """The song folder's audio files, listed directly (never cached: a
+        listing must see the previous track's rename)."""
         try:
             return [p for p in song_path.iterdir()
                     if p.is_file() and self.file_manager._is_audio_file(p.name.lower())]
@@ -736,7 +713,6 @@ class DownloadManager:
                     logging.info(f"   📊 Download in progress for {track} ({elapsed} s after the click)")
             else:
                 adaptive_interval = context['check_interval']
-                self._update_progress_if_needed(context, track_index)
 
             self._wait_for_check_interval(adaptive_interval)
 
@@ -948,16 +924,6 @@ class DownloadManager:
         self.stats_reporter.record_track_completion(song_name, track_name, success=True, 
                                                    file_size=total_file_size)
     
-    def _update_progress_if_needed(self, context, track_index):
-        """Update progress periodically for ongoing downloads"""
-        elapsed = int(self._clock() - context['click_at'])
-        if elapsed >= context['next_progress_update'] and self.progress_tracker and track_index:
-            context['next_progress_update'] = elapsed + PROGRESS_UPDATE_LOG_INTERVAL
-            if context['partials']:
-                span = BROWSER_FILE_START_LIMIT + BROWSER_LATE_FILE_WAIT
-                progress = min(95, 25 + (elapsed / span) * 70)  # 25% to 95%
-                self.progress_tracker.update_track_status(track_index, 'downloading', progress=progress)
-    
     def _handle_timeout(self, track_name, track_index, song_name, reason):
         """Record a try that reached its deadline (reason: "No download
         file" or "Download incomplete")."""
@@ -995,62 +961,6 @@ class DownloadManager:
             found.append(path)
         return found
 
-    def _does_file_match_track(self, filename, track_name):
-        """Check if a downloaded filename matches the track we're monitoring"""
-        try:
-            filename_lower = filename.lower()
-            track_lower = track_name.lower()
-            
-            # Clean both names for comparison, normalize whitespace
-            clean_filename = filename_lower.replace('_', ' ').replace('-', ' ')
-            clean_track = ' '.join(track_lower.split())  # Normalize multiple spaces to single spaces
-            
-            # Handle special cases first
-            # For "Click" tracks (including "Intro count Click"), match if both contain "click"
-            if 'click' in clean_track and 'click' in clean_filename:
-                logging.debug(f"Track matching for '{filename}' vs '{track_name}': Special 'click' track match -> MATCH")
-                return True
-            
-            # For vocal tracks, be more flexible with naming variations
-            if 'vocal' in clean_track:
-                vocal_variations = ['vocal', 'vocals', 'voice', 'singer', 'lead vocal', 'backing vocal']
-                if any(variation in clean_filename for variation in vocal_variations):
-                    logging.debug(f"Track matching for '{filename}' vs '{track_name}': Vocal track variation match -> MATCH")
-                    return True
-            
-            # Check for exact track name match in filename
-            track_words = clean_track.split()
-            
-            # All significant words from track name should be in filename
-            # Skip common words like 'the', 'a', 'an', 'and', 'or'
-            # Note: 'intro' and 'count' are NOT in skip words for Click tracks
-            skip_words = {'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'at', 'to', 'for'}
-            significant_words = [word for word in track_words if word not in skip_words and len(word) > 2]
-            
-            if not significant_words:
-                # If no significant words, fall back to basic check
-                return track_lower in filename_lower
-            
-            # Check if most significant words are present
-            matches = sum(1 for word in significant_words if word in clean_filename)
-            match_ratio = matches / len(significant_words) if significant_words else 0
-            
-            # For single-word tracks, be more lenient
-            if len(significant_words) == 1:
-                is_match = matches >= 1  # Must have the one significant word
-            else:
-                # For multi-word tracks, require at least 60% match
-                is_match = match_ratio >= TRACK_MATCH_MIN_RATIO
-            
-            logging.debug(f"Track matching for '{filename}' vs '{track_name}': {matches}/{len(significant_words)} significant words matched ({match_ratio:.1%}) -> {'MATCH' if is_match else 'NO MATCH'}")
-            
-            return is_match
-            
-        except Exception as e:
-            logging.debug(f"Error in track matching: {e}")
-            # Fallback to basic string containment
-            return track_name.lower() in filename.lower()
-    
     def _check_and_handle_inline_popups(self):
         """Check for and handle inline popups that don't create new windows"""
         try:
@@ -1078,8 +988,6 @@ class DownloadManager:
                                 ".close",
                                 "[aria-label='close']",
                                 "[aria-label='Close']",
-                                "button:contains('×')",
-                                "button:contains('X')"
                             ]
                             
                             closed = False

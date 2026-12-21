@@ -145,7 +145,7 @@ def _begin_download_html(cdn_url):
 
 
 def _make_dl(session):
-    return DirectDownloader(session, TEMPLATE_PARAMS, MIXER_TRACKS, SONG_URL)
+    return DirectDownloader(session, TEMPLATE_PARAMS, MIXER_TRACKS)
 
 
 class TestDirectDownloaderHappyPath:

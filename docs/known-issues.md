@@ -170,17 +170,23 @@ track if one turns up.
 
 ## First browser download click can get no dialog
 
-**Severity:** Low (costs ~60 s and one retry). Seen in 2 of 4 browser smoke
-runs on 2026-12-20, both times on the song's first track, before and after
-Phase 4 step 1 (`docs/validation/2026-12-20-phase4-step1-smoke.md`).
+**Severity:** Low (costs ~90 s and one retry per miss). Seen in 3 of 6
+browser smoke runs on 2026-12-20: twice on a song's first track (step 1
+runs, `docs/validation/2026-12-20-phase4-step1-smoke.md`) and twice
+mid-song in one run (`docs/validation/2026-12-20-phase4-step3-smoke.md`).
 
-The first click produces no download dialog within 30 s and no file within
-the next 30 s; the track fails, and the Tier 1 retry downloads it
-correctly. No late file arrived, so no render was left in flight. Cause
-unknown (the page may not be ready on the first click). Since Phase 4
-step 2 such a click logs `🔎 No-dialog page state: {…}` (ready state,
-whether `mixer.getMix` exists, ms since page load, open overlays, modal
-text): read it the next time this happens.
+The click produces no download dialog within 30 s and no file in the 60 s
+after; the try fails and the Tier 1 retry downloads the track correctly.
+No late file has ever arrived, so no render was left in flight.
+
+**Evidence (the `🔎 No-dialog page state` log, step 3 smoke):** at both
+misses the page was loaded (`readyState complete`, 42 s and 175 s after
+load), the mixer was ready (`getMix` a function), no overlay was open, and
+the dialog's content ("Your download will begin in a moment…") was in the
+page. So "the page isn't ready on the first click" is ruled out for these;
+the click itself seems not to register with the site. Cause still unknown.
+Next step when it matters: compare a missed click with a good one (network
+requests after the click, the button's state), not a fix yet.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 
@@ -235,9 +241,8 @@ What remains:
 **Also legacy-only (fix 6):** if Chrome's download path can't be set
 (`set_download_path` fails; the caller logs a warning and goes on), a
 download lands in the library root, which `quit()` doesn't watch since
-fix 3, so exit can close Chrome on it. The caller's log line "will be moved
-automatically" (`download_manager.py` `_setup_file_management`) is false:
-no code moves it.
+fix 3, so exit can close Chrome on it. Nothing moves it to the song
+folder (the log line that claimed so was removed in Phase 4 step 3).
 
 ---
 
@@ -249,11 +254,6 @@ no code moves it.
 PR kept these because the inventory didn't approve them;
 `docs/investigations/2026-12-19-dead-code-inventory.md` § 3).
 
-- The `sample_session_data` and `expired_session_data` fixtures
-  (`tests/conftest.py`), their demo tests and their section in
-  `tests/SHARED_FIXTURES_GUIDE.md` model the pickled login data that the
-  code no longer writes. They are test-only and were outside the approval
-  that removed it.
 - `download_manager.py` has 3 bare `except:` left (was 5), all in
   `_check_and_handle_inline_popups`. Note for the Phase 3 concern-4 brief.
 - Live-marked tests (`tests/integration/test_download_fix.py`,
@@ -263,5 +263,5 @@ PR kept these because the inventory didn't approve them;
   a file left from an earlier run can satisfy their "file was downloaded"
   check. Empty the folder by hand before running them.
 
-**Fix sketch:** Narrow the bare excepts in Phase 3; delete the
-session-data fixtures at the next deletion ⏸.
+**Fix sketch:** Narrow the bare excepts in Phase 3. (The session-data
+fixtures were deleted in Phase 4 step 3.)

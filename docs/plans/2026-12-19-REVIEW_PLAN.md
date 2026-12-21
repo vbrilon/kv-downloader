@@ -22,7 +22,11 @@
 > *Fortunate Son* browser-only at 0 and −1, 7/7 each, audio PASS).
 > **Step 2** (browser time limits, F33, late-file wait, stop after 3 failed
 > tracks) merged in PR #39 (smoke: *Fortunate Son* browser-only, 7/7, audio
-> PASS). **Next:** step 3 (deletions: evidence table, user OK at a ⏸).
+> PASS). **Step 3** (deletions approved at the ⏸: A1–A4, B1–B8, C1 and
+> the file-info cache) merged in PR #40 (smoke: *Fortunate Son*
+> browser-only, 7/7, audio PASS). **Next:** remove `packages/di/` in its own
+> PR (section D of `docs/investigations/2026-12-20-phase4-step3-deletion-candidates.md`),
+> then Phase 5.
 > Fix 5 (F7) still waits on the hypotheses doc's live experiment.
 > No open ⏸. This line is the single
 > home of progress: update it at the end of every phase (done, next, any

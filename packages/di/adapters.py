@@ -38,12 +38,6 @@ class FileManagerAdapter(IFileManager):
             return self._file_manager.verify_download_completion(expected_filename, song_folder)
         return True  # Fallback for compatibility
     
-    def wait_for_download_to_start(self, track_name: str, song_path, track_index=None):
-        """Wait for download to start - forward to wrapped file manager"""
-        if hasattr(self._file_manager, 'wait_for_download_to_start'):
-            return self._file_manager.wait_for_download_to_start(track_name, song_path, track_index)
-        return True  # Fallback for compatibility
-    
     def clean_downloaded_filename(self, file_path, track_name):
         """Clean downloaded filename - forward to wrapped file manager"""
         if hasattr(self._file_manager, 'clean_downloaded_filename'):
@@ -56,33 +50,12 @@ class FileManagerAdapter(IFileManager):
             return self._file_manager.validate_audio_content(file_path, track_name)
         return True  # Fallback for compatibility
     
-    def _get_file_info(self, file_path):
-        """Get file info - forward to wrapped file manager"""
-        if hasattr(self._file_manager, '_get_file_info'):
-            return self._file_manager._get_file_info(file_path)
-        return None  # Fallback for compatibility
-    
-    def _scan_directory_cached(self, directory, file_patterns=None):
-        """Scan directory cached - forward to wrapped file manager"""
-        if hasattr(self._file_manager, '_scan_directory_cached'):
-            return self._file_manager._scan_directory_cached(directory, file_patterns)
-        return []  # Fallback for compatibility
-    
     def _is_audio_file(self, filename_lower):
         """Check if file is audio - forward to wrapped file manager"""
         if hasattr(self._file_manager, '_is_audio_file'):
             return self._file_manager._is_audio_file(filename_lower)
         return filename_lower.endswith(('.mp3', '.wav', '.flac', '.m4a'))  # Fallback for compatibility
     
-    def _matches_karaoke_patterns(self, filename_lower):
-        """Check if filename matches karaoke patterns - forward to wrapped file manager"""
-        if hasattr(self._file_manager, '_matches_karaoke_patterns'):
-            return self._file_manager._matches_karaoke_patterns(filename_lower)
-        # Fallback: basic karaoke pattern detection
-        karaoke_keywords = ['backing', 'track', 'karaoke', 'instrumental', 'custom']
-        return any(keyword in filename_lower for keyword in karaoke_keywords)
-
-
 class ChromeManagerAdapter(IChromeManager):
     """Adapter for existing Chrome manager implementations"""
     

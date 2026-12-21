@@ -2,7 +2,7 @@
 three HTTP calls (basket.php → begin_download.html polling → MP3 fetch).
 
 Lifecycle:
-    dl = DirectDownloader(session, template_params, mixer_tracks, song_url)
+    dl = DirectDownloader(session, template_params, mixer_tracks)
     for K in range(len(mixer_tracks)):
         result = dl.download_track(target_index=K, dest=Path(...), max_wait=25)
 
@@ -292,12 +292,10 @@ class DirectDownloader:
         session,
         template_params: Dict[str, str],
         mixer_tracks: List[MixerTrack],
-        song_url: str,
     ):
         self.session = session
         self.template_params = dict(template_params)
         self.mixer_tracks = mixer_tracks
-        self.song_url = song_url
         self._last_hash: Optional[str] = None
         self._last_filename: Optional[str] = None
         self._last_begin_body = ""

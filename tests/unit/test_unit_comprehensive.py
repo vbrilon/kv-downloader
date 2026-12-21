@@ -270,9 +270,7 @@ class TestDownloadFunctionality(unittest.TestCase):
         mock_file_manager = Mock()
         mock_file_manager.setup_song_folder.return_value = Path("/tmp/test")
 
-        # progress_tracker.tracks must be iterable for _setup_download_context's fallback lookup
         mock_progress_tracker = Mock()
-        mock_progress_tracker.tracks = []
 
         download_manager = DownloadManager(self.mock_driver, Mock(), mock_progress_tracker, mock_file_manager, Mock(), Mock())
 
@@ -338,9 +336,7 @@ class TestDownloadFunctionality(unittest.TestCase):
         mock_file_manager = Mock()
         mock_file_manager.setup_song_folder.return_value = Path("/tmp/test")
 
-        # progress_tracker.tracks must be iterable for _setup_download_context's fallback lookup
         mock_progress_tracker = Mock()
-        mock_progress_tracker.tracks = []
 
         download_manager = DownloadManager(self.mock_driver, Mock(), mock_progress_tracker, mock_file_manager, Mock(), Mock())
 
