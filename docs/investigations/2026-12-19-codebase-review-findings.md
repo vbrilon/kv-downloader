@@ -73,6 +73,11 @@ The 503 hypotheses and the conditions for staying on direct-API after a
   worker thread (called at `download_manager.py:565` inside the target of the
   `Thread` at `:446`); signal handlers run in the main thread, which is
   blocked in `monitor_thread.join()` (`:379`). The exit-code half stands (F24).
+  **No longer true since Phase 4 step 1:** F16 added a main-thread call
+  (closing a stale dialog before the click), so the rejection's premise
+  broke; fixed in Phase 6. Lesson: a rejection that rests on *where* code
+  runs expires when a caller is added; re-check rejections that cite a call
+  site whenever a change adds a caller.
 
 ## Proposed fix order
 
