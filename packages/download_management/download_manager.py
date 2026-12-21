@@ -680,7 +680,6 @@ class DownloadManager:
         else:
             logging.warning(f"⚠️ Download readiness not detected for {track}, watching the folder")
 
-        adaptive_interval = context['check_interval']
         while True:
             now = self._clock()
             self._track_partial_growth(context, now)
@@ -706,15 +705,12 @@ class DownloadManager:
                     f"before the next click")
 
             if context['partials']:
-                adaptive_interval = 2
                 elapsed = int(now - click_at)
                 if elapsed >= context['next_progress_log']:
                     context['next_progress_log'] = elapsed + 5
                     logging.info(f"   📊 Download in progress for {track} ({elapsed} s after the click)")
-            else:
-                adaptive_interval = context['check_interval']
 
-            self._wait_for_check_interval(adaptive_interval)
+            self._wait_for_check_interval(context['check_interval'])
 
         self._handle_timeout(track, track_index, context['song_name'],
                              "No download file" if context['last_growth_at'] is None

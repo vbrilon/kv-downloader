@@ -14,16 +14,15 @@ from unittest.mock import patch
 
 class TestPollingIntervalShortened(unittest.TestCase):
     """DOWNLOAD_CHECK_INTERVAL gates how often we poll the song folder for
-    a completed file after the readiness signal fires. The cost of a poll
-    is one cached directory scan (2s TTL). Shorter polls = faster completion
-    detection."""
+    a completed file. The cost of a poll is one listing of the song folder.
+    Shorter polls = faster completion detection."""
 
-    def test_download_check_interval_is_one_second(self):
+    def test_download_check_interval_is_half_a_second(self):
         from packages.configuration.config import DOWNLOAD_CHECK_INTERVAL
         self.assertEqual(
-            DOWNLOAD_CHECK_INTERVAL, 1,
-            "DOWNLOAD_CHECK_INTERVAL must be 1s. The previous 3s value left "
-            "up to 2s/track of completion-detection latency on the table."
+            DOWNLOAD_CHECK_INTERVAL, 0.5,
+            "DOWNLOAD_CHECK_INTERVAL must be 0.5 s (Phase 5, 2026-12-20). "
+            "The previous 2 s poll during a download cost ~1 s per track."
         )
 
 

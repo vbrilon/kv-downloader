@@ -190,6 +190,25 @@ def test_partial_capped_at_300s(tmp_path):
     assert reasons(dm) == ["Download incomplete"]
 
 
+def test_file_found_within_half_a_second_while_partial_grows(tmp_path):
+    """Phase 5: polling stays at DOWNLOAD_CHECK_INTERVAL (0.5 s) while a
+    partial exists; it used to slow to 2 s, which cost ~1 s per track."""
+    clock = FakeClock()
+    dm = make_dm(clock)
+    part = tmp_path / "x.mp3.crdownload"
+    part.write_bytes(b"\0" * 1024)
+    clock.every(grower(part), until=10.1)
+
+    def finish():
+        part.unlink()
+        write_mp3(tmp_path / raw("Bass"))
+
+    clock.at(10.1, finish)
+    result = monitor(dm, clock, tmp_path)
+    assert result["success"] is True
+    assert clock.elapsed() <= 10.6
+
+
 def test_file_in_last_interval_is_found(tmp_path):
     clock = FakeClock()
     dm = make_dm(clock)
