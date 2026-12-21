@@ -33,12 +33,12 @@ class IFileManager(ABC):
 
     # Methods used by DownloadManager but previously not declared
     @abstractmethod
-    def clean_downloaded_filename(self, file_path, track_name=None):
+    def clean_downloaded_filename(self, file_path, track_name):
         """Normalize/clean the filename for a downloaded file; returns new Path."""
         pass
 
     @abstractmethod
-    def validate_audio_content(self, file_path, track_name, expected_properties=None):
+    def validate_audio_content(self, file_path, track_name):
         """Validate audio file basics; returns a dict with status/details."""
         pass
 

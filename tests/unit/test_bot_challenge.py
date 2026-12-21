@@ -122,7 +122,6 @@ def _make_dl(session):
         {"prodid": "1", "s": "2", "famid": "5", "precount": "1", "pitch": "0"},
         [MixerTrack(index=0, src_id=1, is_click=True, description="Click"),
          MixerTrack(index=1, src_id=2, is_click=False, description="Bass")],
-        SONG_URL,
     )
 
 

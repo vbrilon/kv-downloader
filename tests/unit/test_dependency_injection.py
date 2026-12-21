@@ -479,10 +479,10 @@ class TestInterfaces(TestCase):
             def verify_download_completion(self, expected_filename: str, song_folder: str) -> bool:
                 return True
 
-            def clean_downloaded_filename(self, file_path, track_name=None):
+            def clean_downloaded_filename(self, file_path, track_name):
                 return file_path
 
-            def validate_audio_content(self, file_path, track_name, expected_properties=None):
+            def validate_audio_content(self, file_path, track_name):
                 return {"is_valid": True, "warnings": [], "errors": [], "file_info": {}}
         
         file_manager = CompleteFileManager()

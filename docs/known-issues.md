@@ -235,9 +235,8 @@ What remains:
 **Also legacy-only (fix 6):** if Chrome's download path can't be set
 (`set_download_path` fails; the caller logs a warning and goes on), a
 download lands in the library root, which `quit()` doesn't watch since
-fix 3, so exit can close Chrome on it. The caller's log line "will be moved
-automatically" (`download_manager.py` `_setup_file_management`) is false:
-no code moves it.
+fix 3, so exit can close Chrome on it. Nothing moves it to the song
+folder (the log line that claimed so was removed in Phase 4 step 3).
 
 ---
 

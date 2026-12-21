@@ -80,88 +80,39 @@ class FileManager:
         except Exception as e:
             logging.warning(f"Error cleaning partial downloads in {song_folder_name}: {e}")
 
-    def clean_downloaded_filename(self, file_path, track_name=None):
-        """Remove '_Custom_Backing_Track' from downloaded filename and ensure single track identifier"""
+    def clean_downloaded_filename(self, file_path, track_name):
+        """Rename a downloaded file to `<track_name>.<ext>`.
+
+        Returns the new path, or `file_path` unchanged when the name is
+        already right, the target exists, or the rename fails.
+        """
         try:
-            original_name = file_path.name
-            new_name = original_name
-            
-            # Remove various forms of Custom_Backing_Track using regex for more robust matching
             import re
-            
-            # STEP 1: Remove all Custom_Backing_Track patterns
-            # ORDER MATTERS: Most specific patterns first!
-            patterns_to_remove = [
-                r'\([^)]*_Custom_Backing_Track[^)]*\)',  # (Click_Custom_Backing_Track), (Drum_Kit_Custom_Backing_Track-1), etc.
-                r'\(Custom_Backing_Track[^)]*\)',        # (Custom_Backing_Track), (Custom_Backing_Track-1), etc.
-                r'_Custom_Backing_Track[^)]*\)',         # _Custom_Backing_Track), _Custom_Backing_Track-1)
-                r'_Custom_Backing_Track',                # _Custom_Backing_Track
-                r'Custom_Backing_Track',                 # Custom_Backing_Track
-                r'\(Custom\)',                           # (Custom)
-                r'_Custom'                               # _Custom
-            ]
-            
-            # Apply all Custom_Backing_Track removal patterns
-            for pattern in patterns_to_remove:
-                if re.search(pattern, new_name):
-                    new_name = re.sub(pattern, '', new_name)
-                    logging.debug(f"Removed pattern '{pattern}' from filename")
-            
-            # STEP 2: Remove ALL existing track identifiers (parenthetical content)
-            # This prevents accumulation of multiple track names like (Drum_Kit)(Bass)(Guitar)
-            # Pattern explanation: \([^)]*\) matches any content within parentheses
-            track_identifier_pattern = r'\([^)]*\)'
-            
-            # Find all existing track identifiers for logging
-            existing_identifiers = re.findall(track_identifier_pattern, new_name)
-            if existing_identifiers:
-                logging.debug(f"Removing existing track identifiers: {existing_identifiers}")
-                # Remove all parenthetical content (existing track identifiers)
-                new_name = re.sub(track_identifier_pattern, '', new_name)
-            
-            # STEP 3: Create simplified filename with just track name (if provided)
-            if track_name:
-                # Clean track name for filename
-                clean_track_name = track_name.replace('_', ' ').strip()
-                
-                # Get file extension from original file
-                name_parts = new_name.rsplit('.', 1)
-                if len(name_parts) == 2:
-                    file_extension = name_parts[1]
-                else:
-                    file_extension = 'mp3'  # Default extension
-                
-                # Create simple filename with just track name
-                new_name = f"{clean_track_name}.{file_extension}"
-                
-                logging.debug(f"Simplified filename to: {new_name}")
-            
-            # Clean up any double spaces or extra characters from the processing
-            new_name = re.sub(r'\s+', ' ', new_name)  # Replace multiple spaces with single space
-            new_name = new_name.replace(' .', '.')    # Fix spacing before file extension
-            
-            # Only rename if the name actually changed
-            if new_name != original_name:
-                new_path = file_path.parent / new_name
-                
-                # Avoid overwriting existing files
-                if new_path.exists():
-                    logging.warning(f"Target filename already exists, skipping cleanup: {new_name}")
-                    return file_path
-                
-                # Rename the file
-                file_path.rename(new_path)
-                logging.info(f"📝 Cleaned filename: '{original_name}' → '{new_name}'")
-                return new_path
-            else:
+
+            original_name = file_path.name
+            name_parts = original_name.rsplit('.', 1)
+            file_extension = name_parts[1] if len(name_parts) == 2 else 'mp3'
+            new_name = f"{track_name.replace('_', ' ').strip()}.{file_extension}"
+            new_name = re.sub(r'\s+', ' ', new_name).replace(' .', '.')
+
+            if new_name == original_name:
                 logging.debug(f"No cleanup needed for: {original_name}")
                 return file_path
-                
+
+            new_path = file_path.parent / new_name
+            if new_path.exists():
+                logging.warning(f"Target filename already exists, skipping cleanup: {new_name}")
+                return file_path
+
+            file_path.rename(new_path)
+            logging.info(f"📝 Cleaned filename: '{original_name}' → '{new_name}'")
+            return new_path
+
         except Exception as e:
             logging.warning(f"Could not clean filename for {file_path.name}: {e}")
             return file_path
 
-    def validate_audio_content(self, file_path, track_name, expected_properties=None):
+    def validate_audio_content(self, file_path, track_name):
         """Report size and header oddities of a downloaded file as warnings.
 
         Advisory only: it cannot tell one track from another, and its result
@@ -171,7 +122,6 @@ class FileManager:
         Args:
             file_path (Path): Path to the downloaded audio file
             track_name (str): Expected track name for validation
-            expected_properties (dict): Optional expected file properties
             
         Returns:
             dict: Validation results with status and details
@@ -257,15 +207,6 @@ class FileManager:
                     validation_result['file_info']['name_correlation'] = 'partial'
             
             # Additional validation based on expected properties
-            if expected_properties:
-                if 'expected_size_range' in expected_properties:
-                    min_size, max_size = expected_properties['expected_size_range']
-                    if not (min_size <= file_size <= max_size):
-                        validation_result['warnings'].append(
-                            f"File size ({validation_result['file_info']['size_mb']} MB) outside expected range "
-                            f"({min_size/(1024*1024):.1f}-{max_size/(1024*1024):.1f} MB)"
-                        )
-            
             # Log validation results
             if validation_result['errors']:
                 logging.error(f"❌ Content validation failed for {track_name}: {validation_result['errors']}")

@@ -35,16 +35,12 @@ class TestFilenameCleanup(unittest.TestCase):
         return file_path
     
     def test_custom_backing_track_removal(self):
-        """When `track_name` is supplied, FileManager simplifies the filename
-        to ``{track_name}.{ext}``; when omitted, it just strips
-        ``_Custom_Backing_Track`` patterns and any parenthetical suffixes.
-        """
+        """FileManager renames the file to ``{track_name}.{ext}``."""
         test_cases = [
             ("Jimmy_Eat_World_The_Middle(Bass_Custom_Backing_Track).mp3", "Bass.mp3", "Bass"),
             ("Taylor_Swift_Shake_It_Off_Vocals_Custom_Backing_Track.mp3", "Vocals.mp3", "Vocals"),
             ("Song_Name_Guitar_Custom_Backing_Track_.mp3", "Guitar.mp3", "Guitar"),
-            ("Artist_Song(Custom_Backing_Track).mp3", "Artist_Song.mp3", None),
-            ("Normal_File.mp3", "Normal_File.mp3", None),  # No change
+            ("Bass.mp3", "Bass.mp3", "Bass"),  # No change
         ]
 
         for original, expected, track_name in test_cases:

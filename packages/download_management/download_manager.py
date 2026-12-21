@@ -142,21 +142,6 @@ class DownloadManager:
         # suffix, fix 4). Callers that pass no name use the folder.
         song_name = song_name or song_folder
         
-        # Update progress tracker
-        # Use provided track_index if available, otherwise try to find by name.
-        # `tracks` is not part of the IProgressTracker contract — adapters may
-        # not expose it — so look it up defensively rather than assuming.
-        if track_index is None:
-            tracks = getattr(self.progress_tracker, 'tracks', None) or []
-            for track in tracks:
-                if track_name.lower() in track['name'].lower() or track['name'].lower() in track_name.lower():
-                    track_index = track['index']
-                    logging.debug(f"Found track index {track_index} for {track_name}")
-                    break
-
-            if track_index is None:
-                logging.warning(f"Could not find track index for {track_name}")
-        
         if track_index is not None:
             logging.debug(f"Updating progress for track {track_index}: {track_name}")
             self.progress_tracker.update_track_status(track_index, 'downloading')
@@ -181,10 +166,6 @@ class DownloadManager:
             logging.info(f"✅ Updated Chrome download path to: {song_path}")
         except Exception as e:
             logging.warning(f"⚠️ Could not update Chrome download path: {e}")
-            logging.info("💡 Files may download to default location and will be moved automatically")
-        
-        # Store song path for backup file moving
-        self.song_path = song_path
         
         return song_path
 
@@ -1008,8 +989,6 @@ class DownloadManager:
                                 ".close",
                                 "[aria-label='close']",
                                 "[aria-label='Close']",
-                                "button:contains('×')",
-                                "button:contains('X')"
                             ]
                             
                             closed = False

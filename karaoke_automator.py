@@ -533,9 +533,7 @@ class KaraokeVersionAutomator:
             "X-Requested-With": "XMLHttpRequest",
         })
 
-        downloader = DirectDownloader(
-            session, ctx.template_params, ctx.mixer_tracks, song['url']
-        )
+        downloader = DirectDownloader(session, ctx.template_params, ctx.mixer_tracks)
 
         song_folder_name = self._song_folder_name(song)
         song_path = self.file_manager.setup_song_folder(song_folder_name)
@@ -553,10 +551,6 @@ class KaraokeVersionAutomator:
         consecutive_failures = 0
         abort_remaining = False
         for position, track in enumerate(tracks_to_process):
-            if not self.direct_api:
-                # Fast path blocked for the run: the browser takes the rest.
-                self._download_tracks_browser(song, tracks_to_process[position:], song_key)
-                break
             if abort_remaining:
                 self._record_skip_due_to_cascade_abort(song, track)
                 continue

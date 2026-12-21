@@ -10,18 +10,14 @@ from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 from webdriver_manager.chrome import ChromeDriverManager
 
+from packages.configuration import DOWNLOAD_FOLDER
+
 from ..configuration.config import (
     DOWNLOAD_ACTIVE_WINDOW_S,
     DOWNLOAD_CHECK_INTERVAL,
     DOWNLOAD_COMPLETION_TIMEOUT,
     WEBDRIVER_DEFAULT_TIMEOUT,
 )
-
-try:
-    from packages.configuration import DOWNLOAD_FOLDER
-except ImportError:
-    # Fallback for when config is not available during testing
-    DOWNLOAD_FOLDER = "./downloads"
 
 
 class ChromeManager:
