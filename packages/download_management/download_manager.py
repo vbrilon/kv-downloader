@@ -28,6 +28,7 @@ from ..configuration.config import (
 )
 from ..configuration.selectors import DOWNLOAD_BUTTON_SELECTORS
 from ..di.interfaces import IChromeManager, IFileManager, IProgressTracker, IStatsReporter
+from ..utils.track_files import is_usable_track
 from ..utils import (
     ACTIVE_SOLO_CLASS_TOKENS,
     is_solo_button_active,
@@ -660,9 +661,9 @@ class DownloadManager:
 
             accepted, unidentified = new_completed_files
             if accepted:
-                self._handle_completed_download([accepted], context, track_index)
+                ok = self._handle_completed_download(accepted, context, track_index)
                 if result is not None:
-                    result["success"] = True
+                    result["success"] = ok is True
                 return
             if unidentified:
                 self._fail_unidentified(unidentified[0], context, track_index)
@@ -761,40 +762,48 @@ class DownloadManager:
             context['song_name'], context['track_name'], success=False,
             error_message="Unidentified download file")
     
-    def _handle_completed_download(self, new_completed_files, context, track_index):
-        """Handle completed download files"""
-        logging.info(f"🎉 NEW download completed for {context['track_name']}: {len(new_completed_files)} files")
-        
-        files_needing_cleanup = self._identify_files_needing_cleanup(new_completed_files, context['track_name'])
-        total_file_size = sum(f.stat().st_size for f in new_completed_files)
-        
-        # Clean files and get updated paths
-        updated_file_paths = self._clean_downloaded_files(files_needing_cleanup, context['track_name'])
-        
-        # Update the file list with cleaned paths
-        files_to_validate = []
-        for original_path in new_completed_files:
-            # Check if this file was cleaned (renamed)
-            updated_path = updated_file_paths.get(original_path, original_path)
-            files_to_validate.append(updated_path)
-        
-        self._validate_downloaded_files(files_to_validate, context['track_name'])
-        self._update_completion_tracking(track_index, context['song_name'], context['track_name'], total_file_size)
-    
+    def _handle_completed_download(self, accepted, context, track_index):
+        """Rename the accepted download to the track's name and check it.
+
+        Returns True only when the file was renamed and the result is a
+        usable MP3 (F15, F29); otherwise fails the track and leaves the file
+        where it is.
+        """
+        track_name = context['track_name']
+        logging.info(f"🎉 NEW download completed for {track_name}: {accepted.name}")
+
+        files_needing_cleanup = self._identify_files_needing_cleanup([accepted], track_name)
+        total_file_size = accepted.stat().st_size
+        updated = self._clean_downloaded_files(files_needing_cleanup, track_name)
+        renamed = updated.get(accepted, accepted)
+
+        reason = None
+        if renamed == accepted:
+            reason = "not renamed"
+        elif not is_usable_track(renamed):
+            reason = "not a usable MP3"
+        if reason:
+            logging.error(f"❌ {renamed.name} for '{track_name}': {reason}; leaving it in place")
+            if self.progress_tracker and track_index:
+                self.progress_tracker.update_track_status(track_index, 'failed')
+            self.stats_reporter.record_track_completion(
+                context['song_name'], track_name, success=False,
+                error_message="Downloaded file unusable")
+            return False
+
+        self._validate_downloaded_files([renamed], track_name)
+        self._update_completion_tracking(track_index, context['song_name'], track_name, total_file_size)
+        return True
+
     def _identify_files_needing_cleanup(self, new_completed_files, track_name):
-        """Identify which files need filename cleanup"""
+        """The files that still have the site's raw name (any case)."""
         files_needing_cleanup = []
         for file_path in new_completed_files:
-            filename = file_path.name
-            track_match = self._does_file_match_track(filename, track_name)
-            has_custom_suffix = 'Custom_Backing_Track' in filename
-            
-            if has_custom_suffix:
+            if 'custom_backing_track' in file_path.name.lower():
                 files_needing_cleanup.append(file_path)
-                logging.info(f"📝 File needs cleanup (Custom_Backing_Track suffix): {filename}")
+                logging.info(f"📝 File needs cleanup (Custom_Backing_Track suffix): {file_path.name}")
             else:
-                logging.debug(f"📝 File already clean: {filename}")
-        
+                logging.debug(f"📝 File already clean: {file_path.name}")
         return files_needing_cleanup
     
     def _clean_downloaded_files(self, files_needing_cleanup, track_name):
@@ -813,7 +822,8 @@ class DownloadManager:
         return updated_file_paths
     
     def _validate_downloaded_files(self, new_completed_files, track_name):
-        """Perform content validation on downloaded files"""
+        """Log content-validation warnings. Never decides success: the
+        accepted file has already passed is_usable_track."""
         validation_warnings = []
         for file_path in new_completed_files:
             try:

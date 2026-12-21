@@ -269,3 +269,41 @@ def test_automator_passes_song_track_names(tmp_path):
         a._download_single_track(song, tracks[1], 0)
     kwargs = a.download_manager.download_current_mix.call_args.kwargs
     assert kwargs["song_track_names"] == ["Bass _ Synth", "Drum Kit"]
+
+
+# --- Task 3: an unusable or unrenamed file fails the track (F15, F29) ----
+
+@pytest.mark.parametrize("make_file, reason", [
+    (lambda p: write_mp3(p, size=100 * 1024), "not a usable MP3"),
+    (lambda p: write_mp3(p, head=b"<html>"), "not a usable MP3"),
+])
+def test_unusable_file_fails_track(tmp_path, caplog, make_file, reason):
+    dm = make_dm()
+    make_file(tmp_path / raw("Drum_Kit"))
+    with caplog.at_level(logging.ERROR):
+        result = run_monitor(dm, tmp_path, "Drum Kit", ["Drum Kit"])
+    assert result["success"] is False
+    assert reason in caplog.text
+    fails = failures(dm)
+    assert len(fails) == 1
+    assert fails[0].kwargs["error_message"] == "Downloaded file unusable"
+    dm._handle_timeout.assert_not_called()
+    assert not any(c.kwargs.get("success") is True
+                   for c in dm.stats_reporter.record_track_completion.call_args_list)
+
+
+def test_rename_target_exists_fails_track(tmp_path, caplog):
+    dm = make_dm()
+    existing = write_mp3(tmp_path / "Drum Kit.mp3", head=b"ID3old")
+    new = write_mp3(tmp_path / raw("Drum_Kit"))
+    with caplog.at_level(logging.ERROR):
+        result = run_monitor(dm, tmp_path, "Drum Kit", ["Drum Kit"],
+                             initial=["Drum Kit.mp3"])
+    assert result["success"] is False
+    assert "not renamed" in caplog.text
+    assert new.exists()
+    assert existing.read_bytes().startswith(b"ID3old")
+    fails = failures(dm)
+    assert len(fails) == 1
+    assert fails[0].kwargs["error_message"] == "Downloaded file unusable"
+    dm._handle_timeout.assert_not_called()

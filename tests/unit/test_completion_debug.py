@@ -89,7 +89,7 @@ def test_monitor_progress_sets_result_success_on_completion(mocker):
     dm._wait_for_check_interval = mocker.Mock()
     dm._check_for_in_progress_downloads = mocker.Mock(return_value=[])
     dm._check_for_new_downloads = mocker.Mock(return_value=("fake_completed_file", []))
-    dm._handle_completed_download = mocker.Mock()
+    dm._handle_completed_download = mocker.Mock(return_value=True)
     dm._update_progress_if_needed = mocker.Mock()
     dm._handle_timeout = mocker.Mock()
 

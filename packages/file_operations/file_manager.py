@@ -468,8 +468,12 @@ class FileManager:
             return file_path
 
     def validate_audio_content(self, file_path, track_name, expected_properties=None):
-        """Perform basic audio content validation to detect mismatched tracks
-        
+        """Report size and header oddities of a downloaded file as warnings.
+
+        Advisory only: it cannot tell one track from another, and its result
+        never decides success. The browser path decides with the site label
+        (classify_download) and is_usable_track.
+
         Args:
             file_path (Path): Path to the downloaded audio file
             track_name (str): Expected track name for validation
