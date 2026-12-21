@@ -31,11 +31,6 @@ check names every expected track still without its `.mp3`
 - The leftover `.part`/`.crdownload` stays in the folder after a successful
   retry, set aside as `.leftover` (never deleted; the `.crdownload` at the
   next song start since fix 3).
-- The legacy path names files `track_name.replace('_', ' ')` with spaces
-  collapsed (`FileManager.clean_downloaded_filename`), while the check (like the re-run skip)
-  expects the sanitized name verbatim. A track whose name has `_`, `<>:"/\|?*`
-  or double spaces would be flagged missing after every legacy download. No
-  current track names do.
 
 **Prevention, still open:** if `fs_usage` confirms Dropbox, write direct-API
 `.part` files to a staging dir outside the synced folder, then move the
@@ -139,8 +134,8 @@ track if one turns up.
   (`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Track URLs at a
   non-zero key"). Not known: whether the URLs go back to `/<src_id>.mp3`
   after a click to key 0 without a reload, and how fast; a wait for them
-  would fix this case. *Fortunate Son* is remembered at +2 since that
-  check, so a key-0 smoke run on it hits this once.
+  would fix this case. *Fortunate Son* was reset to key 0 by a browser
+  smoke run on 2026-12-21, so a key-0 run on it no longer hits this.
 
 ## Browser file-identity limits (Phase 4 step 1)
 

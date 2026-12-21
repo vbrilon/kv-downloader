@@ -81,19 +81,18 @@ class FileManager:
             logging.warning(f"Error cleaning partial downloads in {song_folder_name}: {e}")
 
     def clean_downloaded_filename(self, file_path, track_name):
-        """Rename a downloaded file to `<track_name>.<ext>`.
+        """Rename a downloaded file to `<track_name>.<ext>`, with `track_name`
+        verbatim: it is the sanitized name, which the end-of-run check and
+        the re-run skip expect exactly, as the direct-API path writes it.
 
         Returns the new path, or `file_path` unchanged when the name is
         already right, the target exists, or the rename fails.
         """
         try:
-            import re
-
             original_name = file_path.name
             name_parts = original_name.rsplit('.', 1)
             file_extension = name_parts[1] if len(name_parts) == 2 else 'mp3'
-            new_name = f"{track_name.replace('_', ' ').strip()}.{file_extension}"
-            new_name = re.sub(r'\s+', ' ', new_name).replace(' .', '.')
+            new_name = f"{track_name}.{file_extension}"
 
             if new_name == original_name:
                 logging.debug(f"No cleanup needed for: {original_name}")
