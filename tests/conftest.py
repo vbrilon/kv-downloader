@@ -7,7 +7,6 @@ test files and standardize common test setup patterns.
 
 import sys
 import tempfile
-import time
 from pathlib import Path
 from unittest.mock import Mock, mock_open, patch
 
@@ -258,65 +257,6 @@ def project_path():
     project-relative paths or imports.
     """
     return Path(__file__).parent.parent
-
-
-# =============================================================================
-# Session Data Fixtures
-# =============================================================================
-
-@pytest.fixture
-def sample_session_data():
-    """
-    Standard session data structure for testing session persistence.
-    
-    Provides a realistic session data structure that matches what would
-    be saved during actual login operations.
-    """
-    return {
-        'cookies': [
-            {
-                'name': 'session_id',
-                'value': 'abc123def456',
-                'domain': '.karaoke-version.com',
-                'path': '/',
-                'secure': True,
-                'httpOnly': True
-            },
-            {
-                'name': 'auth_token',
-                'value': 'xyz789uvw012',
-                'domain': '.karaoke-version.com',
-                'path': '/',
-                'secure': True,
-                'httpOnly': False
-            }
-        ],
-        'localStorage': {
-            'user_preferences': '{"theme": "dark", "volume": 0.8}',
-            'last_visited': 'https://www.karaoke-version.com/account'
-        },
-        'sessionStorage': {
-            'current_session': 'active',
-            'csrf_token': 'token123'
-        },
-        'url': 'https://www.karaoke-version.com/account',
-        'timestamp': time.time() - 3600,  # 1 hour ago
-        'user_agent': 'Mozilla/5.0 (Test Browser)',
-        'window_size': {'width': 1920, 'height': 1080}
-    }
-
-
-@pytest.fixture
-def expired_session_data(sample_session_data):
-    """
-    Expired session data for testing session expiry logic.
-    
-    Takes the standard session data and modifies the timestamp to
-    simulate an expired session (older than 24 hours).
-    """
-    expired_data = sample_session_data.copy()
-    expired_data['timestamp'] = time.time() - (25 * 3600)  # 25 hours ago
-    return expired_data
 
 
 # =============================================================================

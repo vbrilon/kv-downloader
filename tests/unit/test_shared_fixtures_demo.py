@@ -84,21 +84,6 @@ class TestSharedFixturesDemo:
             assert isinstance(report, str)
             assert 'Total Session Time' in report
 
-    def test_session_data_fixtures(self, sample_session_data, expired_session_data):
-        """Demonstrate session data fixtures"""
-        # Test valid session data
-        assert 'cookies' in sample_session_data
-        assert len(sample_session_data['cookies']) == 2
-        assert 'localStorage' in sample_session_data
-        
-        # Test expired session data
-        assert expired_session_data['timestamp'] < sample_session_data['timestamp']
-        
-        # Verify the session would be considered expired (>24 hours)
-        import time
-        age_hours = (time.time() - expired_session_data['timestamp']) / 3600
-        assert age_hours > 24
-
     def test_file_fixtures(self, temp_file, temp_directory):
         """Demonstrate file management fixtures"""
         # Test temporary file
@@ -171,21 +156,6 @@ class TestFixturePatterns:
                 
                 assert config == sample_yaml_config
                 mock_yaml_load.assert_called_once()
-
-    def test_session_persistence_pattern(self, sample_session_data, temp_file):
-        """Example of testing session persistence with fixtures"""
-        import pickle
-        
-        # Save session data to temp file
-        with open(temp_file, 'wb') as f:
-            pickle.dump(sample_session_data, f)
-        
-        # Load and verify
-        with open(temp_file, 'rb') as f:
-            loaded_data = pickle.load(f)
-        
-        assert loaded_data == sample_session_data
-        assert len(loaded_data['cookies']) == 2
 
     def test_time_dependent_operations(self, mock_time):
         """Example of testing time-dependent functionality"""

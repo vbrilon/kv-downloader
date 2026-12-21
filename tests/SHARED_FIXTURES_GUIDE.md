@@ -134,28 +134,6 @@ def test_directory_operations(temp_directory):
     # Directory and contents automatically cleaned up
 ```
 
-### Session Data Fixtures
-
-#### `sample_session_data`
-Realistic session data structure for testing persistence.
-
-```python
-def test_session_handling(sample_session_data):
-    assert 'cookies' in sample_session_data
-    assert len(sample_session_data['cookies']) == 2
-    assert 'localStorage' in sample_session_data
-```
-
-#### `expired_session_data`
-Session data with timestamp >24 hours old for expiry testing.
-
-```python
-def test_session_expiry(expired_session_data):
-    import time
-    age_hours = (time.time() - expired_session_data['timestamp']) / 3600
-    assert age_hours > 24  # Should be expired
-```
-
 ### Component Manager Fixtures
 
 #### `mock_chrome_manager`
