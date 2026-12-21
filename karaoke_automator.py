@@ -447,9 +447,10 @@ class KaraokeVersionAutomator:
             self._download_all_tracks_direct_api(song, tracks_to_process, song_key)
             return
         if self.direct_api:
-            # No live direct-API render at a changed key has been verified
-            # (docs/decisions.md, "mixer state after reload"); the browser path
-            # checks the key on the page before every download.
+            # At a key the page's pitched-track URLs carry no source id, so
+            # capture can't build trackslevels (docs/decisions.md, "keyed
+            # songs stay on the browser"); the browser path checks the key on
+            # the page before every download.
             logging.info(f"🎵 key {key:+d}: browser downloads (direct-API not verified at a changed key)")
 
         self._download_tracks_browser(song, tracks_to_process, song_key)

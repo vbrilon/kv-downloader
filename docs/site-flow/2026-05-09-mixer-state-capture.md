@@ -142,6 +142,33 @@ code uses the static `mixer.setPannings("...")` literal because no
 codepath touches pan sliders programmatically. If a future feature
 auto-pans (e.g. spread mono drums), switch to the live getter.
 
+### Track URLs at a non-zero key (2026-12-20)
+
+Probe of *Fortunate Son* opened at the remembered key +2, reading
+`window.mixer.tracks` (paths only, no query string):
+
+| Track | URL ends in |
+|---|---|
+| Intro count Click | `/1.mp3` |
+| Drum Kit | `/2.mp3` |
+| Bass, Rhythm / Arr. / Distorted Electric Guitar, Lead Vocal | `/p2.mp3` (each under its own path) |
+
+- Pitched tracks are served as `p<key>.mp3`; click and drums aren't
+  re-pitched and keep `/<src_id>.mp3`. So `_READ_MIXER_TRACKS_JS` can't read
+  a source id for pitched tracks, and `capture_session` raises
+  `unparseable src_id`. No other field of a track object holds the id
+  (fields: `index`, `url`, `description`, `isClick`, `color`, and audio
+  objects).
+- Right after `adjust_key` clicks from 0 to +2, capture still worked (the
+  URLs hadn't changed yet), and basket.php accepted `pitch=2`: the click and
+  drum renders came back named `…Custom_Backing_Track+2).mp3`. Click and
+  drums have no pitch, so this doesn't show the audio was pitched.
+- A run where the page opened at +2 failed capture with 5 unparseable
+  entries, exactly the pitched tracks.
+
+Record: `docs/validation/2026-12-20-direct-api-keyed-experiment.md`.
+Decision: `docs/decisions.md`, "2026-12-20: keyed songs stay on the browser".
+
 ## Probes used to verify
 
 - `tools/archive/probe_dom_scrape.py` — broad scan for hidden inputs, data-attrs,
