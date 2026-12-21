@@ -44,6 +44,34 @@ browser basket call, sent well after the previous render, still got a
 run adds data. Afterwards the browser path waited 90 s before the next
 click and the next tracks' audio was correct.
 
+## Experiment 1: when does a 503'd render finish? (2026-12-20)
+
+Browser path (direct-API was blocked by Fastly), all 6 songs of
+`songs.yaml` into scratch folders. A wrapper around the smoke runner (not
+committed; scratchpad only): on a "no dialog" click whose basket.php got a
+503, send nothing else and poll `begin_download.html` from the page every
+~3.7 s until 150 s after the click, logging (time, hash, label) and saving
+each new render's MP3 for `tools/audio_check.py`.
+
+One 503 caught (*Just A Girl*, Bass: basket.php 503 at 15.6 s):
+- the first poll, **30.1 s** after the click, already returned a new hash
+  labelled Bass; it never changed after that;
+- that MP3 matched the user's finished Bass at **1.000** (`audio_check.py
+  match`): the late render was the right track's audio.
+
+So for this one case condition 2 under "Can a song stay…" held: the render
+finished 15–30 s after the click, before the 90 s browser wait ended, with
+label and audio agreeing. One case, and the window between 15.6 and 30 s
+was not sampled.
+
+**Cost:** after 13 polls (47 s) Fastly served its challenge page instead
+of the link; the next two tracks failed (song stopped after 3, as
+designed) and the next song asked for a CAPTCHA, which the user solved
+(`docs/site-flow/2026-10-13-fastly-bot-challenge.md`, "Known gaps"). The
+run was stopped there. A repeat needs sparser polling: e.g. one poll at
+~20 s and one at ~45 s after the click, which would also sample the
+unsampled window.
+
 ## Can a song stay on direct-API after a 503?
 
 With today's code, no: re-sending puts a second render in flight, and the

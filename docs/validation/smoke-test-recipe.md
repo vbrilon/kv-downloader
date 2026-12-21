@@ -136,9 +136,11 @@ bin/python tools/audio_check.py dupes <song folder>
   - the closest pair of distinct tracks was rhythm guitar left/right at 0.890.
 - Fresh renders, first measurement (2026-12-19, *Fortunate Son*, 7 tracks,
   two browser-path re-downloads against the earlier download): every own
-  score was 1.000, so these renders showed no timing offset. That is one
-  song and only the browser path, so the `LOW` floor (`MIN_OWN_SCORE`)
-  stays at 0.5 until a direct-API re-download has been measured too. A
+  score was 1.000, so these renders showed no timing offset. Direct-API
+  re-download measured 2026-12-20 (*Fortunate Son*, 7/7 direct,
+  `docs/validation/2026-12-20-direct-api-smoke.md`): every own score
+  1.000 too, as was a late render saved after a basket.php 503. The `LOW`
+  floor (`MIN_OWN_SCORE`) stays at 0.5: no offset seen on either path. A
   timing offset between renders lowers the score (a 30 ms shift took a
   drum track to ~0.65 in review); if a fresh render shows one, add a small
   lag search.

@@ -205,8 +205,9 @@ Consequences:
   time limits" (no immediate re-click) stands on this mechanism. In the one
   case, the next tracks' audio was correct (audio check PASS).
 - Shortening the wait needs to know when a 503'd render completes, the
-  same question as fix 5's experiment (hypotheses doc, "Can a song stay on
-  direct-API after a 503?").
+  same question as fix 5's experiment. First data point (hypotheses doc,
+  "Experiment 1"): one 503'd render finished within 30 s of the click with
+  the right audio.
 
 How to read a record: `#n` numbers a request; `#n → 503 +15483 ms` is its
 reply; `pending` means no reply yet; `stale reply` is an earlier click's
