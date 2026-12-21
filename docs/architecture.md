@@ -204,8 +204,9 @@ song.
 ### Fallback: legacy Selenium (`download_manager.py`)
 
 Active when `--legacy-selenium-download` is passed, when
-`capture_session` raises `CaptureError`, for every song with a `key` other than 0 (no
-direct-API render at a changed key is verified yet), for the rest of a
+`capture_session` raises `CaptureError`, for every song with a `key` other than 0 (at a key
+capture can't read pitched tracks' source ids; `docs/decisions.md`, "keyed
+songs stay on the browser"), for the rest of a
 song after a basket.php 503 or another request that may still render
 (§ "Reliability: the fallback chain"), and for the rest of the run when
 Fastly blocks the HTTP calls (see CLAUDE.md § Core facts).

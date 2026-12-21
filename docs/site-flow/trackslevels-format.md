@@ -56,7 +56,9 @@ The runtime build path uses **the page's own `window.mixer.tracks` array**
    trackslevels segment has `id = src_id + 1`. So to solo
    `mixer.tracks[K]`, we put the level at the segment whose label is
    `src_id + 1` — which (universally, both songs) is **trackslevels
-   position K+1**.
+   position K+1**. At a non-zero key pitched tracks' URLs end in
+   `p<key>.mp3` and carry no `src_id`
+   (`2026-05-09-mixer-state-capture.md` § "Track URLs at a non-zero key").
 
 So the universal rule is:
 

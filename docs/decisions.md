@@ -454,3 +454,18 @@ asked for until now.
 
 Scope: smoke runs only. A real run that downloads new songs into the real
 library folder is not a smoke test and still starts from the user's request.
+
+## 2026-12-20: keyed songs stay on the browser
+
+What: songs with a `key` other than 0 keep downloading through the browser
+only; the key gate in `_download_all_tracks` stays. This supersedes the
+"until a direct-API render at a changed key is verified live" condition in
+"mixer state after reload (Phase 3 fix 4)" item 2.
+
+Why: a live experiment found a structural blocker. At a non-zero key the
+page serves pitched tracks as `p<key>.mp3`, so capture can't read their
+source ids, which `trackslevels` needs, and no other field holds them
+(`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Track URLs at a
+non-zero key"). The user chose to record and stop over probing a
+capture-at-key-0 workaround: keyed songs are rare (none queued), so the
+gain is small. Evidence: `docs/validation/2026-12-20-direct-api-keyed-experiment.md`.

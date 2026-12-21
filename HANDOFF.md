@@ -40,10 +40,12 @@ Next actions:
    `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
    § "How to confirm the cause". Then the real run downloads into the
    real folder (new songs only).
-2. Otherwise, ask the user what to work on next. Candidates, smallest
-   first (`docs/known-issues.md`): verifying
-   direct-API at a changed key (needs a live run).
+2. Otherwise, ask the user what to work on next. No candidate is queued;
+   open items are in `docs/known-issues.md`.
    Check `docs/plans/` for cancelled approaches before designing anything.
+- The site remembers *Fortunate Son* at key +2 (2026-12-20 experiment), so
+  the next key-0 smoke run on it fails direct-API capture once and uses the
+  browser (`docs/known-issues.md`, "Mixer state limits").
 
 ## Repo state
 

@@ -141,9 +141,9 @@ downloads/
 ```
 
 A song with a `key` other than 0 downloads into `<name> (+N)/`, so it never
-skips or overwrites the tracks you have at another key. Keyed songs use
-browser downloads (slower) until a direct-API download at a changed key has
-been verified.
+skips or overwrites the tracks you have at another key. Keyed songs always use
+browser downloads (slower): at a changed key the site's page doesn't expose
+what the faster direct download needs.
 
 ## ⚙️ Configuration
 

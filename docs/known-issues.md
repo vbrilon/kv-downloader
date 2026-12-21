@@ -127,17 +127,21 @@ track if one turns up.
   (`_downloaded`, failure reasons, Tier 1 retries) is keyed by URL and the
   stats by song name, so the two entries mix. Run them separately.
 - Songs with a `key` other than 0 download only through the browser
-  (slower per track) until a direct-API render at a changed key is
-  verified: run one keyed song with the key gate lifted in a scratch
-  folder and check the pitch by ear.
+  (slower per track), by decision ("2026-12-20: keyed songs stay on the
+  browser"): at a key the page's track URLs no longer carry the source id
+  that direct-API needs (`docs/site-flow/2026-05-09-mixer-state-capture.md`
+  § "Track URLs at a non-zero key").
 - When the site remembered a different key for a key-0 song, setup clicks
   the key back to 0, and direct-API capture ~1.5 s later fails with
   `mixer.tracks contained N entries with unparseable src_id` (smoke run B,
   2026-12-20, *Fortunate Son* remembered at +2). That song then uses the
-  browser: safe, slower. Likely cause, not confirmed: the page is still
-  reloading the re-pitched audio, and the track URLs don't match
-  `/<N>.mp3` yet. Next step: log the first bad URL, path only (no query
-  string), and wait for the URLs to settle after a key change.
+  browser: safe, slower. Cause confirmed 2026-12-20: at a non-zero key the
+  pitched tracks' URLs end in `p<N>.mp3`, not `/<src_id>.mp3`
+  (`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Track URLs at a
+  non-zero key"). Not known: whether the URLs go back to `/<src_id>.mp3`
+  after a click to key 0 without a reload, and how fast; a wait for them
+  would fix this case. *Fortunate Son* is remembered at +2 since that
+  check, so a key-0 smoke run on it hits this once.
 
 ## Browser file-identity limits (Phase 4 step 1)
 
