@@ -158,15 +158,26 @@ track if one turns up.
   song folder under its raw name until the user deletes it. While one is
   there, start detection returns at once for later tracks (see "Also
   legacy-only (fix 6)" below; F33, step 2); the monitor still gates.
-- **Negative keys.** The site's suffix for a key below 0 is not observed;
-  `-N` is assumed. If it differs, every browser track of such a song fails
-  with `key suffix …, expected -N`. Conversely, if a `-N` suffix were a
-  duplicate counter rather than a key (old fixtures show
-  `(Custom_Backing_Track-1)`, origin unknown), a correct key-0 file would
-  fail with `key suffix -1, expected +0`.
+- **A `-N` that isn't a key.** The site writes key −1 as `-1` (seen live,
+  2026-12-20), so `-N` is read as a key. Should anything ever append a
+  `-N` counter instead (old fixtures show `(Custom_Backing_Track-1)`,
+  origin unknown), a correct key-0 file would fail with
+  `key suffix -1, expected +0`. Not seen.
 - **Ambiguous track names** (two tracks whose names fold to the same text,
   or a label contained in two names): the file can't be identified and the
   track fails. Not seen on any song.
+
+## First browser download click can get no dialog
+
+**Severity:** Low (costs ~60 s and one retry). Seen in 2 of 4 browser smoke
+runs on 2026-12-20, both times on the song's first track, before and after
+Phase 4 step 1 (`docs/validation/2026-12-20-phase4-step1-smoke.md`).
+
+The first click produces no download dialog within 30 s and no file within
+the next 30 s; the track fails, and the Tier 1 retry downloads it
+correctly. No late file arrived, so no render was left in flight. Cause
+unknown (the page may not be ready on the first click). Look at it with
+Phase 4 step 2 (timeouts).
 
 ## Slow direct-API MP3 transfers (5–8 min)
 

@@ -22,7 +22,7 @@ reads from it.
 |---|---|---|
 | Plain | `Creedence_Clearwater_Revival_Fortunate_Son(Drum_Kit_Custom_Backing_Track).mp3` | live, every run |
 | Keyed | `…(Bass_Custom_Backing_Track+2).mp3` | live, fix 4 smoke run A (2026-12-20) |
-| Negative key | `…(Bass_Custom_Backing_Track-3).mp3` | **not observed**; assumed `-N` |
+| Negative key | `…(Bass_Custom_Backing_Track-1).mp3` | live, Phase 4 step 1 smoke run B (2026-12-20), every track at −1 |
 | Chrome duplicate | `…(Bass_Custom_Backing_Track) (1).mp3` | Chrome's rule when the name is taken; not seen in this project's logs |
 | Title with parentheses | `Ricky_Livin_la_Vida_Loca_(Radio_Edit)(Bass_Custom_Backing_Track).mp3` | parse case, from the 2026-07-30 investigation |
 | No label | `…(Custom_Backing_Track-1).mp3` | old test fixtures only, origin unknown; no track label, so it identifies nothing |
