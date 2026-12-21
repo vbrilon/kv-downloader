@@ -174,7 +174,9 @@ new download can take the name; the direct-API fetch does the same to an
 existing `<name>.mp3.part`, and song start does it to every `.crdownload`
 in the song folder (`FileManager.cleanup_partial_downloads`). Nothing is
 deleted or overwritten, and a file
-that can't be read is never moved (the song fails instead). Why and the
+that can't be read is never moved (the song fails instead). The summary
+ends with a `📦 SET ASIDE` list of every path `set_aside` created this run
+(clean run or not; it doesn't make a run unclean). Why and the
 measured floor: `docs/decisions.md`, "2026-12-20: direct-API safety".
 
 One song's unexpected error is recorded and the run moves on. Two errors
