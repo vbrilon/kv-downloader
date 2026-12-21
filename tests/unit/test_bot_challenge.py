@@ -189,9 +189,9 @@ class TestAutomatorChallengeHandling:
         self.automator._download_single_track = Mock()
         self._retry(download)
         assert download.call_count == 2
-        self.automator._download_single_track.assert_called_once_with(
-            self.song, self.track, 0
-        )
+        # The caller hands this track and the rest to the browser
+        # (_download_tracks_browser), so every browser try is counted.
+        self.automator._download_single_track.assert_not_called()
         assert self.automator.direct_api is False
 
     def test_challenged_browser_still_stops_instead_of_falling_back(self):
