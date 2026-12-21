@@ -22,7 +22,8 @@ class TestPollingIntervalShortened(unittest.TestCase):
         self.assertEqual(
             DOWNLOAD_CHECK_INTERVAL, 0.5,
             "DOWNLOAD_CHECK_INTERVAL must be 0.5 s (Phase 5, 2026-12-20). "
-            "The previous 2 s poll during a download cost ~1 s per track."
+            "It was 1 s, and the monitor slowed to 2 s while a partial "
+            "existed, which cost ~1 s per track."
         )
 
 

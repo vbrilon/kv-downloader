@@ -301,6 +301,24 @@ def test_quit_waits_on_live_download(tmp_path, quit_env):
     driver.quit.assert_called_once()
 
 
+def test_quit_wait_logs_once_per_count(tmp_path, monkeypatch, caplog):
+    """The wait polls every DOWNLOAD_CHECK_INTERVAL (0.5 s): it logs the
+    live-download count only when it changes, not on every tick."""
+    import logging
+
+    cm = ChromeManager(headless=True)
+    cm.driver = Mock()
+    counts = iter([2, 2, 2, 1, 1, 0])
+    monkeypatch.setattr(ChromeManager, "_live_downloads",
+                        staticmethod(lambda folder, now: ["x"] * next(counts)))
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    with caplog.at_level(logging.INFO):
+        cm.wait_for_downloads_to_complete(tmp_path)
+    waits = [r.getMessage() for r in caplog.records if "active downloads to complete" in r.getMessage()]
+    assert waits == ["⏳ Waiting for 2 active downloads to complete...",
+                     "⏳ Waiting for 1 active downloads to complete..."]
+
+
 def test_quit_ignores_stale_crdownload(tmp_path, quit_env, caplog):
     """A finished track reverted to its temp name keeps its old mtime."""
     cm, driver, calls = quit_env
