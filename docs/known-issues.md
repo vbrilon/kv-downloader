@@ -175,22 +175,44 @@ browser smoke runs on 2026-12-20: twice on a song's first track (step 1
 runs, `docs/validation/2026-12-20-phase4-step1-smoke.md`), twice
 mid-song in one run (`docs/validation/2026-12-20-phase4-step3-smoke.md`),
 and once mid-song in each of `docs/validation/2026-12-20-remove-di-smoke.md`
-and `docs/validation/2026-12-20-faster-folder-poll-smoke.md`. About 1 in 10
-browser tries; at ~90 s each it is the browser path's largest avoidable
-cost (`docs/baselines/2026-12-20-browser-path-phase5.md`).
+and `docs/validation/2026-12-20-faster-folder-poll-smoke.md`; then 1 in 31
+clicks over 3 songs (`docs/validation/2026-12-20-click-probe-smoke.md`).
+The rate varies (about 1 in 10 tries, then 1 in 32); at ~90 s each it is
+the browser path's largest avoidable cost (`docs/baselines/2026-12-20-browser-path-phase5.md`).
 
 The click produces no download dialog within 30 s and no file in the 60 s
 after; the try fails and the Tier 1 retry downloads the track correctly.
-No late file has ever arrived, so no render was left in flight.
 
-**Evidence (the `🔎 No-dialog page state` log, step 3 smoke):** at both
-misses the page was loaded (`readyState complete`, 42 s and 175 s after
-load), the mixer was ready (`getMix` a function), no overlay was open, and
-the dialog's content ("Your download will begin in a moment…") was in the
-page. So "the page isn't ready on the first click" is ruled out for these;
-the click itself seems not to register with the site. Cause still unknown.
-Next step when it matters: compare a missed click with a good one (network
-requests after the click, the button's state), not a fix yet.
+**Cause seen so far: basket.php 503, not a lost click.** Since 2026-12-20
+a recorder logs what each click sends (`🔎 Click record` lines,
+`CLICK_RECORDER_JS` in `download_manager.py`). On a good click, within
+3 ms: the click, `getMix`, `editMix`, `XHR GET /basket.php`. basket.php
+replies only when the server has built the mix (0.5–13.3 s, median
+5.8 s, 7 of 31 good clicks over 10 s), then the page fetches `begin_download.html` and opens the dialog.
+The one miss recorded (*Plush*, `docs/validation/2026-12-20-click-probe-smoke.md`)
+sent basket.php like a good click, and it returned **503 after 15.5 s**:
+Fastly's first-byte timeout, the same 503 the direct path hits
+(`docs/investigations/2026-12-19-basket-503-hypotheses.md`). The page then
+never opens the dialog. Earlier misses had no recorder; their page state
+(loaded, mixer ready, no overlay) fits the same cause.
+
+Consequences:
+- "No late file ever arrived" is no evidence that no render was in flight:
+  after a 503 the page never fetches the download link, so a late render
+  can't reach the folder.
+- The origin may still finish that render late. The 90 s wait before the
+  next click is therefore protective, and decision item 4 of "browser path
+  time limits" (no immediate re-click) stands on this mechanism. In the one
+  case, the next tracks' audio was correct (audio check PASS).
+- Shortening the wait needs to know when a 503'd render completes, the
+  same question as fix 5's experiment (hypotheses doc, "Can a song stay on
+  direct-API after a 503?").
+
+How to read a record: `#n` numbers a request; `#n → 503 +15483 ms` is its
+reply; `pending` means no reply yet; `stale reply` is an earlier click's
+request answering; a failed try logs the record again at its end.
+Accepted risk: the recorder patches the page's `XMLHttpRequest` and `fetch`,
+which a bot check could notice; no CAPTCHA appeared in the first 3 runs.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 

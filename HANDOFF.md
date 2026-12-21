@@ -6,6 +6,9 @@ detail in [`docs/handoff-2026-12-20-2129.md`](docs/handoff-2026-12-20-2129.md)),
 then removed `packages/di/` (PR #43) and did Phase 5: measured the
 browser path and made its folder poll 0.5 s
 ([`docs/baselines/2026-12-20-browser-path-phase5.md`](docs/baselines/2026-12-20-browser-path-phase5.md)).
+Last, a click recorder found that a "no dialog" miss was a basket.php 503,
+not a lost click (`docs/known-issues.md`, "First browser download click can
+get no dialog").
 
 ## Next session: start here
 
@@ -53,12 +56,12 @@ Next actions:
 
 ## Repo state
 
-- `main` after the Phase 5 folder-poll PR; the primary checkout may lag
-  (don't run git there).
-- Last verification (Phase 5): **PASS** unit tests 639 passed / 11
-  deselected; **PASS** ruff (no new findings); **PASS** review (no
-  Critical/Important); **PASS** smoke, *Fortunate Son* browser-only 7/7,
-  audio 7/7.
+- `main` after the click-recorder PR; the primary checkout may lag (don't
+  run git there).
+- Last verification (click recorder): **PASS** unit tests 651 passed / 11
+  deselected; **PASS** ruff (no new findings); **PASS** review (3 Important
+  fixed); **PASS** smoke, *Tush* 10/10, *Plush* 10/10, *One Way Or Another*
+  11/11 browser-only, audio PASS on all.
 - **NOT TESTED live:** late-file wait, stall, stop-after-3 (unit-tested);
   direct-API (Fastly); a `show_progress=False` run (unit-tested).
 
@@ -66,11 +69,11 @@ Next actions:
 
 - Direct-API live check: needs a CAPTCHA solve first (follow-up 3). That
   run also calibrates `tools/audio_check.py`'s `LOW` floor.
-- The missed-dialog cause (known-issues, "First browser download click can
-  get no dialog"): page ready, click doesn't register; a fix needs a
-  missed-vs-good click comparison first (network requests after the
-  click). It is the browser path's largest avoidable cost (~90 s per miss,
-  ~1 in 10 tries; Phase 5 baseline).
+- The missed-dialog wait (~90 s per miss): the one recorded miss was a
+  basket.php 503, so the wait protects against a late render and stays.
+  Shortening it needs fix 5's experiment (when does a 503'd render
+  finish?). Every browser run now logs `🔎 Click record` lines: check
+  misses for `→ 503` vs no basket.php at all.
 - The rename-revert cause waits on the user downloading new songs while
   running the `fs_usage` capture.
 - Fix 5 (F7) waits on its experiment
