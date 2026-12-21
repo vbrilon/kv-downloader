@@ -72,8 +72,9 @@ staging too.
   60 s waiting on a `.crdownload` written in the last 30 s in the last
   browser download's folder; a track that reverted within 30 s of exit
   holds it until 30 s old).
-- After Ctrl-C during a browser download, exit can lag up to
-  `DOWNLOAD_MAX_WAIT` (90 s): the completion monitor thread is non-daemon.
+- After Ctrl-C during a browser download, exit can lag until that try's
+  deadline (~90 s, up to `BROWSER_TRANSFER_LIMIT`, 300 s, while a partial
+  grows): the completion monitor thread is non-daemon.
 
 ## Direct-API safety limits (fix 2)
 
@@ -147,17 +148,17 @@ track if one turns up.
 
 - **Render shift.** The filename proves which track was requested, not the
   audio (`docs/site-flow/download-filename-format.md`). If a browser track
-  fails while its render is still in flight (dialog never opened,
-  "Download not detected" after ~60 s, or the 90 s monitor timeout), the
-  next track is clicked with that render pending. Should the site then
-  shift audio as basket.php did on 2026-10-13, the next file has the right
-  name and the wrong audio, and is saved. Not observed on the browser path.
-  **Fix sketch** (Phase 4 step 2): after such a failure, wait a bounded
-  time for the late file before the next click.
+  fails while its render is still in flight, the next track is clicked
+  with that render pending. Should the site then shift audio as basket.php
+  did on 2026-10-13, the next file has the right name and the wrong audio,
+  and is saved. Not observed on the browser path. Since Phase 4 step 2 the
+  late-file wait narrows this: a try with no file waits 30 s more before
+  the next click. Still open: a render later than ~90 s, a try ended by an
+  unidentified file, or one ended by "Monitoring error".
 - **Strays.** A file naming another track, or a second copy, stays in the
-  song folder under its raw name until the user deletes it. While one is
-  there, start detection returns at once for later tracks (see "Also
-  legacy-only (fix 6)" below; F33, step 2); the monitor still gates.
+  song folder under its raw name until the user deletes it. Since Phase 4
+  step 2 it no longer trips start detection (F33): only files new since
+  the click count.
 - **A `-N` that isn't a key.** The site writes key −1 as `-1` (seen live,
   2026-12-20), so `-N` is read as a key. Should anything ever append a
   `-N` counter instead (old fixtures show `(Custom_Backing_Track-1)`,
@@ -176,8 +177,10 @@ Phase 4 step 1 (`docs/validation/2026-12-20-phase4-step1-smoke.md`).
 The first click produces no download dialog within 30 s and no file within
 the next 30 s; the track fails, and the Tier 1 retry downloads it
 correctly. No late file arrived, so no render was left in flight. Cause
-unknown (the page may not be ready on the first click). Look at it with
-Phase 4 step 2 (timeouts).
+unknown (the page may not be ready on the first click). Since Phase 4
+step 2 such a click logs `🔎 No-dialog page state: {…}` (ready state,
+whether `mixer.getMix` exists, ms since page load, open overlays, modal
+text): read it the next time this happens.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 
@@ -203,57 +206,38 @@ deadline (e.g. 60 s) to the streaming loop in `_fetch_mp3` that raises
 
 ## Legacy Selenium fallback timeouts unbounded
 
-**Severity:** Medium (raised 2026-10-13). The legacy path used to be
-rare (only on `capture_session` failure), but the automator now
-switches the **rest of a run** to it whenever Fastly blocks the
-direct-API path (see `docs/site-flow/2026-10-13-fastly-bot-challenge.md`),
-which happens once the ~1 h clearance expires. High blast-radius when
-it triggers — can hang for many minutes per song.
+The heading is kept for the links that cite it; since Phase 4 step 2 the
+browser path's waits **are** bounded. The limits and why: `docs/decisions.md`,
+"2026-12-20: browser path time limits (Phase 4 step 2)"; values: the
+`BROWSER_*` constants in `packages/configuration/config.py`. Smoke run:
+[`docs/validation/2026-12-20-phase4-step2-smoke.md`](validation/2026-12-20-phase4-step2-smoke.md).
 
-**Source:** `docs/investigations/2026-05-09-direct-api-mapping-precount-cascade.md`
-§ "Known gap (not fixed in 2026-05-09 commits)".
+**Severity now:** Low. Worst case for an 11-track song whose every
+browser try fails with no partial download: 3 tries × ~90 s, then the
+song stops and its 8 other tracks are skipped, with no retries ≈ 4.5 min
+plus solo and pause time (it was 49.5–99 min).
 
-**The gap:** When `capture_session` fails for a whole song, the
-orchestrator (`karaoke_automator.py _download_all_tracks_direct_api`)
-falls through to legacy `_download_single_track` for every track in
-that song. The bounded-timeout fix from commit `4ab435b` covered
-ONLY the direct-API path. Legacy uses:
+What remains:
 
-- `DOWNLOAD_MAX_WAIT = 90` (seconds, in `packages/configuration/config.py`)
-- `_wait_for_download_readiness(max_wait=60)` in `download_manager.py`
-- `_monitor_download_completion` polls until `DOWNLOAD_MAX_WAIT` elapses
-- `_retry_song_failures` and `_retry_all_failures` add another two
-  rounds on top
-
-Worst case: N tracks × ~90s × 3 retry tiers = many minutes per song.
-
-**Fix sketch:**
-
-1. Drop `DOWNLOAD_MAX_WAIT` from 90 → 30 in
-   `packages/configuration/config.py` (matches stated user budget of
-   ~30s per track).
-2. Drop `_wait_for_download_readiness` default from 60 → 25 in
-   `download_manager.py`.
-3. Add cascade-abort to legacy whole-song fallback in
-   `_download_all_tracks_direct_api` (the `except CaptureError:`
-   branch) — mirror the direct-API logic: track consecutive failures,
-   abort the song after 2.
-4. Consider removing `_retry_all_failures` (Tier 2 retry) entirely
-   for direct-API failures, since the same server-state issue affects
-   both paths.
-
-**Why deferred:** capture rarely fails in practice. Documented because
-when it DOES fail, the user experience is bad (silent multi-minute
-hang). Pick this up the next time someone hits a slow run.
+- **Any new partial counts as growth**, including one that isn't this
+  click's: a previous try's late partial, a leftover renamed after the
+  click, or a finished track that reverts to `.crdownload` ("Finished
+  tracks can revert to temp names" above). Each first sighting extends a
+  try by at most 30 s and makes its reason "Download incomplete"; only
+  continued growth reaches the 5 min cap.
+- **"A stopped song retries nothing" has one exception:** a track of it
+  that had downloaded but whose `.mp3` vanished afterwards is still queued
+  once by `_queue_missing_track_files`.
+- **A monitor thread that outlives its join** (unreachable while its own
+  deadline holds) is non-daemon: it keeps the driver in use, delays exit,
+  and may record a second failure.
 
 **Also legacy-only (fix 6):** if Chrome's download path can't be set
 (`set_download_path` fails; the caller logs a warning and goes on), a
 download lands in the library root, which `quit()` doesn't watch since
 fix 3, so exit can close Chrome on it. The caller's log line "will be moved
 automatically" (`download_manager.py` `_setup_file_management`) is false:
-no code moves it. And a browser track that reverts to `.crdownload`
-mid-song (after the song-start set-aside) still trips "Found existing
-download file" in `FileManager.wait_for_download_to_start` on its retry.
+no code moves it.
 
 ---
 

@@ -64,7 +64,7 @@ The 503 hypotheses and the conditions for staying on direct-API after a
 | F30 | C1-9 | begin_download status never checked (an expired session looks like a render stall); the 503 error has no elapsed time or body. |
 | F31 | C1-10 | `parse_mixer_script` requires `setPannings`, whose value is never used: a transient capture miss sends the song to the browser. Duplicate track names unchecked (suspected). |
 | F32 | C3-9 | Missing download root after Chrome starts leaks the Chrome process. |
-| F33 | C3-8 | Start detection fires on any audio event in the folder (opens the door to F8; costs time on its own). |
+| F33 | C3-8 | Start detection fires on any audio event in the folder (opens the door to F8; costs time on its own). **Fixed in Phase 4 step 2:** the browser path no longer calls it; the monitor counts only files new since the click. |
 
 ## Rejected
 
@@ -112,7 +112,7 @@ Verified by the reviewers' greps (all at `0a8a817`):
 - `safe_click` (`packages/utils/click_handlers.py:14`); `'element'` track key (`track_manager.py:146`); `'vocal'` return of `_detect_track_type`.
 - `SOLO_ACTIVATION_DELAY_SIMPLE = 7.0` never applies (`max(8, …)`, `track_manager.py:323`).
 - The completion-monitor thread is started and joined at once (`download_manager.py:376-379`): no concurrency.
-- Polling fallback of `wait_for_download_to_start` (`file_manager.py:248-378`): only after a 30 s watchdog timeout.
+- `FileManager.wait_for_download_to_start` (whole method, not only its polling fallback): no production caller since Phase 4 step 2; only `packages/di/` (interface, adapter) and tests. A step 3 candidate.
 - `chrome_manager.py:19-23` `except ImportError` fallback.
 - `trackslevels.parse_segments`/`Segment`, `MixerTrack.is_click`, captured `template_params["trackslevels"]`: tools and tests only.
 - `DirectDownloader.song_url`: write-only.
@@ -122,14 +122,15 @@ Verified by the reviewers' greps (all at `0a8a817`):
 per attempt; a render that never arrives costs 90 s, a spurious "started"
 180 s. No cascade abort on the browser path and 3 attempts per track: an
 11-track song failing throughout takes 49.5–99 min.
-`docs/known-issues.md` ("N × ~90 s × 3") understates it.
+`docs/known-issues.md` ("N × ~90 s × 3") understates it. (Bounded since Phase 4
+step 2: ≈ 4.5 min; `docs/known-issues.md`, "Legacy Selenium fallback timeouts unbounded".)
 
 ## Doc drift found (fix with the change that touches the code, or Phase 6)
 
 - `docs/known-issues.md`: ~~naming code is `file_manager.py:425`, not ~572~~ (fixed in fix 3);
   ~~"nothing checks for a short read" is stale~~ (fixed in fix 2);
-  ~~"No audio is lost" holds only until the next run (F10)~~ (fixed in fix 3); legacy wait
-  arithmetic understated.
+  ~~"No audio is lost" holds only until the next run (F10)~~ (fixed in fix 3); ~~legacy wait
+  arithmetic understated~~ (fixed in Phase 4 step 2).
 - `README.md:120-130`: files in `downloads/`, key in filenames: both false.
 - `docs/architecture.md`: direct-API failures "recorded as failed"
   (F1); poll description omits the label gate; "117+ unit tests";
