@@ -444,3 +444,13 @@ Trade-offs accepted:
 - The live smoke can't make the CDN slow: the new path is covered by unit
   tests only. Open questions stay in `docs/known-issues.md`, "Slow
   direct-API MP3 transfers".
+
+## 2026-12-20: standing OK for live smoke tests
+
+What: the user said "you may always run live smoke tests without asking me".
+Live smoke runs following `docs/validation/smoke-test-recipe.md` need no
+per-run OK. This supersedes the per-run OK naming the song that the handoffs
+asked for until now.
+
+Scope: smoke runs only. A real run that downloads new songs into the real
+library folder is not a smoke test and still starts from the user's request.

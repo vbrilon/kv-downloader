@@ -13,6 +13,9 @@ and to smoke-test a feature branch from its worktree before merge.
 
 ## Recipe
 
+Live smoke runs need no per-run OK from the user (`docs/decisions.md`,
+"2026-12-20: standing OK for live smoke tests").
+
 `KaraokeVersionAutomator` takes `config_file`. Put a one-song YAML and this
 runner in the scratchpad.
 

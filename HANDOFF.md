@@ -25,8 +25,8 @@ Rules to keep in mind:
   it as a check.
 - Behaviour changes to the download, retry or Selenium code merge only
   after a live smoke run (`docs/decisions.md`, 2026-12-19 #1). Live runs
-  follow `docs/validation/smoke-test-recipe.md`, with one user OK per run
-  naming the song. No standing OK is on record.
+  follow `docs/validation/smoke-test-recipe.md`; they need no per-run OK
+  (`docs/decisions.md`, "standing OK for live smoke tests").
 - Don't propose disguising requests to get past Fastly's bot check, and
   don't poll site endpoints repeatedly
   (`docs/site-flow/2026-10-13-fastly-bot-challenge.md`, "Known gaps").
