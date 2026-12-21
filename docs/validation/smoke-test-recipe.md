@@ -17,7 +17,16 @@ Live smoke runs need no per-run OK from the user (`docs/decisions.md`,
 "2026-12-20: standing OK for live smoke tests").
 
 `KaraokeVersionAutomator` takes `config_file`. Put a one-song YAML and this
-runner in the scratchpad.
+runner in the scratchpad. The YAML needs the top-level `songs:` key, as in
+`songs.yaml`; a bare list fails with `'list' object has no attribute 'get'`
+before login:
+
+```yaml
+songs:
+  - url: "https://www.karaoke-version.com/custombackingtrack/<artist>/<song>.html"
+    name: "<Song>"
+    key: 0
+```
 
 - **cwd is always the primary checkout** (the repo root, never a worktree):
   `chrome_profile/` and `logs/` are cwd-relative.

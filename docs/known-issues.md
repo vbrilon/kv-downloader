@@ -134,8 +134,8 @@ track if one turns up.
   (`docs/site-flow/2026-05-09-mixer-state-capture.md` § "Track URLs at a
   non-zero key"). Not known: whether the URLs go back to `/<src_id>.mp3`
   after a click to key 0 without a reload, and how fast; a wait for them
-  would fix this case. *Fortunate Son* is remembered at +2 since that
-  check, so a key-0 smoke run on it hits this once.
+  would fix this case. *Fortunate Son* was reset to key 0 by a browser
+  smoke run on 2026-12-21, so a key-0 run on it no longer hits this.
 
 ## Browser file-identity limits (Phase 4 step 1)
 

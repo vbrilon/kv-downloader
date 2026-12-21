@@ -48,20 +48,15 @@ Next actions:
    `docs/known-issues.md`. Check `docs/plans/` for cancelled approaches
    before designing anything.
 
-Live state to know:
-- The site remembers *Fortunate Son* at key +2. The next key-0 smoke run on
-  it fails direct-API capture once and uses the browser (slower, safe);
-  that run resets the key to 0 (`docs/known-issues.md`, "Mixer state
-  limits").
-
 ## Repo state
 
 - `main` at the merge of this handoff's PR; the tree is clean. The
   primary checkout lags at `1e16355` (several PRs behind); the user pulls
   it when they want it current.
-- Last verification: **PASS** unit tests 662 passed / 11 deselected (in a
-  worktree); **PASS** ruff (0); **PASS** smoke (PR #53: *Fortunate Son*,
-  7/7, audio PASS).
+- Last verification: **PASS** unit tests 669 passed / 11 deselected (in a
+  worktree); **PASS** ruff (0); **PASS** browser smoke
+  (`docs/validation/2026-12-21-browser-filename-verbatim-smoke.md`:
+  *Fortunate Son*, 7/7, audio PASS).
 - No leftover worktrees besides this session's, removed at the end.
 
 ## Blocked / waiting
