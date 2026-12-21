@@ -317,8 +317,13 @@ The user's choices (2026-12-20):
    dialog, the page's state is logged; a fix waits for the cause. Clicking
    again at once is unsafe: two renders in flight.
 
+5. **A song stopped this way retries nothing** (the user's ruling after
+   gate 1, 2026-12-20): the 3 failed tracks leave the retry queue too, as
+   on the direct path. Worst case for an all-failing song: ~4.5 min, not
+   ~13.5. A re-run picks the song up again.
+
 Executor's additions: a partial that stops growing for 30 s ends the try;
 start detection is the monitor's own (only files new since the click count,
 F33), so `FileManager.wait_for_download_to_start` leaves the browser path
-(its removal is step 3's, with evidence); both retry tiers stay, each try
-now bounded.
+(its removal is step 3's, with evidence); both retry tiers stay for
+tracks of songs not stopped, each try now bounded.
