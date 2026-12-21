@@ -1,8 +1,10 @@
 # HANDOFF
 
-Last session: 2026-12-21. It made the end-of-run summary list the files set
-aside as `.leftover` (PR #56) and fixed the browser path's filename mismatch
-for track names with `_` (PR #57). Detail:
+Last session: 2026-12-21. It fixed the browser path's filename mismatch for
+track names with `_` (PR #57) and, at the user's request, made the end of a
+run delete `.leftover` files from complete song folders (`--keep-leftovers`
+to keep them; `docs/decisions.md`, "2026-12-21: delete leftovers once the
+song is complete"). Detail:
 [`docs/handoff-2026-12-21-0015.md`](docs/handoff-2026-12-21-0015.md).
 
 ## Next session: start here
@@ -41,12 +43,14 @@ Next actions:
    the rename-revert confirm-cause procedure (the user starts
    `fs_usage` with `sudo` in iTerm):
    `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
-   § "How to confirm the cause". Then the real run downloads into the
+   § "How to confirm the cause": that run **must use `--keep-leftovers`**,
+   or the leftovers it needs as evidence are deleted. It downloads into the
    real folder (new songs only). In its log and summary, look for and
    report: `transfer passed the 90s deadline` and long `transfer` times on
    `✅ direct-API` lines (`docs/known-issues.md`, "Slow direct-API MP3
-   transfers"), and the new `📦 SET ASIDE` list (first real-run check of
-   PR #56).
+   transfers"), and the `📦 LEFTOVERS KEPT` list. The first real run
+   without the flag is the first real check of the cleanup: report its
+   `🗑️ DELETED` list.
 2. Otherwise, ask the user what to work on next; open items are in
    `docs/known-issues.md`, and the last session's ranking of them is in
    the dated handoff § "Unresolved". Check `docs/plans/` for cancelled

@@ -51,8 +51,9 @@ lines carry no `#` comments (the user's zsh runs them).
 
 1. Window A, start the capture:
    `sudo fs_usage -w -f pathname | grep --line-buffered New_Song_Tracks > ~/kv_fs_usage.txt`
-2. Window B, run the download as usual:
-   `cd ~/Code/kv-downloader && bin/python karaoke_automator.py`
+2. Window B, run the download with leftovers kept (since 2026-12-21 a run
+   deletes them from complete song folders, which would erase the evidence):
+   `cd ~/Code/kv-downloader && bin/python karaoke_automator.py --keep-leftovers`
 3. When the run ends, wait ~60 s (reverts came up to ~40 s late), then
    Ctrl-C window A.
 4. List leftovers: `find ~/Dropbox/New_Song_Tracks -name '*.part' -o -name '*.crdownload' -o -name '*.leftover*'`.

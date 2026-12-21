@@ -482,3 +482,31 @@ repeat the same files every run until they are deleted by hand. Trade-off
 accepted: older leftovers stay out of the summary; find them with the `find`
 in `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
 (`docs/known-issues.md`, "Direct-API safety limits").
+
+## 2026-12-21: delete leftovers once the song is complete
+
+What: at the end of a run, every `.leftover` in a song folder of the run
+whose every track (not only the `--max-tracks` ones) has a usable `.mp3` is
+deleted, this run's and earlier runs'. Folders with a track missing keep
+theirs, listed in the summary with the reason. `--keep-leftovers` keeps
+everything. This supersedes "2026-12-20: direct-API safety" item 3 for
+`.leftover` files ("never deleted"; setting aside still never overwrites,
+and an unreadable file is still never moved) and "2026-12-21: summary lists
+only this run's set-aside files" (the summary now lists the run's song
+folders, deleted and kept).
+
+Why: the user didn't want to clean up by hand after every download. The
+reason for never deleting, that a reverted `.part` can be the only copy of a
+finished track, doesn't apply once every track of the song has a usable
+`.mp3`. The rule is per song, not per track, because browser leftovers keep
+the site's raw name (`…(Organ_1_Custom_Backing_Track).mp3.crdownload`) and
+don't name a track directly; the user chose the simpler rule.
+
+Trade-offs accepted:
+- A usable `.mp3` (size and header) can still hold the wrong audio, and the
+  leftover deleted beside it could have been the right one. The user hears
+  a wrong track while setting up and re-downloads it.
+- The rename-revert investigation needs its leftovers as evidence: its run
+  uses `--keep-leftovers`
+  (`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`
+  § "How to confirm the cause").

@@ -23,7 +23,7 @@ MIN_TRACK_BYTES = 256 * 1024
 LEFTOVER_SUFFIX = ".leftover"
 
 # A name set_aside gives: `<name>.leftover` or `<name>.leftover.<N>`.
-_LEFTOVER_NAME = re.compile(r".+\.leftover(\.\d+)?$")
+_LEFTOVER_NAME = re.compile(r".+\.leftover(\.\d+)?")
 
 
 def find_leftovers(folder: Path) -> list[Path]:

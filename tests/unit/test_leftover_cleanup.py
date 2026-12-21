@@ -217,3 +217,70 @@ def test_a_cleanup_error_does_not_stop_the_summary(automator, song_dir, capsys):
 
     assert automator._finish_run(failed=False) is True
     assert SUCCESS in capsys.readouterr().out
+
+
+# --- review fixes -------------------------------------------------------------
+
+
+def test_two_songs_sharing_a_folder_must_both_be_complete(automator, song_dir):
+    write_track(song_dir / "Drum Kit.mp3")
+    left = _leftover(song_dir)
+    other = {"name": SONG["name"], "url": "https://example.com/other", "key": 0}
+    automator._register_song_tracks(SONG, [DRUMS])
+    automator._register_song_tracks(other, [BASS])
+
+    automator._clean_up_leftovers()
+
+    assert left.exists()
+    assert [p for p, _ in automator._leftovers_kept] == [left]
+
+
+def test_a_folder_that_cannot_be_listed_is_reported_and_the_rest_still_run(
+        automator, song_dir, tmp_path):
+    write_track(song_dir / "Drum Kit.mp3")
+    write_track(song_dir / "Bass.mp3")
+    second = {"name": "Second", "url": "https://example.com/second", "key": 0}
+    second_dir = tmp_path / "Second"
+    second_dir.mkdir()
+    write_track(second_dir / "Bass.mp3")
+    left = _leftover(second_dir)
+    automator._register_song_tracks(SONG, [DRUMS, BASS])
+    automator._register_song_tracks(second, [BASS])
+
+    real = find_leftovers
+
+    def refuse_first(folder):
+        if folder == song_dir:
+            raise PermissionError("not permitted")
+        return real(folder)
+
+    with patch("karaoke_automator.find_leftovers", side_effect=refuse_first):
+        automator._clean_up_leftovers()
+
+    assert automator._leftovers_kept == [(song_dir, "could not check: not permitted")]
+    assert automator._leftovers_deleted == [left]
+
+
+def test_deleted_list_is_info_without_progress_display(automator, caplog):
+    automator.show_progress = False
+    automator._leftovers_deleted = [Path("/lib/A/x.leftover")]
+
+    with caplog.at_level(logging.INFO):
+        automator._display_failure_summary()
+
+    listed = [r for r in caplog.records if "/lib/A/x.leftover" in r.getMessage()]
+    assert listed and all(r.levelno == logging.INFO for r in listed)
+
+
+def test_finish_run_deletes_a_complete_songs_leftover_end_to_end(automator, song_dir, capsys):
+    write_track(song_dir / "Drum Kit.mp3")
+    write_track(song_dir / "Bass.mp3")
+    left = _leftover(song_dir)
+    automator._register_song_tracks(SONG, [DRUMS, BASS])
+    automator._generate_final_reports = lambda failed: None
+
+    assert automator._finish_run(failed=False) is True
+
+    assert not left.exists()
+    out = capsys.readouterr().out
+    assert f"✅ {SUCCESS}!" in out and "DELETED 1 LEFTOVER" in out and str(left) in out

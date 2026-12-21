@@ -29,8 +29,9 @@ check names every expected track still without its `.mp3`
 - A rename reverted after the end-of-run check (seen up to ~40 s after the
   download) is still missed.
 - The leftover `.part`/`.crdownload` stays in the folder after a successful
-  retry, set aside as `.leftover` (never deleted; the `.crdownload` at the
-  next song start since fix 3).
+  retry, set aside as `.leftover` (the `.crdownload` at the next song start
+  since fix 3), until a run ends with every track of that song present,
+  which deletes it (`docs/architecture.md` § "End of run").
 
 **Prevention, still open:** if `fs_usage` confirms Dropbox, write direct-API
 `.part` files to a staging dir outside the synced folder, then move the
@@ -53,7 +54,11 @@ staging too.
   downloaded.
 - Never expected, so never listed: a track that `discover_tracks` drops on
   an element error (`track_manager.py:182-184`), and a `songs.yaml` entry
-  the config manager rejects (`config_manager.py:96-97`).
+  the config manager rejects (`config_manager.py:96-97`). Since the
+  leftover cleanup (2026-12-21) a dropped track also doesn't count toward
+  "every track present", so its `.leftover`, if it has one, can be deleted
+  with the rest of the folder's. Fix sketch: have `discover_tracks` report
+  a skipped element and keep that song's leftovers.
 - Two tracks with the same sanitized name share one file, so the second is
   reported present: the one case here that still prints the success line.
 - A browser download renamed to `<track>.mp3` and then failing (validation
@@ -81,11 +86,12 @@ staging too.
 **Fix sketch:** apply the basket.php never-sent test to begin_download
 errors so a dead network fails the track instead.
 
-- `.leftover` files (set-aside junk `.mp3`, a kept `.part`, or a `.crdownload`
-  set aside at song start) are listed in the summary of the run that set
-  them aside (since 2026-12-21), not in later runs'. They pile up one per
-  run for a track that keeps downloading junk, until deleted by hand. Find
-  older ones with the `find` in
+- `.leftover` files are deleted at the end of a run only from a song folder
+  whose every track has a usable `.mp3` (since 2026-12-21). A song that
+  never completes keeps its leftovers, one more per run for a track that
+  keeps downloading junk; each run's summary lists them as kept. Songs not
+  in the run's `songs.yaml` are never scanned: find their leftovers with the
+  `find` in
   `docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`.
 - After a bot check on the MP3 fetch, the retry can't succeed for a track
   whose server label names no known track (hash-only fallback): the same

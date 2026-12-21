@@ -1150,38 +1150,45 @@ class KaraokeVersionAutomator:
     def _clean_up_leftovers(self):
         """End of run: in each song folder of the run whose every track (not
         only the --max-tracks ones) has a usable .mp3, delete the `.leftover`
-        files, this run's and earlier runs'. Elsewhere, or with
-        --keep-leftovers, keep and list them: a leftover can be the only copy
-        of a track (docs/decisions.md, "2026-12-21: delete leftovers once the
-        song is complete")."""
+        files, this run's and earlier runs'. Songs sharing a folder must all
+        be complete. Elsewhere, or with --keep-leftovers, keep and list them:
+        a leftover can be the only copy of a track (docs/decisions.md,
+        "2026-12-21: delete leftovers once the song is complete")."""
         from packages.configuration import config as _config
         self._leftovers_deleted, self._leftovers_kept = [], []
-        seen = set()
+        by_folder = {}
         for song, tracks in self._song_tracks:
             folder = Path(_config.DOWNLOAD_FOLDER) / self._song_folder_name(song)
-            if folder in seen:
+            by_folder.setdefault(folder, []).append((song, tracks))
+        for folder, entries in by_folder.items():
+            # One folder's error must not hide the rest from the summary.
+            try:
+                self._clean_up_folder_leftovers(entries, find_leftovers(folder))
+            except OSError as e:
+                self._leftovers_kept.append((folder, f"could not check: {e}"))
+
+    def _clean_up_folder_leftovers(self, entries, leftovers):
+        """Delete one song folder's leftovers if every song in `entries`
+        is complete on disk; otherwise keep them with the reason."""
+        if not leftovers:
+            return
+        if self.keep_leftovers:
+            reason = "--keep-leftovers"
+        elif all(self._song_complete_on_disk(song, tracks) for song, tracks in entries):
+            reason = None
+        else:
+            reason = "not every track of the song has a usable .mp3"
+        for path in leftovers:
+            if reason:
+                self._leftovers_kept.append((path, reason))
                 continue
-            seen.add(folder)
-            leftovers = find_leftovers(folder)
-            if not leftovers:
+            try:
+                path.unlink()
+            except OSError as e:
+                self._leftovers_kept.append((path, f"delete failed: {e}"))
                 continue
-            if self.keep_leftovers:
-                reason = "--keep-leftovers"
-            elif self._song_complete_on_disk(song, tracks):
-                reason = None
-            else:
-                reason = "not every track of the song has a usable .mp3"
-            for path in leftovers:
-                if reason:
-                    self._leftovers_kept.append((path, reason))
-                    continue
-                try:
-                    path.unlink()
-                except OSError as e:
-                    self._leftovers_kept.append((path, f"delete failed: {e}"))
-                    continue
-                logging.info(f"🗑️ Deleted {path}")
-                self._leftovers_deleted.append(path)
+            logging.info(f"🗑️ Deleted {path}")
+            self._leftovers_deleted.append(path)
 
     def _song_complete_on_disk(self, song, tracks):
         """True when every track has a usable .mp3; an unreadable one counts
@@ -1193,22 +1200,22 @@ class KaraokeVersionAutomator:
             return False
 
     def _report_leftovers(self):
-        """List the `.leftover` files deleted and kept at the end of the run."""
-        lines = []
+        """List the `.leftover` files deleted and kept at the end of the run.
+        Printed with the progress display, then logged to the file only;
+        without it the kept list is a WARNING, so the console shows it."""
+        deleted, kept = [], []
         if self._leftovers_deleted:
-            lines.append(f"🗑️ DELETED {len(self._leftovers_deleted)} LEFTOVER(S), song complete:")
-            lines += [f"  - {path}" for path in self._leftovers_deleted]
+            deleted.append(f"🗑️ DELETED {len(self._leftovers_deleted)} LEFTOVER(S), song complete:")
+            deleted += [f"  - {path}" for path in self._leftovers_deleted]
         if self._leftovers_kept:
-            lines.append(f"📦 LEFTOVERS KEPT ({len(self._leftovers_kept)}), check and delete by hand:")
-            lines += [f"  - {path}: {reason}" for path, reason in self._leftovers_kept]
-        if not lines:
-            return
-        if self.show_progress:
-            print("\n".join(lines))
-        # Printed already: file only. Otherwise WARNING, so the console shows it.
-        log = logging.info if self.show_progress else logging.warning
-        for line in lines:
-            log(line)
+            kept.append(f"📦 LEFTOVERS KEPT ({len(self._leftovers_kept)}), check and delete by hand:")
+            kept += [f"  - {path}: {reason}" for path, reason in self._leftovers_kept]
+        if self.show_progress and (deleted or kept):
+            print("\n".join(deleted + kept))
+        for line in deleted:
+            logging.info(line)
+        for line in kept:
+            (logging.info if self.show_progress else logging.warning)(line)
 
     def _finish_song_processing(self, song):
         """Complete song processing and cleanup"""
