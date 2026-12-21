@@ -129,6 +129,14 @@ track if one turns up.
   (slower per track) until a direct-API render at a changed key is
   verified: run one keyed song with the key gate lifted in a scratch
   folder and check the pitch by ear.
+- When the site remembered a different key for a key-0 song, setup clicks
+  the key back to 0, and direct-API capture ~1.5 s later fails with
+  `mixer.tracks contained N entries with unparseable src_id` (smoke run B,
+  2026-12-20, *Fortunate Son* remembered at +2). That song then uses the
+  browser: safe, slower. Likely cause, not confirmed: the page is still
+  reloading the re-pitched audio, and the track URLs don't match
+  `/<N>.mp3` yet. Next step: log the first bad URL, path only (no query
+  string), and wait for the URLs to settle after a key change.
 
 ## Slow direct-API MP3 transfers (5–8 min)
 

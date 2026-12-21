@@ -124,6 +124,12 @@ Smoke run, *Fortunate Son* at key +2, browser path, scratch folder:
   for every render at +2. `direct_downloader.extract_track_label` anchors on
   `_Custom_Backing_Track)`, so it would not find a label in such a name;
   one more reason keyed songs stay on the browser path.
+- Run B, the same song at key 0 right after: the page opened at the
+  remembered `+2`, and `adjust_key` clicked down twice to `0`. All 7 tracks
+  then matched the key-0 reference audio 1.000 (`tools/audio_check.py
+  match`). Direct-API capture, run ~1.5 s after the key change, failed
+  with unparseable track URLs (`docs/known-issues.md` § "Mixer state
+  limits (fix 4)").
 
 **Rule of thumb:** if a value can be changed without reloading the
 page, read it live. Add a `_read_live_<param>` helper that prefers the
