@@ -32,7 +32,6 @@ from ..configuration.selectors import (
     TRACK_CAPTION_SELECTOR,
     TRACK_ELEMENT_SELECTOR,
 )
-from ..di.interfaces import IChromeManager, IFileManager, IProgressTracker, IStatsReporter
 from ..track_management.track_manager import _build_indexed_track_selector
 from ..utils import (
     ACTIVE_SOLO_CLASS_TOKENS,
@@ -107,11 +106,12 @@ class DownloadManager:
     def __init__(self, 
                  driver, 
                  wait,
-                 progress_tracker: IProgressTracker,
-                 file_manager: IFileManager,
-                 chrome_manager: IChromeManager,
-                 stats_reporter: IStatsReporter):
-        """Initialize download manager with all required dependencies"""
+                 progress_tracker,
+                 file_manager,
+                 chrome_manager,
+                 stats_reporter):
+        """`progress_tracker` is a ProgressTracker or None (progress display
+        off); the others are FileManager, ChromeManager and StatsReporter."""
         self.driver = driver
         self.wait = wait
         self.progress_tracker = progress_tracker
@@ -142,7 +142,7 @@ class DownloadManager:
         # suffix, fix 4). Callers that pass no name use the folder.
         song_name = song_name or song_folder
         
-        if track_index is not None:
+        if track_index is not None and self.progress_tracker is not None:
             logging.debug(f"Updating progress for track {track_index}: {track_name}")
             self.progress_tracker.update_track_status(track_index, 'downloading')
                 

@@ -133,6 +133,10 @@ Not checked: class names, instance attributes, lower-case module names.
 path. Phase 4 decides that path's role, so a removal plan (a refactor, not
 a deletion) belongs there.
 
+**Outcome (2026-12-20):** removed in its own PR after Phase 4 step 3
+(candidates doc § D). `DownloadManager` is built from the concrete classes;
+nothing relied on the `quit_driver` bridge.
+
 ## 5. `packages/csv_converter/` (1,130 lines, no tests)
 
 Imported only by `tools/csv_to_songs.py:21,29,30`; documented in

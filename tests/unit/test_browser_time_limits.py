@@ -5,7 +5,6 @@ import logging
 from unittest.mock import MagicMock, Mock
 
 from packages.configuration.config import BROWSER_TRANSFER_LIMIT
-from packages.di.adapters import FileManagerAdapter
 from packages.download_management.download_manager import (
     DownloadManager,
     browser_try_deadline,
@@ -73,7 +72,7 @@ class FakeClock:
 def make_dm(clock):
     dm = DownloadManager(
         driver=Mock(), wait=Mock(), progress_tracker=Mock(),
-        file_manager=FileManagerAdapter(FileManager()),
+        file_manager=FileManager(),
         chrome_manager=Mock(), stats_reporter=Mock(),
     )
     dm._clock = clock

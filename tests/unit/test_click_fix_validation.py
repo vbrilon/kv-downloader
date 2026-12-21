@@ -104,8 +104,7 @@ def test_click_interception_fixes():
             time.sleep(2)  # Wait for UI update
             print(f"⬇️ Testing download for {track_info['name']}...")
             # Use the actual track name and index so the manager's verification
-            # passes and so it does not hit the legacy fallback path that
-            # accesses a non-existent `tracks` attribute on the DI adapter.
+            # passes.
             try:
                 downloaded = automator.download_manager.download_current_mix(
                     song_url,

@@ -18,7 +18,6 @@ packages/
 ├── authentication/        # Login, session persistence, chrome_profile reuse
 ├── browser/               # Chrome setup, download-path management
 ├── configuration/         # YAML parsing, validation, constants, site selectors
-├── di/                    # Dependency-injection container + interfaces
 ├── download_management/
 │   ├── download_manager.py   # Legacy Selenium per-track flow (fallback)
 │   └── direct_api/           # Default direct-HTTP flow (post 2026-05-08)
@@ -49,15 +48,16 @@ packages/
 
 ---
 
-## Dependency injection (`packages/di/`)
+## Wiring
 
-- **`DIContainer`** — lightweight service container.
-- **Interfaces** (`interfaces.py`): contracts for cross-component
-  communication — `IProgressTracker`, `IFileManager`, `IChromeManager`,
-  `IStatsReporter`, `IConfig`.
-- **Adapters**: bridge concrete classes to those interfaces.
-- **Factory** (`factory.py`): wires up the container and produces the
-  `DownloadManager` for the orchestrator.
+`KaraokeVersionAutomator` (`karaoke_automator.py`) builds every component
+from the concrete classes. The browser path's `DownloadManager` gets the
+automator's `FileManager`, `ChromeManager`, `StatsReporter` and
+`ProgressTracker`; the last is `None` when the progress display is off, so
+`DownloadManager` guards each progress call. After a CAPTCHA solve,
+`_swap_browser` hands the new driver to each component that holds one.
+(`packages/di/`, a container with interfaces and adapters, was removed on
+2026-12-20; `docs/decisions.md`, "Phase 4 step 3 deletions".)
 
 ---
 
@@ -275,6 +275,6 @@ Filtering them out in tooling is fine.
   Selenium glue.
 
 Critical-path tests to keep green: download detection (visible +
-headless), completion monitoring, dependency injection wiring,
+headless), completion monitoring, `DownloadManager` wiring,
 trackslevels parser, direct downloader retry behavior, session capture
 script-parser.

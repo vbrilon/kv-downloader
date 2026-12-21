@@ -13,7 +13,6 @@ from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 
-from packages.di.adapters import FileManagerAdapter
 from packages.download_management.download_manager import (
     DownloadManager,
     classify_download,
@@ -36,7 +35,7 @@ def write_mp3(path, size=TRACK_BYTES, head=b"ID3"):
 def make_dm():
     dm = DownloadManager(
         driver=Mock(), wait=Mock(), progress_tracker=Mock(),
-        file_manager=FileManagerAdapter(FileManager()),
+        file_manager=FileManager(),
         chrome_manager=Mock(), stats_reporter=Mock(),
     )
     dm._wait_for_download_readiness = Mock(return_value=True)

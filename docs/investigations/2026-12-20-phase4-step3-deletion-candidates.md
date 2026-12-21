@@ -59,6 +59,12 @@ the browser path is wired, so it needs a smoke run.
 **Rec.: do it as its own PR after A–C**, so a wiring problem can't hide in
 a large deletion diff. Or keep it: it costs reading time, not run time.
 
+**Outcome (2026-12-20): removed** (branch `feature/remove-di`). The 38 DI
+tests and the 2 DI-only tests in `test_download_detection_regression.py`
+went with it; the 5 test files pass the real `FileManager`. The one
+unguarded progress call (`_setup_download_context`) is now guarded, so no
+null object was needed. `watchdog` left `requirements.txt` (no importer).
+
 ## E. Dropped from the feed (no longer dead, or not worth it)
 
 - `except KeyboardInterrupt` in `karaoke_automator.py` (`:227`, `:1250`):
