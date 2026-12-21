@@ -191,10 +191,13 @@ class ChromeManager:
         logging.info("🔍 Checking for active downloads before closing browser...")
 
         start_time = time.time()
+        logged_count = None
         while time.time() - start_time < timeout:
             live = self._live_downloads(Path(download_path), time.time())
             if live:
-                logging.info(f"⏳ Waiting for {len(live)} active downloads to complete...")
+                if len(live) != logged_count:
+                    logged_count = len(live)
+                    logging.info(f"⏳ Waiting for {logged_count} active downloads to complete...")
                 time.sleep(DOWNLOAD_CHECK_INTERVAL)
                 continue
             

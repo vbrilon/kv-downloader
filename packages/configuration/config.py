@@ -55,12 +55,12 @@ BROWSER_CASCADE_ABORT_AFTER = 3  # failed browser tracks in a row stop a song
 DOWNLOAD_COMPLETION_TIMEOUT = 60
 
 # Polling Intervals
-# Tier 1 perf tweak (2026-05-08): tightened from 3s. The actual download
-# completion fires at server-determined times (after ~14s of mix generation);
-# the polling interval bounds how late we DETECT completion. 1s polling means
-# at most ~1s of detection lag per track. Each poll is one cached directory
-# scan (2s TTL) so the cost is negligible.
-DOWNLOAD_CHECK_INTERVAL = 1
+# How often the browser path lists the song folder for this click's file,
+# before and during the download. It bounds how late a finished file is
+# DETECTED; each poll is one local folder listing, so the cost is
+# negligible. 0.5 s since Phase 5 (2026-12-20; it was 1 s, and 2 s while a
+# partial existed, which cost ~1 s per track: docs/baselines/).
+DOWNLOAD_CHECK_INTERVAL = 0.5
 # quit() waits only on a .crdownload modified within this many seconds: a
 # live Chrome download keeps writing, while a finished track reverted to its
 # temp name (a rename) keeps its old mtime (Phase 3 fix 3, F17).
