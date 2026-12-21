@@ -247,9 +247,15 @@ fall back on).
   `download_current_mix` builds `gate = {'names': song_track_names or [track_name], 'expected_key': key_adjustment or 0}`.
 
 **The gate (`classify_download`).** The target is `names.index(track_name)`
-when present; when absent, `names = [track_name]` and target 0 (callers
-always pass a list containing it; the fallback only means `other` can't be
-told apart, so another track's file is `unidentified`).
+when present. When absent (only a caller that omits `song_track_names`,
+e.g. older tests; both production call sites pass a list containing it),
+log one WARNING per track `gate has no song track list for '<track>'` and
+match by exact folded equality only (`normalize_label(label) ==
+normalize_label(track_name)`), never containment: in a one-name list
+containment would accept `(Bass_…)` as `Synth Bass`. Anything else is
+`unidentified`. Test: `test_fallback_without_names_is_exact_only`
+(`(Bass_Custom_Backing_Track)` for track "Synth Bass", no names →
+`unidentified`).
 
 | Filename | Class | detail |
 |---|---|---|
