@@ -328,3 +328,16 @@ start detection is the monitor's own (only files new since the click count,
 F33), so `FileManager.wait_for_download_to_start` leaves the browser path
 (its removal is step 3's, with evidence); both retry tiers stay for
 tracks of songs not stopped, each try now bounded.
+
+## 2026-12-20: Phase 4 step 3 deletions
+
+The user approved, at the step 3 ⏸, every row the evidence table
+recommended for deletion
+(`docs/investigations/2026-12-20-phase4-step3-deletion-candidates.md`):
+A1–A4 (functions nothing calls, with the tests that only test them),
+B1–B8 (branches and parameters no input reaches), and C1 (the session-data
+test fixtures). Section E stays as it is.
+
+`packages/di/` (section D) is removed in a **separate PR** after this one,
+with its own browser smoke run, so a wiring change can't hide in a large
+deletion diff.
