@@ -1,6 +1,10 @@
 # Development Tools
 
-Standalone scripts, separate from the test suite.
+Standalone scripts, separate from the test suite. Run them from the repo
+root. A tool that imports `packages/` without putting the root on
+`sys.path` itself (`csv_to_songs.py`) must run as a module,
+`bin/python -m tools.<name>`: `bin/python tools/<name>.py` puts `tools/` first
+on `sys.path` and fails with `No module named 'packages'`.
 
 - `audio_check.py` - checks downloaded tracks hold the right audio (`match` against a
   reference folder, `dupes` within one folder). Usage: `docs/validation/smoke-test-recipe.md`
