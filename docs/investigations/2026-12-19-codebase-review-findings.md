@@ -133,17 +133,17 @@ per attempt; a render that never arrives costs 90 s, a spurious "started"
 - `README.md:120-130`: files in `downloads/`, key in filenames: both false.
 - `docs/architecture.md`: direct-API failures "recorded as failed"
   (F1); poll description omits the label gate; "117+ unit tests";
-  "audio validation confirms" (F15).
+  ~~"audio validation confirms" (F15)~~ (fixed in Phase 4 step 1).
 - `docs/baselines/2026-05-09-direct-api-baseline.md`: `max_wait` 60 (code 25),
   MixGenTimeout routed through retry tiers (no longer).
 - `docs/investigations/2026-10-13-basket-503-shifted-audio.md` § Fix:
-  browser path "waits for the site's own modal" (best-effort, F16); the
-  mismatch re-basket still re-sends (F7).
+  ~~browser path "waits for the site's own modal" (best-effort, F16)~~
+  (fixed in Phase 4 step 1); the mismatch re-basket still re-sends (F7).
 - ~~`docs/investigations/2026-12-19-dead-code-inventory.md:111`: stale line numbers~~ (row marked deleted in fix 3).
-- `docs/site-flow/selectors.md`: track row listed as `.track` only (F20).
-- Code comments: `download_manager.py:470-471` ("5 minutes", "every 2 s"
-  vs 90 s, 1 s); `karaoke_automator.py:442-446` (headless raises: no,
+- ~~`docs/site-flow/selectors.md`: track row listed as `.track` only (F20)~~ (fixed in Phase 4 step 1).
+- Code comments: ~~`download_manager.py:470-471` ("5 minutes", "every 2 s"
+  vs 90 s, 1 s)~~ (fixed in Phase 4 step 1); `karaoke_automator.py:442-446` (headless raises: no,
   it pops a visible browser); ~~`file_manager.py:164`,
   `karaoke_automator.py:291-296` (`.crdownload` = interrupted only)~~ (fixed in fix 3);
-  `FileManager.validate_audio_content` docstring ("detect mismatched tracks"); ~~`direct_downloader.py:7`,
+  ~~`FileManager.validate_audio_content` docstring ("detect mismatched tracks")~~ (fixed in Phase 4 step 1); ~~`direct_downloader.py:7`,
   `:56-59`, `:70`~~ (fixed in fix 2).

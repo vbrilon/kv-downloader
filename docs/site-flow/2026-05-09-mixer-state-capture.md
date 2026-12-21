@@ -120,10 +120,11 @@ Smoke run, *Fortunate Son* at key +2, browser path, scratch folder:
   is not known). A song can therefore open at the key of an earlier
   download, which is why key 0 is set explicitly. Whether a reload resets
   the intro count was not observed (it was on throughout).
-- The server's filename carries the key: `…(Bass_Custom_Backing_Track+2).mp3`
-  for every render at +2. `direct_downloader.extract_track_label` anchors on
-  `_Custom_Backing_Track)`, so it would not find a label in such a name;
-  one more reason keyed songs stay on the browser path.
+- The server's filename carries the key (`+2` for every render at +2;
+  format: `docs/site-flow/download-filename-format.md`). The parser reads
+  it, but `extract_track_label` returns None at a key by design, so the
+  direct path has no label check for keyed renders: one more reason keyed
+  songs stay on the browser path.
 - Run B, the same song at key 0 right after: the page opened at the
   remembered `+2`, and `adjust_key` clicked down twice to `0`. All 7 tracks
   then matched the key-0 reference audio 1.000 (`tools/audio_check.py

@@ -21,8 +21,8 @@ also see the other docs in this directory.
 
 | Element | Selector |
 |---|---|
-| Track row | `.track[data-index]` |
-| Track caption | `.track__caption` |
+| Track row | `.track[data-index]` or `.custom__mixer-track-line[data-index]` (A/B buckets; `TRACK_ELEMENT_SELECTOR`) |
+| Track caption | `.track__caption` or `.custom__mixer-track-caption-name` (`TRACK_CAPTION_SELECTOR`) |
 | Solo button | `button.track__solo` |
 
 ## Download

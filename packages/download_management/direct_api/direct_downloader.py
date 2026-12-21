@@ -126,7 +126,12 @@ def extract_mp3_url(html: Optional[str]) -> Optional[str]:
 #   Toto_Hold_the_Line(Lead_Electric_Guitar_Custom_Backing_Track).mp3
 # This is the server's authoritative statement of what it rendered — see
 # docs/investigations/2026-05-09-direct-api-mapping-precount-cascade.md §1.
-_LABEL_SUFFIX = "_custom_backing_track)"
+# The site names a download `<Artist>_<Title>(<Track_Label>_Custom_Backing_Track<key>).mp3`,
+# <key> being empty at key 0 or e.g. `+2`; Chrome adds ` (N)` before `.mp3`
+# when the name is taken. Format and evidence:
+# docs/site-flow/download-filename-format.md.
+_LABEL_TAIL_RE = re.compile(r"_custom_backing_track([+-]\d+)?\)$", re.IGNORECASE)
+_CHROME_DUPLICATE_RE = re.compile(r" \(\d+\)$")
 
 
 def extract_filename(url: Optional[str]) -> Optional[str]:
@@ -136,27 +141,29 @@ def extract_filename(url: Optional[str]) -> Optional[str]:
     return unquote(url.split("?")[0].rsplit("/", 1)[-1])
 
 
-def extract_track_label(url: Optional[str]) -> Optional[str]:
-    """Pull the server's track label out of a CDN URL filename.
+def parse_download_filename(fname: Optional[str]) -> Optional[tuple]:
+    """Return `(label, key)` from a site download filename, or None when the
+    name carries no site track label.
 
-    Returns None when the filename carries no label — callers must treat
-    that as "unknown", never as a mismatch.
+    `label` has `_` turned into spaces (case kept); `key` is the `+N`/`-N`
+    suffix as an int, 0 when absent. One trailing Chrome duplicate suffix
+    ` (N)` is ignored.
 
-    Anchors on the fixed `_Custom_Backing_Track)` suffix and walks BACKWARD
-    with a paren-depth counter to find the balancing '('. A regex anchored
-    on the leftmost '(' would capture garbage for songs whose *title*
-    contains parentheses, e.g.
+    Walks BACKWARD from the label's closing paren with a depth counter to
+    find its balancing '(' — a regex anchored on the leftmost '(' would
+    capture garbage for songs whose *title* contains parentheses, e.g.
     `Ricky_Livin_la_Vida_Loca_(Radio_Edit)(Bass_Custom_Backing_Track).mp3`.
     """
-    fname = extract_filename(url)
     if not fname or not fname.lower().endswith(".mp3"):
         return None
 
-    stem = fname[:-4]
-    if not stem.lower().endswith(_LABEL_SUFFIX):
+    stem = _CHROME_DUPLICATE_RE.sub("", fname[:-4])
+    tail = _LABEL_TAIL_RE.search(stem)
+    if not tail:
         return None
+    key = int(tail.group(1)) if tail.group(1) else 0
 
-    end = len(stem) - len(_LABEL_SUFFIX)
+    end = tail.start()
     depth = 0
     for i in range(end - 1, -1, -1):
         char = stem[i]
@@ -164,9 +171,23 @@ def extract_track_label(url: Optional[str]) -> Optional[str]:
             depth += 1
         elif char == "(":
             if depth == 0:
-                return stem[i + 1:end].replace("_", " ").strip() or None
+                label = stem[i + 1:end].replace("_", " ").strip()
+                return (label, key) if label else None
             depth -= 1
     return None
+
+
+def extract_track_label(url: Optional[str]) -> Optional[str]:
+    """Pull the server's track label out of a CDN URL filename.
+
+    Returns None when the filename carries no label, or carries a key
+    suffix (the direct path only renders key 0; fix 4) — callers must treat
+    that as "unknown", never as a mismatch.
+    """
+    parsed = parse_download_filename(extract_filename(url))
+    if parsed is None or parsed[1] != 0:
+        return None
+    return parsed[0]
 
 
 def normalize_label(text: Optional[str]) -> str:
@@ -180,37 +201,44 @@ def normalize_label(text: Optional[str]) -> str:
     return "".join(c for c in stripped.lower() if c.isalnum())
 
 
-def identify_track(
-    label: Optional[str], mixer_tracks: List[MixerTrack]
-) -> Optional[int]:
-    """Resolve a server track label to a DOM index, or None if it cannot be
-    resolved *unambiguously*.
+def identify_track_name(label: Optional[str], names) -> Optional[int]:
+    """Resolve a track label to a position in `names`, or None if it cannot
+    be resolved *unambiguously*.
 
     Exact match first, then containment — each accepted only when exactly
-    one track matches. Both steps are needed:
+    one name matches. Both steps are needed:
 
-    - Exact-only fails the click track: the server says "Click" while
-      mixer.tracks[0].description is "Intro count Click".
+    - Exact-only fails the click track: the server says "Click" while the
+      page calls it "Intro count Click".
     - Containment-only picks the wrong track when one name contains
       another ("Lead Vocal" vs "Lead Vocal (ad lib)"); the exact pass
       claims those first.
 
-    None means "don't know" — the caller falls back rather than rejecting.
+    None means "don't know".
     """
     needle = normalize_label(label)
     if not needle:
         return None
 
-    exact = [t.index for t in mixer_tracks
-             if normalize_label(t.description) == needle]
+    folded = [normalize_label(n) for n in names]
+    exact = [i for i, f in enumerate(folded) if f == needle]
     if len(exact) == 1:
         return exact[0]
     if exact:
-        return None  # duplicate descriptions — ambiguous
+        return None  # duplicate names — ambiguous
 
-    partial = [t.index for t in mixer_tracks
-               if needle in normalize_label(t.description)]
+    partial = [i for i, f in enumerate(folded) if needle in f]
     return partial[0] if len(partial) == 1 else None
+
+
+def identify_track(
+    label: Optional[str], mixer_tracks: List[MixerTrack]
+) -> Optional[int]:
+    """Resolve a server track label to a DOM index (see
+    `identify_track_name`); None means "don't know" — the caller falls back
+    rather than rejecting."""
+    pos = identify_track_name(label, [t.description for t in mixer_tracks])
+    return None if pos is None else mixer_tracks[pos].index
 
 
 def url_hash(url: Optional[str]) -> str:

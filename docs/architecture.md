@@ -221,11 +221,18 @@ a 30 s server-generation buffer before active monitoring kicks in.
 
 - **Caching**: 2-second TTL on file-info reads; pre-compiled
   audio/karaoke-suffix matchers. ~60-80% fewer file-system calls.
-- **Cross-mode detection**: handles both new files (visible mode) and
-  pre-existing-but-unprocessed files (headless mode).
-- **Cleanup**: removes `_Custom_Backing_Track` suffixes that the legacy
-  path produces; direct-API writes already-clean filenames.
-- **Audio validation**: confirms MP3s are valid post-rename.
+- **Browser-path file identity** (`download_manager.classify_download`):
+  the folder is snapshotted before each download click, and only a file
+  that is new since then, whose site filename names the current track at
+  the song's key, is renamed to the track. Another track's file is left in
+  place with a warning; a file with no usable label fails the track.
+  Format: `docs/site-flow/download-filename-format.md`; why:
+  `docs/decisions.md`, "2026-12-20: browser path file identity".
+- **Cleanup**: renames the accepted file from the site's raw name to
+  `<track>.mp3`; direct-API writes already-clean filenames.
+- **Success check**: the renamed file must pass `is_usable_track`
+  (≥ 256 KiB, MP3 header), else the track fails.
+  `validate_audio_content` only logs warnings.
 
 ---
 

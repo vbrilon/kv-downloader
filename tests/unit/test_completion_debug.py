@@ -27,7 +27,7 @@ def test_monitor_progress_scans_before_first_sleep(mocker):
     dm._wait_for_download_readiness = mocker.Mock(return_value=True)
     dm._wait_for_check_interval = mocker.Mock(side_effect=lambda i: call_order.append('sleep'))
     dm._check_for_in_progress_downloads = mocker.Mock(side_effect=lambda p: _record('check_in_progress', []))
-    dm._check_for_new_downloads = mocker.Mock(side_effect=lambda c: _record('check_completed', ["fake_completed_file"]))
+    dm._check_for_new_downloads = mocker.Mock(side_effect=lambda c: _record("check_completed", ("fake_completed_file", [])))
     dm._handle_completed_download = mocker.Mock(side_effect=lambda *a, **k: call_order.append('handle_completed'))
     dm._update_progress_if_needed = mocker.Mock()
     dm._handle_timeout = mocker.Mock(side_effect=lambda *a: call_order.append('timeout'))
@@ -61,7 +61,7 @@ def test_monitor_progress_times_out_when_no_file_appears(mocker):
     dm._wait_for_download_readiness = mocker.Mock(return_value=True)
     dm._wait_for_check_interval = mocker.Mock()
     dm._check_for_in_progress_downloads = mocker.Mock(return_value=[])
-    dm._check_for_new_downloads = mocker.Mock(return_value=[])  # never finds a file
+    dm._check_for_new_downloads = mocker.Mock(return_value=(None, []))  # never finds a file
     dm._handle_completed_download = mocker.Mock()
     dm._update_progress_if_needed = mocker.Mock()
     dm._handle_timeout = mocker.Mock()
@@ -88,8 +88,8 @@ def test_monitor_progress_sets_result_success_on_completion(mocker):
     dm._wait_for_download_readiness = mocker.Mock(return_value=True)
     dm._wait_for_check_interval = mocker.Mock()
     dm._check_for_in_progress_downloads = mocker.Mock(return_value=[])
-    dm._check_for_new_downloads = mocker.Mock(return_value=["fake_completed_file"])
-    dm._handle_completed_download = mocker.Mock()
+    dm._check_for_new_downloads = mocker.Mock(return_value=("fake_completed_file", []))
+    dm._handle_completed_download = mocker.Mock(return_value=True)
     dm._update_progress_if_needed = mocker.Mock()
     dm._handle_timeout = mocker.Mock()
 
@@ -112,7 +112,7 @@ def test_monitor_progress_leaves_result_success_false_on_timeout(mocker):
     dm._wait_for_download_readiness = mocker.Mock(return_value=True)
     dm._wait_for_check_interval = mocker.Mock()
     dm._check_for_in_progress_downloads = mocker.Mock(return_value=[])
-    dm._check_for_new_downloads = mocker.Mock(return_value=[])  # never finds completed file
+    dm._check_for_new_downloads = mocker.Mock(return_value=(None, []))  # never finds completed file
     dm._handle_completed_download = mocker.Mock()
     dm._update_progress_if_needed = mocker.Mock()
     dm._handle_timeout = mocker.Mock()

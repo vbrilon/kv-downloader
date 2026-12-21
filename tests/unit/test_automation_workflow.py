@@ -236,7 +236,7 @@ class TestKaraokeVersionAutomatorWorkflow:
             self.automator._setup_mixer_controls(song, -2)
         
         # Assert
-        mock_log_warning.assert_called_once_with("⚠️ Could not adjust key to -2 - continuing with default key")
+        mock_log_warning.assert_called_once_with("⚠️ Could not confirm key -2 after setting it; each browser download checks it again")
     
     def test_prepare_song_folder_with_explicit_name(self):
         """Preparing the folder must clean partial downloads (not wipe the
@@ -324,7 +324,8 @@ class TestKaraokeVersionAutomatorWorkflow:
             song_folder='Test Song',
             song_name='Test Song',
             key_adjustment=2,
-            track_index=4
+            track_index=4,
+            song_track_names=[]
         )
     
     @patch('time.sleep')

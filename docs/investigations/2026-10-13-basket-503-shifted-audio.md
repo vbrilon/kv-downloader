@@ -60,7 +60,9 @@ rendered.**
   the first.
 - `_download_all_tracks_direct_api`: on `BasketTimeoutError`, that track and
   the **rest of the song** go through the legacy browser path, which waits
-  for the site's own "download ready" modal. Per song, not per run: the
+  for the site's own "download ready" modal (best effort: after 30 s it
+  carries on) and since Phase 4 step 1 saves only a file whose name says it
+  is that track (`docs/site-flow/download-filename-format.md`). Per song, not per run: the
   shift never crossed songs (*Living Loving Maid*, right after *Rock And
   Roll*'s 503s, was clean).
 

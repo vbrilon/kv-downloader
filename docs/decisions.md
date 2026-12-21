@@ -214,3 +214,77 @@ Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
    "2026-12-19: Phase 3 review outcome" item 2. Why a folder rather than a
    filename suffix: track names stay the same, so the re-run skip and the
    end-of-run check work unchanged.
+
+## 2026-12-20: the legacy Selenium path's role (Phase 4)
+
+User's choice at the Phase 4 ⏸ (`docs/plans/2026-12-19-REVIEW_PLAN.md`
+§ Phase 4): **option 2, keep the browser path, fix it, bound its timeouts
+and remove code no download reaches.**
+
+Why:
+- It can't go: it carried 21 of 46 tracks in the last full run
+  (2026-12-19), and every track in the four smoke runs since. Fastly blocks
+  the direct path once clearance expires, and keyed songs always use the
+  browser (fix 4).
+- Keeping it as is leaves Critical F8 (any new file is renamed to the
+  current track, so a song can shift by one) and waits with no bound
+  (`docs/known-issues.md`, "Legacy Selenium fallback timeouts unbounded").
+
+Not chosen, for now:
+- Option 3 (stay on direct-API after a 503) only cuts how often the browser
+  runs. It does nothing when Fastly blocks the direct path, and it waits on
+  fix 5's experiment (F7). It may come later as an addition.
+- Dropping direct-API (browser only): raised because run B of fix 4 took
+  14.6 s/track via the browser, against 12.1 s/track direct (2026-05-09
+  baseline). Not decided: one song, and the renders may have been cached
+  (run A of the same song took 36 s/track including one retry).
+
+How it runs: each step is one plan, both review gates, TDD and a smoke run
+in the recipe's browser-only mode. Correctness first (F8, then the other
+concern-4 findings that still apply: F14–F16, F20, F26–F29, F33). Then the
+timeout bounds. Then the deletions: each item is listed with its evidence
+for the user's OK before it goes (plan § Ground rules).
+
+## 2026-12-20: browser path file identity (Phase 4 step 1)
+
+Context: findings F8, F14–F16, F20, F26, F29 in
+[`docs/investigations/2026-12-19-codebase-review-findings.md`](investigations/2026-12-19-codebase-review-findings.md);
+filename format: [`docs/site-flow/download-filename-format.md`](site-flow/download-filename-format.md).
+Accepted limits: `docs/known-issues.md`, "Browser file-identity limits
+(Phase 4 step 1)".
+
+1. **A browser download is saved under a track's name only when its site
+   filename names that track** (F8). The folder is snapshotted before the
+   click and only files new since then count, so a file from before the
+   click (an earlier track's late render) is never taken; the old
+   "existing unprocessed" clause, which only existed because the snapshot
+   came after the click, is gone.
+2. **A new file with no site label fails the track; a file naming another
+   track is left in place with a warning** (both the user's choices,
+   2026-12-20). Why: the first can't be identified, so saving it risks a
+   wrong track reported as success; the second is most likely an earlier
+   track's late render, so it says nothing about the current track, and
+   deleting it isn't this code's call.
+3. **Two additions of the executor's, kept through gate 1:** (a) the
+   filename's key suffix must equal the song's key; it checks what the
+   server rendered, where fix 4 checks the page. (b) A label that names no
+   track or several fails the track; the direct path accepts that case with
+   a warning, but it has a hash check to fall back on and the browser path
+   doesn't.
+4. **A renamed file must pass `is_usable_track`, and a failed rename fails
+   the track** (F15, F29); `validate_audio_content` only logs.
+5. **A download dialog left open by the previous track is closed before the
+   click, or the track fails** (F16). The 30 s wait for the dialog after the
+   click still carries on: giving up early would leave a render in flight,
+   and (1) now stops a wrong file being saved.
+6. `adjust_key` reports a key it can't confirm (F14); the solo checks use
+   the A/B-bucket selectors (F20) and fail when they can't read the other
+   solo buttons (F26).
+7. **Where the rest of concern 4 went:** F33 (start detection fires on any
+   audio file) and a bounded wait for a late render before the next click
+   go to Phase 4 step 2 (timeouts); F28 to step 3 (most of that code is on
+   the deletion list); F27 (slow first solo) to Phase 5.
+
+This supersedes the parser half of the reason in "2026-12-20: mixer state
+after reload (Phase 3 fix 4)" item 2: the label parser now reads keyed
+names. Keyed songs stay browser-only for that entry's other reasons.

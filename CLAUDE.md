@@ -21,7 +21,7 @@ setup, direct-HTTP per-track downloads.
   link, Homebrew removed that formula: rebuild the venv (README setup).
   Never use plain `venv .` or `--clear` here: the env dir is the repo
   root, so the first overwrites `.gitignore` and the second wipes the repo.
-- **Tests**: `bin/python -m pytest tests/unit/` — 608 tests as of
+- **Tests**: `bin/python -m pytest tests/unit/` — 661 tests as of
   2026-12-20.
 - **Lint/format**: `bin/ruff check .` and `bin/ruff format --check .`
   (`.pre-commit-config.yaml` also lists black, but pre-commit isn't
@@ -48,6 +48,7 @@ setup, direct-HTTP per-track downloads.
 | Fastly bot-check CAPTCHA ("Client Challenge"), "No tracks found" on every song, direct-API "Fastly bot challenge", runs switching to browser downloads | [`docs/site-flow/2026-10-13-fastly-bot-challenge.md`](docs/site-flow/2026-10-13-fastly-bot-challenge.md) |
 | Legacy/browser downloads produce no file (modal shows, then `success=False`), Chrome download-folder permissions | [`docs/investigations/2026-10-13-legacy-download-external-volume.md`](docs/investigations/2026-10-13-legacy-download-external-volume.md) |
 | A run reports success but a track has no `.mp3`; leftover `.part`/`.crdownload` files in a song folder | [`docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md`](docs/investigations/2026-12-19-finished-tracks-reverted-to-temp-names.md) |
+| Parsing or matching a downloaded file's name, the server's track label, a key suffix in a filename | [`docs/site-flow/download-filename-format.md`](docs/site-flow/download-filename-format.md) |
 | Building or parsing a `trackslevels` query value | [`docs/site-flow/trackslevels-format.md`](docs/site-flow/trackslevels-format.md) |
 | Why same-input MP3 renders produce different SHA-256s (don't write equality tests) | [`docs/site-flow/mp3-encoder-nondeterminism.md`](docs/site-flow/mp3-encoder-nondeterminism.md) |
 | Looking for known-but-deferred work / open issues | [`docs/known-issues.md`](docs/known-issues.md) |
