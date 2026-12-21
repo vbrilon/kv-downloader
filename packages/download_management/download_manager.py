@@ -823,7 +823,7 @@ class DownloadManager:
             logging.info(f"🎉 Download readiness ({matched}) detected for {track_name}")
             return True
         except TimeoutException:
-            logging.warning(f"⚠️ Download readiness not detected within {max_wait}s for {track_name}")
+            logging.warning(f"⚠️ Download readiness not detected within {max_wait:.0f}s for {track_name}")
             return False
     
     def _monitor_download_progress(self, context, track_index, result=None):
@@ -917,12 +917,19 @@ class DownloadManager:
         """Partial downloads (.crdownload) not in `initial_files`: name → size."""
         partials = {}
         try:
-            for file_path in song_path.iterdir():
-                if (file_path.suffix == '.crdownload' and file_path.name not in initial_files
-                        and file_path.is_file()):
-                    partials[file_path.name] = file_path.stat().st_size
+            entries = list(song_path.iterdir())
         except OSError as e:
             logging.debug(f"Error checking for in-progress downloads: {e}")
+            return partials
+        for file_path in entries:
+            if file_path.suffix != '.crdownload' or file_path.name in initial_files:
+                continue
+            # One partial renamed or removed mid-scan must not hide the others.
+            try:
+                if file_path.is_file():
+                    partials[file_path.name] = file_path.stat().st_size
+            except OSError as e:
+                logging.debug(f"Could not read in-progress download {file_path.name}: {e}")
         return partials
     
     def _check_for_new_downloads(self, context):
@@ -1163,7 +1170,7 @@ class DownloadManager:
                                             break
                                     if closed:
                                         break
-                                except:
+                                except Exception:
                                     continue
                             
                             if not closed:
@@ -1171,10 +1178,10 @@ class DownloadManager:
                                 try:
                                     self.driver.execute_script("arguments[0].style.display = 'none';", popup)
                                     logging.info("✅ Hid inline popup with JavaScript")
-                                except:
+                                except Exception:
                                     logging.debug("Could not hide inline popup")
                 
-                except:
+                except Exception:
                     continue
                     
         except Exception as e:
