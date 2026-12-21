@@ -288,3 +288,37 @@ Accepted limits: `docs/known-issues.md`, "Browser file-identity limits
 This supersedes the parser half of the reason in "2026-12-20: mixer state
 after reload (Phase 3 fix 4)" item 2: the label parser now reads keyed
 names. Keyed songs stay browser-only for that entry's other reasons.
+
+## 2026-12-20: browser path time limits (Phase 4 step 2)
+
+Context: `docs/decisions.md`, "the legacy Selenium path's role (Phase 4)"
+and item 7 of "browser path file identity (Phase 4 step 1)";
+`docs/known-issues.md`, "Legacy Selenium fallback timeouts unbounded".
+Data: 23 browser downloads in the 2026-12-20 smoke logs took 7.7–37.6 s
+from click to finished file (median 15.3 s, p90 28.1 s).
+
+The user's choices (2026-12-20):
+
+1. **One time limit per try, counted from the download click: 60 s for a
+   file to appear.** While a partial download (a `.crdownload` new since
+   the click) keeps growing, the try keeps waiting, up to 5 min from the
+   click. Replaces the chain of waits (30 s dialog, 30 + 30 s start
+   detection, 60 s readiness, 90 s monitor) that let one try run ~4–5 min.
+2. **A late file is waited for and kept.** When no file has appeared 60 s
+   after the click, the try waits up to 30 s more before the next track's
+   click, so two renders are never in flight at once; a file arriving then
+   whose name says it is this track is saved as the track, through the
+   same name check (step 1).
+3. **The browser path stops a song after 3 failed tracks in a row**; the
+   rest are reported as failed and not retried this run, as on the
+   direct path (which stops after 2). 3, not 2, because a song's first
+   click sometimes gets no dialog on its own.
+4. **The first-click miss gets evidence, not a fix**: when a click gets no
+   dialog, the page's state is logged; a fix waits for the cause. Clicking
+   again at once is unsafe: two renders in flight.
+
+Executor's additions: a partial that stops growing for 30 s ends the try;
+start detection is the monitor's own (only files new since the click count,
+F33), so `FileManager.wait_for_download_to_start` leaves the browser path
+(its removal is step 3's, with evidence); both retry tiers stay, each try
+now bounded.
