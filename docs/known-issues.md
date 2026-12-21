@@ -281,8 +281,11 @@ folder (the log line that claimed so was removed in Phase 4 step 3).
 PR kept these because the inventory didn't approve them;
 `docs/investigations/2026-12-19-dead-code-inventory.md` § 3).
 
-- `download_manager.py` has 3 bare `except:` left (was 5), all in
-  `_check_and_handle_inline_popups`. Note for the Phase 3 concern-4 brief.
+- `_check_and_handle_inline_popups` hides a popup it can't close with
+  `style.display = 'none'` (F28). If that ever hits the download dialog's
+  element rather than a stray popup, later dialogs could stay hidden. Not
+  seen. (Its bare `except:` became `except Exception:` in Phase 6, so
+  Ctrl-C now gets through.)
 - Live-marked tests (`tests/integration/test_download_fix.py`,
   `tests/integration/test_end_to_end_comprehensive.py`,
   `tests/unit/test_song_folders.py::test_song_folder_creation`) used to
@@ -290,5 +293,6 @@ PR kept these because the inventory didn't approve them;
   a file left from an earlier run can satisfy their "file was downloaded"
   check. Empty the folder by hand before running them.
 
-**Fix sketch:** Narrow the bare excepts in Phase 3. (The session-data
-fixtures were deleted in Phase 4 step 3.)
+**Fix sketch:** if a hidden dialog is ever seen, drop the `display:none`
+fallback and fail the try instead. (The session-data fixtures were deleted
+in Phase 4 step 3.)
