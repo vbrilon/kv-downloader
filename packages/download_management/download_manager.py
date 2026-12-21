@@ -100,6 +100,115 @@ def classify_download(fname, track_name, names, key):
     return "match", ""
 
 
+# Click recorder (docs/known-issues.md, "First browser download click can get
+# no dialog"): did a click that got no dialog reach `mixer.getMix` and send
+# the request that starts the server's render (`editMix` → basket.php)?
+# Installed before each click; records click events, getMix/editMix calls and
+# the page's XHR/fetch requests, by path only (no query string), as ms after
+# the install. Every recording step swallows its own errors, so the page's
+# own code always runs. Evidence only: nothing decides on it.
+CLICK_RECORDER_JS = """
+(function () {
+  const now = () => Math.round(performance.now());
+  if (!window.__kvNote) {
+    window.__kvNote = function (kind, data) {
+      try {
+        const rec = window.__kvClickRecord;
+        if (rec) rec.events.push(Object.assign({kind: kind, t: now() - rec.t0}, data || {}));
+      } catch (e) {}
+    };
+    const note = window.__kvNote;
+    const pathOf = function (u) {
+      try { return new URL(String(u), location.href).pathname; } catch (e) { return '?'; }
+    };
+    document.addEventListener('click', function (ev) {
+      note('click', {target: ev.target && ev.target.tagName});
+    }, true);
+    const open = XMLHttpRequest.prototype.open;
+    const send = XMLHttpRequest.prototype.send;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      try { this.__kv = {method: String(method).toUpperCase(), path: pathOf(url)}; } catch (e) {}
+      return open.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = function () {
+      try {
+        const info = this.__kv || {};
+        const xhr = this;
+        note('xhr', {method: info.method, path: info.path});
+        xhr.addEventListener('loadend', function () {
+          note('xhr-done', {path: info.path, status: xhr.status});
+        });
+      } catch (e) {}
+      return send.apply(this, arguments);
+    };
+    if (window.fetch) {
+      const realFetch = window.fetch;
+      window.fetch = function (input) {
+        let path = '?';
+        try { path = pathOf(input && input.url ? input.url : input); note('fetch', {path: path}); } catch (e) {}
+        const result = realFetch.apply(this, arguments);
+        try {
+          result.then(function (r) { note('fetch-done', {path: path, status: r.status}); },
+                      function () { note('fetch-done', {path: path, status: 'error'}); });
+        } catch (e) {}
+        return result;
+      };
+    }
+  }
+  const mixer = window.mixer;
+  if (mixer) {
+    ['getMix', 'editMix'].forEach(function (name) {
+      try {
+        const real = mixer[name];
+        if (typeof real === 'function' && !real.__kv) {
+          const wrapped = function () { window.__kvNote(name); return real.apply(this, arguments); };
+          wrapped.__kv = true;
+          mixer[name] = wrapped;
+        }
+      } catch (e) {}
+    });
+  }
+  window.__kvClickRecord = {t0: now(), events: []};
+  return true;
+})();
+"""
+
+CLICK_RECORD_READ_JS = "return window.__kvClickRecord || null;"
+
+
+def summarize_click_record(record):
+    """One log line for a click record (CLICK_RECORDER_JS): each event with
+    its ms after the install; a request with no reply is `pending`. Paths
+    only: anything from a `?` on is dropped."""
+    if not isinstance(record, dict):
+        return "no record (recorder not installed)"
+    events = sorted(record.get("events") or [], key=lambda e: e.get("t", 0))
+    if not events:
+        return "nothing recorded: no click event, no getMix, no request"
+
+    def path(e):
+        return str(e.get("path") or "?").split("?", 1)[0]
+
+    parts, replied = [], set()
+    for e in events:
+        kind, t = e.get("kind"), e.get("t")
+        if kind == "click":
+            parts.append(f"click {e.get('target') or '?'} +{t} ms")
+        elif kind in ("xhr", "fetch"):
+            method = f" {e['method']}" if e.get("method") else ""
+            parts.append(f"{kind.upper()}{method} {path(e)} +{t} ms")
+        elif kind in ("xhr-done", "fetch-done"):
+            replied.add(path(e))
+            parts.append(f"{path(e)} → {e.get('status')} +{t} ms")
+        else:
+            parts.append(f"{kind} +{t} ms")
+    for e in events:
+        if e.get("kind") in ("xhr", "fetch") and path(e) not in replied:
+            parts.append(f"{path(e)} → pending")
+            replied.add(path(e))
+    return ", ".join(parts)
+
+
 class DownloadManager:
     """Handles download orchestration, monitoring, and completion detection"""
     
@@ -253,6 +362,7 @@ class DownloadManager:
                 logging.error("❌ The previous download dialog is still open; not clicking download")
                 raise Exception("DOWNLOAD_DIALOG_STILL_OPEN")
 
+        self._install_click_recorder()
         logging.info("Clicking download button...")
         if not js_click_with_scroll(self.driver, download_button, "download button"):
             raise Exception("DOWNLOAD_BUTTON_CLICK_FAILED")
@@ -267,11 +377,13 @@ class DownloadManager:
                 )
             )
             logging.debug("✅ Download modal overlay opened")
+            self._log_click_record("dialog opened")
         except TimeoutException:
             logging.warning(
                 "⚠️ Download modal overlay did not open within 30s — "
                 "proceeding to file-system monitoring anyway"
             )
+            self._log_click_record("no dialog")
             self._log_no_dialog_state()
 
         # Note: we deliberately do NOT close the modal here. The next phase
@@ -363,6 +475,24 @@ class DownloadManager:
             modalText: content ? content.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) : null,
         };
     """
+
+    def _install_click_recorder(self):
+        """Install CLICK_RECORDER_JS before a download click. A failure is
+        logged at debug level and never stops the click."""
+        try:
+            self.driver.execute_script(CLICK_RECORDER_JS)
+        except Exception as e:
+            logging.debug(f"Click recorder not installed: {e}")
+
+    def _log_click_record(self, outcome):
+        """Log what the click recorder saw, for good clicks and misses alike:
+        the good ones show that it sees the render request."""
+        try:
+            summary = summarize_click_record(self.driver.execute_script(CLICK_RECORD_READ_JS))
+        except Exception as e:
+            logging.debug(f"Click record unavailable: {e}")
+            summary = "unavailable"
+        logging.info(f"🔎 Click record ({outcome}): {summary}")
 
     def _log_no_dialog_state(self):
         """Evidence for the first-click miss (docs/known-issues.md, "First

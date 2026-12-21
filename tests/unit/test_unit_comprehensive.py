@@ -308,8 +308,9 @@ class TestDownloadFunctionality(unittest.TestCase):
             self.assertTrue(result)
             # Native click is deliberately skipped on the download button
             mock_download_button.click.assert_not_called()
-            # Two execute_script calls: scrollIntoView and the JS click
-            self.assertEqual(self.mock_driver.execute_script.call_count, 2)
+            # Four execute_script calls: the click recorder's install,
+            # scrollIntoView, the JS click, and the recorder's read
+            self.assertEqual(self.mock_driver.execute_script.call_count, 4)
             self.mock_driver.execute_script.assert_any_call(
                 "arguments[0].click();", mock_download_button
             )
