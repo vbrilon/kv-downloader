@@ -238,7 +238,9 @@ fall back on).
   `(accepted, unidentified)`.
 - `_get_initial_file_snapshot(song_path)`: every file for which
   `file_manager._is_audio_file` is true (so `.m4a` too; today it lists
-  `.mp3 .aif .wav` only).
+  `.mp3 .aif .wav` only). Monitor tests pass a literal `initial_files`
+  set; a test that builds it with `_get_initial_file_snapshot` must clear
+  `_path_cache` after creating its file (the scans share a cache key).
 - Automator `_song_track_names(song) -> list[str]`:
   `[self.sanitize_filename(t['name']) for t in tracks]` for the `(s, tracks)`
   pair in `self._song_tracks` with `s is song`, else the first with
@@ -299,7 +301,7 @@ The snapshot moves before the click: `download_current_mix` calls
   - `test_duplicate_candidates_newest_wins`: `…(Drum_Kit_Custom_Backing_Track).mp3` and `… (1).mp3` (newer mtime via `os.utime`) → the ` (1)` file becomes `Drum Kit.mp3`; the other stays; one WARNING.
   - `test_classify_download_table`: each table row.
   - `test_snapshot_taken_before_click`: real `download_current_mix` with `_navigate_and_find_download_button`, `_validate_pre_download_requirements` patched; `_execute_download_action` patched to create a raw Drum Kit file; `start_completion_monitoring` patched to capture kwargs → captured `initial_files` lacks that file.
-  - `test_automator_passes_song_track_names`: `make_automator()` (`tests/automator_helpers.py`), `_song_tracks = [(song, [{'name': 'Bass / Synth', 'index': '0'}, {'name': 'Drum Kit', 'index': '1'}])]`; `_download_single_track(song, track, 0)` calls `download_current_mix` with `song_track_names=["Bass _ Synth", "Drum Kit"]`.
+  - `test_automator_passes_song_track_names`: `make_automator()` (`tests/automator_helpers.py`), `_song_tracks = [(song, [{'name': 'Bass / Synth', 'index': '0'}, {'name': 'Drum Kit', 'index': '1'}])]`; `a.download_manager.sanitize_filesystem_name.side_effect = lambda n: n.replace('/', '_')` (the helper stubs it as identity, `tests/automator_helpers.py:31`); a `DOWNLOAD_FOLDER` fixture like `library` in `tests/unit/test_key_folders.py:22-27` (`_download_single_track` checks for an existing file first); `_download_single_track(song, track, 0)` calls `download_current_mix` with `song_track_names=["Bass _ Synth", "Drum Kit"]`.
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Implement** per the interfaces, table and scan rules. Fix the
   stale `# 5 minutes` comment at `:473`.
