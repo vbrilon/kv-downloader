@@ -62,10 +62,11 @@ Next actions:
   primary checkout lags at `1e16355` (several PRs behind); the user pulls
   it when they want it current. Merged local branches remain there for the
   user to delete (listed in the dated handoff).
-- Last verification: **PASS** unit tests 669 passed / 11 deselected (in a
-  worktree); **PASS** ruff (0); **PASS** browser smoke
-  (`docs/validation/2026-12-21-browser-filename-verbatim-smoke.md`:
-  *Fortunate Son*, 7/7, audio PASS). *Fortunate Son* is now remembered at
+- Last verification: **PASS** unit tests 682 passed / 11 deselected (in a
+  worktree); **PASS** ruff (0); **PASS** smoke
+  (`docs/validation/2026-12-21-leftover-cleanup-smoke.md`: *Fortunate Son*,
+  7/7 by the browser after a Fastly challenge, both planted leftovers
+  deleted, audio PASS). *Fortunate Son* is now remembered at
   key 0 on the site.
 - No leftover worktrees besides this session's, removed at the end.
 
