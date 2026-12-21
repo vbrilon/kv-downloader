@@ -498,7 +498,7 @@ class TrackManager:
     def _is_solo_button_active_for_index(self, expected_solo_index):
         """Fast check if solo button is active for specific track index"""
         try:
-            track_selector = f".track[data-index='{expected_solo_index}']"
+            track_selector = _build_indexed_track_selector(TRACK_ELEMENT_SELECTOR, expected_solo_index)
             track_elements = self.driver.find_elements(By.CSS_SELECTOR, track_selector)
             if not track_elements:
                 return False
@@ -850,11 +850,11 @@ class TrackManager:
                     logging.info(f"✅ Key successfully adjusted to: {final_key:+d}")
                     return True
                 else:
-                    logging.warning(f"⚠️ Key adjustment may not be complete. Target: {target_key}, Final: {final_key}")
-                    return True  # Still return True as we tried our best
+                    logging.warning(f"⚠️ Key adjustment incomplete. Target: {target_key}, Final: {final_key}")
+                    return False
             except (Exception, NoSuchElementException, ValueError) as e:
-                logging.info(f"✅ Key adjustment completed (could not verify final value): {e}")
-                return True
+                logging.warning(f"⚠️ Could not read the key after adjusting it: {e}")
+                return False
             
         except Exception as e:
             logging.error(f"❌ Error adjusting key: {e}")

@@ -26,8 +26,13 @@ from ..configuration.config import (
     WEBDRIVER_DEFAULT_TIMEOUT,
     WEBDRIVER_SHORT_TIMEOUT,
 )
-from ..configuration.selectors import DOWNLOAD_BUTTON_SELECTORS
+from ..configuration.selectors import (
+    DOWNLOAD_BUTTON_SELECTORS,
+    TRACK_CAPTION_SELECTOR,
+    TRACK_ELEMENT_SELECTOR,
+)
 from ..di.interfaces import IChromeManager, IFileManager, IProgressTracker, IStatsReporter
+from ..track_management.track_manager import _build_indexed_track_selector
 from ..utils import (
     ACTIVE_SOLO_CLASS_TOKENS,
     is_solo_button_active,
@@ -234,6 +239,15 @@ class DownloadManager:
         logging.info(f"Download button text: '{button_text}'")
         if button_onclick:
             logging.info(f"Download onclick: {button_onclick[:50]}...")
+
+        # A dialog still open from the previous track would satisfy this
+        # track's readiness check at once (F16): close it first.
+        if self.driver.find_elements(By.CSS_SELECTOR, DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR):
+            logging.info("Closing a download dialog left open by the previous track")
+            self._check_and_handle_inline_popups()
+            if self.driver.find_elements(By.CSS_SELECTOR, DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR):
+                logging.error("❌ The previous download dialog is still open; not clicking download")
+                raise Exception("DOWNLOAD_DIALOG_STILL_OPEN")
 
         logging.info("Clicking download button...")
         if not js_click_with_scroll(self.driver, download_button, "download button"):
@@ -1106,7 +1120,7 @@ class DownloadManager:
             
             # 1. Check if the specific track's solo button is active
             try:
-                track_selector = f".track[data-index='{track_index}']"
+                track_selector = _build_indexed_track_selector(TRACK_ELEMENT_SELECTOR, track_index)
                 track_elements = self.driver.find_elements(By.CSS_SELECTOR, track_selector)
                 
                 if track_elements:
@@ -1128,7 +1142,7 @@ class DownloadManager:
                     
                     # Check track name matches
                     try:
-                        caption_element = track_element.find_element(By.CSS_SELECTOR, ".track__caption")
+                        caption_element = track_element.find_element(By.CSS_SELECTOR, TRACK_CAPTION_SELECTOR)
                         # ' '.join(...split()) collapses any whitespace (incl. embedded
                         # newlines + leading spaces — e.g. "Intro count\n      Click")
                         # to single spaces. Must match the same normalization
@@ -1187,7 +1201,9 @@ class DownloadManager:
                     logging.debug(f"Solo button state appears correct ({active_count} active)")
                     
             except Exception as e:
+                # Can't tell whether another track is soloed: fail closed (F26).
                 logging.warning(f"Error checking other solo buttons: {e}")
+                verification_results['other_solos_inactive'] = False
 
             # Calculate overall verification score
             passed_checks = sum([

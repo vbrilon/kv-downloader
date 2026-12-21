@@ -364,7 +364,7 @@ class KaraokeVersionAutomator:
         # can open at the key of an earlier download (smoke 2026-12-20).
         key_success = self.track_manager.adjust_key(song['url'], song_key)
         if not key_success:
-            logging.warning(f"⚠️ Could not adjust key to {song_key:+d} - continuing with default key")
+            logging.warning(f"⚠️ Could not confirm key {song_key:+d} after setting it; each browser download checks it again")
     
     def _ensure_mixer_state(self, song):
         """Before a browser download: are the song's key and intro count set

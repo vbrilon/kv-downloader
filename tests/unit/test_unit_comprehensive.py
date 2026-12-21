@@ -264,6 +264,7 @@ class TestDownloadFunctionality(unittest.TestCase):
         self.mock_driver.find_element.return_value = mock_download_button
         self.mock_driver.window_handles = ['window1']  # Mock window handles
         self.mock_driver.current_url = song_url
+        self.mock_driver.find_elements.return_value = []  # no download dialog left open
 
         # Set up mock file manager
         mock_file_manager = Mock()
@@ -331,6 +332,7 @@ class TestDownloadFunctionality(unittest.TestCase):
         self.mock_driver.find_element.return_value = mock_download_button
         self.mock_driver.window_handles = ['window1']  # Mock window handles
         self.mock_driver.current_url = song_url
+        self.mock_driver.find_elements.return_value = []  # no download dialog left open
 
         # Set up mock file manager
         mock_file_manager = Mock()
