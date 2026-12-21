@@ -214,3 +214,33 @@ Accepted limits: `docs/known-issues.md`, "Mixer state limits (fix 4)".
    "2026-12-19: Phase 3 review outcome" item 2. Why a folder rather than a
    filename suffix: track names stay the same, so the re-run skip and the
    end-of-run check work unchanged.
+
+## 2026-12-20: the legacy Selenium path's role (Phase 4)
+
+User's choice at the Phase 4 ⏸ (`docs/plans/2026-12-19-REVIEW_PLAN.md`
+§ Phase 4): **option 2, keep the browser path, fix it, bound its timeouts
+and remove code no download reaches.**
+
+Why:
+- It can't go: it carried 21 of 46 tracks in the last full run
+  (2026-12-19), and every track in the four smoke runs since. Fastly blocks
+  the direct path once clearance expires, and keyed songs always use the
+  browser (fix 4).
+- Keeping it as is leaves Critical F8 (any new file is renamed to the
+  current track, so a song can shift by one) and waits with no bound
+  (`docs/known-issues.md`, "Legacy Selenium fallback timeouts unbounded").
+
+Not chosen, for now:
+- Option 3 (stay on direct-API after a 503) only cuts how often the browser
+  runs. It does nothing when Fastly blocks the direct path, and it waits on
+  fix 5's experiment (F7). It may come later as an addition.
+- Dropping direct-API (browser only): raised because run B of fix 4 took
+  14.6 s/track via the browser, against 12.1 s/track direct (2026-05-09
+  baseline). Not decided: one song, and the renders may have been cached
+  (run A of the same song took 36 s/track including one retry).
+
+How it runs: each step is one plan, both review gates, TDD and a smoke run
+in the recipe's browser-only mode. Correctness first (F8, then the other
+concern-4 findings that still apply: F14–F16, F20, F26–F29, F33). Then the
+timeout bounds. Then the deletions: each item is listed with its evidence
+for the user's OK before it goes (plan § Ground rules).
