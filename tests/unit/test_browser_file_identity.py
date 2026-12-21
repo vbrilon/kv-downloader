@@ -92,11 +92,11 @@ def test_classify_detail_names_the_key():
     assert "key suffix +2, expected +0" in detail
 
 
-def test_fallback_without_names_is_exact_only(caplog):
-    with caplog.at_level(logging.WARNING):
-        cls, _ = classify_download(raw("Bass"), "Synth Bass", None, 0)
+def test_fallback_without_names_is_exact_only():
+    # The "no song track list" warning is the monitor's, once per track
+    # (test_browser_time_limits.test_no_list_warning_once).
+    cls, _ = classify_download(raw("Bass"), "Synth Bass", None, 0)
     assert cls == "unidentified"
-    assert "no song track list" in caplog.text
 
 
 # --- the monitor ------------------------------------------------------

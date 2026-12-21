@@ -282,3 +282,87 @@ def test_monitor_join_is_bounded(tmp_path, caplog):
     assert ok is False
     assert "Monitoring for Bass did not finish" in caplog.text
     assert reasons(dm) == ["Monitoring did not finish"]
+
+
+# --- Task 4: page state when no dialog opens; step 1's minors ----------------
+
+def _click_dm(script_result):
+    from unittest.mock import patch
+
+    from selenium.common.exceptions import TimeoutException
+
+    clock = FakeClock()
+    dm = make_dm(clock)
+    dm.driver.find_elements.return_value = []
+    if isinstance(script_result, Exception):
+        dm.driver.execute_script.side_effect = script_result
+    else:
+        dm.driver.execute_script.return_value = script_result
+    button = Mock(text="Download")
+    button.get_attribute.return_value = ""
+    waiter = Mock()
+    waiter.until.side_effect = TimeoutException()
+    with patch("packages.download_management.download_manager.js_click_with_scroll",
+               return_value=True), \
+         patch("packages.download_management.download_manager.WebDriverWait",
+               return_value=waiter):
+        return dm._execute_download_click(button)
+
+
+def test_no_dialog_logs_page_state(caplog):
+    with caplog.at_level(logging.WARNING):
+        _click_dm({"readyState": "complete", "mixer": "object"})
+    lines = [r.getMessage() for r in caplog.records if "No-dialog page state" in r.getMessage()]
+    assert len(lines) == 1 and "readyState" in lines[0]
+
+
+def test_no_dialog_probe_error_is_harmless():
+    assert isinstance(_click_dm(RuntimeError("script failed")), float)
+
+
+def test_stray_logged_once(tmp_path, caplog):
+    clock = FakeClock()
+    dm = make_dm(clock)
+    clock.at(1, lambda: write_mp3(tmp_path / raw("Drum_Kit")))
+    clock.at(11, lambda: write_mp3(tmp_path / raw("Bass")))
+    with caplog.at_level(logging.INFO):
+        monitor(dm, clock, tmp_path)
+    found = [r for r in caplog.records
+             if "Found NEW completed download" in r.getMessage() and "Drum_Kit" in r.getMessage()]
+    assert len(found) == 1
+
+
+def test_no_list_warning_once(tmp_path, caplog):
+    clock = FakeClock()
+    dm = make_dm(clock)
+    # Two new files in one check: the old code warned once per file classified.
+    clock.at(1, lambda: (write_mp3(tmp_path / raw("Drum_Kit")),
+                         write_mp3(tmp_path / raw("Bass"))))
+    with caplog.at_level(logging.WARNING):
+        ctx = dm._initialize_monitoring_context(
+            tmp_path, "Bass", song_name="Song", initial_files=set(),
+            gate={"names": [], "expected_key": 0}, click_at=clock())
+        dm._monitor_download_progress(ctx, 1, {"success": False})
+    warnings = [r for r in caplog.records if "no song track list" in r.getMessage()]
+    assert len(warnings) == 1
+
+
+def test_classify_download_logs_nothing(caplog):
+    from packages.download_management.download_manager import classify_download
+    with caplog.at_level(logging.DEBUG):
+        classify_download(raw("Bass"), "Synth Bass", None, 0)
+    assert "no song track list" not in caplog.text
+
+
+def test_not_renamed_says_target_exists(tmp_path, caplog):
+    clock = FakeClock()
+    dm = make_dm(clock)
+    write_mp3(tmp_path / "Bass.mp3")
+    accepted = write_mp3(tmp_path / raw("Bass"))
+    ctx = dm._initialize_monitoring_context(
+        tmp_path, "Bass", song_name="Song", initial_files={"Bass.mp3"},
+        gate={"names": ["Bass"], "expected_key": 0}, click_at=clock())
+    dm._clean_downloaded_files = Mock(return_value={})
+    with caplog.at_level(logging.ERROR):
+        assert dm._handle_completed_download(accepted, ctx, 1) is False
+    assert "Bass.mp3 already exists" in caplog.text

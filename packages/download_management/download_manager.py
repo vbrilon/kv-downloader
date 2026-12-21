@@ -95,7 +95,6 @@ def classify_download(fname, track_name, names, key):
         if pos != names.index(track_name):
             return "other", names[pos]
     else:
-        logging.warning(f"⚠️ gate has no song track list for '{track_name}': exact name match only")
         if normalize_label(label) != normalize_label(track_name):
             return "unidentified", f"label '{label}' is not '{track_name}'"
 
@@ -294,6 +293,7 @@ class DownloadManager:
                 "⚠️ Download modal overlay did not open within 30s — "
                 "proceeding to file-system monitoring anyway"
             )
+            self._log_no_dialog_state()
 
         # Note: we deliberately do NOT close the modal here. The next phase
         # (`_wait_for_download_readiness` in `_monitor_download_progress`) needs
@@ -372,6 +372,36 @@ class DownloadManager:
 
             return False
     
+    _NO_DIALOG_PROBE = """
+        const content = document.querySelector(arguments[1]);
+        return {
+            readyState: document.readyState,
+            mixer: typeof window.mixer,
+            getMix: typeof (window.mixer && window.mixer.getMix),
+            msSinceLoad: Math.round(performance.now()),
+            path: location.pathname,
+            openOverlays: document.querySelectorAll(arguments[0]).length,
+            modalText: content ? content.textContent.replace(/\\s+/g, ' ').trim().slice(0, 200) : null,
+        };
+    """
+
+    def _log_no_dialog_state(self):
+        """Evidence for the first-click miss (docs/known-issues.md, "First
+        browser download click can get no dialog"): the page's state when a
+        click got no dialog. No cookies, no query string."""
+        from ..configuration.selectors import (
+            DOWNLOAD_MODAL_CONTENT_SELECTOR,
+            DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR,
+        )
+        try:
+            state = self.driver.execute_script(
+                self._NO_DIALOG_PROBE, DOWNLOAD_MODAL_OVERLAY_OPEN_SELECTOR,
+                DOWNLOAD_MODAL_CONTENT_SELECTOR)
+        except Exception as e:
+            logging.debug(f"No-dialog page state unavailable: {e}")
+            return
+        logging.warning(f"🔎 No-dialog page state: {state}")
+
     def _navigate_and_find_download_button(self, song_url):
         """Navigate to song page and locate download button
         
@@ -559,6 +589,8 @@ class DownloadManager:
         reading at the download click; None means now.
         """
         gate = gate or {'names': [], 'expected_key': 0}
+        if track_name not in gate['names']:
+            logging.warning(f"⚠️ gate has no song track list for '{track_name}': exact name match only")
         if initial_files is None:
             initial_files = self._get_initial_file_snapshot(song_path)
         context = {
@@ -577,6 +609,7 @@ class DownloadManager:
             'names': list(gate['names']),
             'expected_key': gate['expected_key'],
             'warned': set(),
+            'seen': set(),
         }
         
         logging.info(f"🔍 Starting completion monitoring for {track_name}")
@@ -764,10 +797,14 @@ class DownloadManager:
         with one WARNING each.
         """
         elapsed = int(self._clock() - context['click_at'])
-        logging.info(f"🔍 Checking for NEW downloads in {context['song_path']} ({elapsed} s after the click)")
+        logging.debug(f"🔍 Checking for NEW downloads in {context['song_path']} ({elapsed} s after the click)")
         new_files = self._find_new_completed_files(
             context['song_path'], context['track_name'], context['initial_files']
         )
+        for path in new_files:
+            if path.name not in context['seen']:
+                context['seen'].add(path.name)
+                logging.info(f"✅ Found NEW completed download: {path.name}")
         current = context['track_name']
         matches, unidentified = [], []
         for path in new_files:
@@ -834,6 +871,9 @@ class DownloadManager:
         reason = None
         if renamed == accepted:
             reason = "not renamed"
+            target = context['song_path'] / f"{track_name}.mp3"
+            if target.exists():
+                reason += f" ({target.name} already exists)"
         elif not is_usable_track(renamed):
             reason = "not a usable MP3"
         if reason:
@@ -953,7 +993,6 @@ class DownloadManager:
             if path.with_name(path.name + '.crdownload').exists():
                 continue
             found.append(path)
-            logging.info(f"✅ Found NEW completed download: {path.name}")
         return found
 
     def _does_file_match_track(self, filename, track_name):
