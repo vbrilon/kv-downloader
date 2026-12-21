@@ -33,6 +33,49 @@ from ..utils import (
     is_solo_button_active,
     js_click_with_scroll,
 )
+from .direct_api.direct_downloader import (
+    identify_track_name,
+    normalize_label,
+    parse_download_filename,
+)
+
+
+def classify_download(fname, track_name, names, key):
+    """Decide whether a downloaded file is the track being downloaded.
+
+    Returns `(cls, detail)`: `"match"` (the site's filename names
+    `track_name` at `key`), `"other"` (it names another track of the song;
+    detail is that track's name) or `"unidentified"` (no site label, a label
+    naming no track or several, or the wrong key suffix; detail says which).
+    The filename proves which track was requested, not what audio was
+    rendered. Format: docs/site-flow/download-filename-format.md.
+
+    `names` is the song's track names, sanitized like `track_name`. Without
+    it (or without `track_name` in it) only an exact folded match counts:
+    containment in a one-name list would accept `(Bass_…)` as `Synth Bass`.
+    """
+    parsed = parse_download_filename(fname)
+    if parsed is None:
+        return "unidentified", "no site track name"
+    label, file_key = parsed
+
+    if names and track_name in names:
+        pos = identify_track_name(label, names)
+        if pos is None:
+            folded = normalize_label(label)
+            hits = sum(1 for n in names if folded and folded in normalize_label(n))
+            what = "names several tracks" if hits > 1 else "names no track"
+            return "unidentified", f"label '{label}' {what}"
+        if pos != names.index(track_name):
+            return "other", names[pos]
+    else:
+        logging.warning(f"⚠️ gate has no song track list for '{track_name}': exact name match only")
+        if normalize_label(label) != normalize_label(track_name):
+            return "unidentified", f"label '{label}' is not '{track_name}'"
+
+    if file_key != key:
+        return "unidentified", f"key suffix {file_key:+d}, expected {key:+d}"
+    return "match", ""
 
 
 class DownloadManager:
@@ -216,7 +259,7 @@ class DownloadManager:
         # the bug that made the previous code fall back to page_source polling.
         return True
 
-    def download_current_mix(self, song_url, track_name="current_mix", song_folder=None, key_adjustment=0, track_index=None, song_name=None):
+    def download_current_mix(self, song_url, track_name="current_mix", song_folder=None, key_adjustment=0, track_index=None, song_name=None, song_track_names=None):
         """Download the current track mix (after soloing)
 
         Args:
@@ -226,7 +269,12 @@ class DownloadManager:
             key_adjustment (int): Key adjustment applied to the track (-12 to +12)
             track_index (int): Optional track index for progress tracking
             song_name (str): Song name for stats (defaults to the folder name)
+            song_track_names (list): The song's track names, sanitized like
+                track_name; a downloaded file is accepted only when its site
+                label names track_name among them (classify_download)
         """
+        gate = {'names': list(song_track_names or [track_name]),
+                'expected_key': key_adjustment or 0}
         # Setup download context and progress tracking
         song_folder, song_name, track_index = self._setup_download_context(
             song_url, track_name, song_folder, track_index, song_name=song_name)
@@ -242,11 +290,16 @@ class DownloadManager:
             if not self._validate_pre_download_requirements(track_name, track_index, song_name):
                 return False
             
+            # Snapshot the folder before the click: only files that arrive
+            # after it can be this click's download.
+            initial_files = self._get_initial_file_snapshot(song_path)
+
             # Execute download action
             self._execute_download_action(download_button, track_index)
             
             # Monitor download completion
-            if not self._monitor_download_completion(song_path, track_name, track_index, song_name):
+            if not self._monitor_download_completion(song_path, track_name, track_index, song_name,
+                                                     initial_files=initial_files, gate=gate):
                 return False
             
             return True
@@ -351,7 +404,8 @@ class DownloadManager:
         
         return True
     
-    def _monitor_download_completion(self, song_path, track_name, track_index, song_name):
+    def _monitor_download_completion(self, song_path, track_name, track_index, song_name, *,
+                                     initial_files=None, gate=None):
         """Wait for download start and monitor completion
         
         Args:
@@ -376,7 +430,8 @@ class DownloadManager:
             # bypassing the retry tier in karaoke_automator.
             result = {"success": False}
             monitor_thread = self.start_completion_monitoring(
-                song_path, track_name, track_index, result, song_name=song_name)
+                song_path, track_name, track_index, result, song_name=song_name,
+                initial_files=initial_files, gate=gate)
 
             logging.info(f"⏳ Waiting for {track_name} completion monitoring to finish...")
             monitor_thread.join()
@@ -437,7 +492,8 @@ class DownloadManager:
         
         return folder_name
     
-    def start_completion_monitoring(self, song_path, track_name, track_index, result=None, song_name=None):
+    def start_completion_monitoring(self, song_path, track_name, track_index, result=None, song_name=None, *,
+                                    initial_files=None, gate=None):
         """Start background monitoring for download completion and file cleanup.
 
         result: optional dict updated with {'success': bool} reflecting the
@@ -449,31 +505,48 @@ class DownloadManager:
         monitor_thread = threading.Thread(
             target=self._completion_monitor_worker,
             args=(song_path, track_name, track_index, result, song_name),
+            kwargs={'initial_files': initial_files, 'gate': gate},
             daemon=False
         )
         monitor_thread.start()
         logging.info(f"🎆 Started background completion monitoring for {track_name}")
         return monitor_thread
 
-    def _completion_monitor_worker(self, song_path, track_name, track_index, result, song_name=None):
+    def _completion_monitor_worker(self, song_path, track_name, track_index, result, song_name=None, *,
+                                   initial_files=None, gate=None):
         """Worker function for completion monitoring. Sets result['success']."""
         try:
-            context = self._initialize_monitoring_context(song_path, track_name, song_name=song_name)
+            context = self._initialize_monitoring_context(
+                song_path, track_name, song_name=song_name,
+                initial_files=initial_files, gate=gate)
             self._monitor_download_progress(context, track_index, result)
         except Exception as e:
             self._handle_monitoring_error(e, song_name or song_path.name, track_name, track_index)
             # result['success'] stays False (default)
     
-    def _initialize_monitoring_context(self, song_path, track_name, song_name=None):
-        """Initialize monitoring context and parameters"""
+    def _initialize_monitoring_context(self, song_path, track_name, song_name=None, *,
+                                       initial_files=None, gate=None):
+        """Initialize monitoring context and parameters.
+
+        initial_files: the folder's audio files before the click (taken by
+        download_current_mix); None takes the snapshot here. gate:
+        {'names', 'expected_key'} for classify_download; None means the
+        track's own name only, at key 0.
+        """
+        gate = gate or {'names': [track_name], 'expected_key': 0}
+        if initial_files is None:
+            initial_files = self._get_initial_file_snapshot(song_path)
         context = {
             'song_name': song_name or song_path.name,
             'song_path': song_path,
             'track_name': track_name,
-            'max_wait': DOWNLOAD_MAX_WAIT,  # 5 minutes
-            'check_interval': DOWNLOAD_CHECK_INTERVAL,  # Check every 2 seconds
+            'max_wait': DOWNLOAD_MAX_WAIT,  # seconds (config: 90)
+            'check_interval': DOWNLOAD_CHECK_INTERVAL,
             'waited': 0,
-            'initial_files': self._get_initial_file_snapshot(song_path)
+            'initial_files': set(initial_files),
+            'names': list(gate['names']),
+            'expected_key': gate['expected_key'],
+            'warned': set(),
         }
         
         logging.info(f"🔍 Starting completion monitoring for {track_name}")
@@ -481,22 +554,19 @@ class DownloadManager:
         
         return context
     
+    def _list_audio_files(self, song_path):
+        """The song folder's audio files, listed directly: the file manager's
+        2 s scan cache could return a listing from before the previous
+        track's rename."""
+        try:
+            return [p for p in song_path.iterdir()
+                    if p.is_file() and self.file_manager._is_audio_file(p.name.lower())]
+        except FileNotFoundError:
+            return []
+
     def _get_initial_file_snapshot(self, song_path):
-        """Get snapshot of existing files before download - optimized"""
-        initial_files = set()
-        
-        # Use file manager's optimized methods to reduce file system calls
-        song_info = self.file_manager._get_file_info(song_path)
-        if song_info['exists']:
-            # Get audio files using optimized directory scan
-            audio_patterns = {'.mp3', '.aif', '.wav'}
-            files_info = self.file_manager._scan_directory_cached(song_path, audio_patterns)
-            
-            for file_info in files_info:
-                if file_info['is_file']:
-                    initial_files.add(file_info['name'])
-        
-        return initial_files
+        """Names of the audio files in the song folder right now."""
+        return {p.name for p in self._list_audio_files(song_path)}
     
     def _wait_for_download_readiness(self, track_name, max_wait=60):
         """Wait for the readiness text to appear inside the populated modal.
@@ -588,10 +658,14 @@ class DownloadManager:
                 adaptive_interval = 1
                 logging.info(f"⚡ Download completion imminent for {context['track_name']}, polling at 1s")
 
-            if new_completed_files:
-                self._handle_completed_download(new_completed_files, context, track_index)
+            accepted, unidentified = new_completed_files
+            if accepted:
+                self._handle_completed_download([accepted], context, track_index)
                 if result is not None:
                     result["success"] = True
+                return
+            if unidentified:
+                self._fail_unidentified(unidentified[0], context, track_index)
                 return
 
             if download_detected:
@@ -629,16 +703,63 @@ class DownloadManager:
             return []
     
     def _check_for_new_downloads(self, context):
-        """Check for newly completed download files"""
+        """Classify the files new since the pre-click snapshot.
+
+        Returns (accepted, unidentified): the newest file whose site label
+        names this track (or None), and the files with no usable label
+        (classify_download). Files naming another track are left in place
+        with one WARNING each.
+        """
         logging.info(f"🔍 Checking for NEW downloads in {context['song_path']} (waited {context['waited']}s)")
-        new_completed_files = self._find_new_completed_files(
+        new_files = self._find_new_completed_files(
             context['song_path'], context['track_name'], context['initial_files']
         )
-        
-        if not new_completed_files and context['waited'] % LOG_INTERVAL_SECONDS == 0:  # Log every 10 seconds
+        current = context['track_name']
+        matches, unidentified = [], []
+        for path in new_files:
+            cls, detail = classify_download(path.name, current, context['names'],
+                                            context['expected_key'])
+            if cls == "match":
+                matches.append(path)
+            elif cls == "other":
+                self._warn_once(context, path.name,
+                                f"⚠️ {path.name} is '{detail}', not '{current}': leaving it in place")
+            else:
+                unidentified.append((path, detail))
+
+        accepted = None
+        if matches:
+            accepted = max(matches, key=lambda p: p.stat().st_mtime)
+            for path in matches:
+                if path != accepted:
+                    self._warn_once(context, path.name,
+                                    f"⚠️ {path.name} is a second download of '{current}': leaving it in place")
+            for path, detail in unidentified:
+                self._warn_once(context, path.name,
+                                f"❌ {path.name}: {detail}; leaving it in place", level=logging.ERROR)
+            unidentified = []
+
+        if not new_files and context['waited'] % LOG_INTERVAL_SECONDS == 0:  # Log every 10 seconds
             logging.info(f"   No new completed files found yet (waited {context['waited']}s)")
-        
-        return new_completed_files
+
+        return accepted, unidentified
+
+    def _warn_once(self, context, name, message, level=logging.WARNING):
+        """Log `message` once per file per track."""
+        if name not in context['warned']:
+            context['warned'].add(name)
+            logging.log(level, message)
+
+    def _fail_unidentified(self, unidentified, context, track_index):
+        """Fail the track: a new file arrived that the gate can't identify."""
+        path, detail = unidentified
+        logging.error(f"❌ {path.name} has no usable site track name ({detail}): "
+                      f"not saving it as '{context['track_name']}'")
+        if self.progress_tracker and track_index:
+            self.progress_tracker.update_track_status(track_index, 'failed')
+        self.stats_reporter.record_track_completion(
+            context['song_name'], context['track_name'], success=False,
+            error_message="Unidentified download file")
     
     def _handle_completed_download(self, new_completed_files, context, track_index):
         """Handle completed download files"""
@@ -752,57 +873,22 @@ class DownloadManager:
                                                    error_message=f"Monitoring error: {str(error)}")
     
     def _find_new_completed_files(self, song_path, track_name, initial_files):
-        """Find completed files that need processing (both new and existing unprocessed files) - optimized"""
-        try:
-            # Use file manager's optimized file info method
-            song_info = self.file_manager._get_file_info(song_path)
-            if not song_info['exists']:
-                return []
-            
-            completed_files = []
-            
-            # Use optimized directory scan from file manager
-            current_files_info = self.file_manager._scan_directory_cached(song_path)
-            
-            for file_info in current_files_info:
-                if not file_info['is_file']:
-                    continue
-                    
-                filename = file_info['name']
-                filename_lower = file_info['name_lower']
-                
-                # Check if it's an audio file (not .crdownload) using file manager's method
-                is_audio = self.file_manager._is_audio_file(filename_lower)
-                is_recent = file_info['age'] < 300  # Less than 5 minutes old
-                is_new = filename not in initial_files  # Wasn't there when we started monitoring
-                
-                # Check if existing file needs processing (has custom backing track suffix)
-                needs_processing = 'Custom_Backing_Track' in filename or 'custom_backing_track' in filename
-                is_existing_unprocessed = filename in initial_files and needs_processing
-                
-                # Process files that are either:
-                # 1. New (normal case for visible mode)
-                # 2. Existing but unprocessed (headless mode case)
-                should_process = is_audio and is_recent and (is_new or is_existing_unprocessed)
-                
-                if should_process:
-                    file_path = file_info['path']
-                    # Make sure there's no corresponding .crdownload file (use cached check)
-                    crdownload_path = file_path.with_suffix(file_path.suffix + '.crdownload')
-                    crdownload_info = self.file_manager._get_file_info(crdownload_path)
-                    if not crdownload_info['exists']:
-                        completed_files.append(file_path)
-                        if is_new:
-                            logging.info(f"✅ Found NEW completed download: {filename}")
-                        else:
-                            logging.info(f"✅ Found EXISTING unprocessed download: {filename}")
-            
-            return completed_files
-            
-        except Exception as e:
-            logging.debug(f"Error finding completed files: {e}")
-            return []
-    
+        """Audio files in the song folder that were not there before the
+        click and have no Chrome `.crdownload` partial beside them.
+
+        Files present before the click are never considered: the snapshot is
+        taken before the click, so this click's download is always new.
+        """
+        found = []
+        for path in self._list_audio_files(song_path):
+            if path.name in initial_files:
+                continue
+            if path.with_name(path.name + '.crdownload').exists():
+                continue
+            found.append(path)
+            logging.info(f"✅ Found NEW completed download: {path.name}")
+        return found
+
     def _does_file_match_track(self, filename, track_name):
         """Check if a downloaded filename matches the track we're monitoring"""
         try:

@@ -772,7 +772,8 @@ class KaraokeVersionAutomator:
                     song_folder=self._song_folder_name(song),
                     song_name=song['name'],
                     key_adjustment=song_key,
-                    track_index=track['index']
+                    track_index=track['index'],
+                    song_track_names=self._song_track_names(song)
                 )
             except CHROME_GONE:
                 raise
@@ -874,6 +875,14 @@ class KaraokeVersionAutomator:
         still checked."""
         self._song_tracks.append((song, tracks))
 
+    def _song_track_names(self, song):
+        """The song's track names, sanitized like the track_name passed to
+        download_current_mix, for its file-identity gate."""
+        entry = next((t for s, t in self._song_tracks if s is song), None)
+        if entry is None:
+            entry = next((t for s, t in self._song_tracks if s['url'] == song['url']), [])
+        return [self.sanitize_filename(t['name']) for t in entry]
+
     def _limit_tracks(self, tracks):
         """The tracks this run handles: all of them, or the first
         max_tracks_per_song."""
@@ -970,7 +979,8 @@ class KaraokeVersionAutomator:
                     song_folder=self._song_folder_name(song),
                     song_name=song['name'],
                     key_adjustment=song_key,
-                    track_index=track['index']
+                    track_index=track['index'],
+                    song_track_names=self._song_track_names(song)
                 )
             except CHROME_GONE:
                 raise

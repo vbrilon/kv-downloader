@@ -324,7 +324,8 @@ class TestKaraokeVersionAutomatorWorkflow:
             song_folder='Test Song',
             song_name='Test Song',
             key_adjustment=2,
-            track_index=4
+            track_index=4,
+            song_track_names=[]
         )
     
     @patch('time.sleep')
